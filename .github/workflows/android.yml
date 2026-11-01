@@ -2,7 +2,8 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, build/glitchik-0.7.0 ]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -18,54 +19,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - name: Checkout source bundle
-        uses: actions/checkout@v4
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-
       - name: Install Android SDK 36
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
-
-      - name: Restore native Android project
+      - name: Verify source tree
         run: |
-          set -euo pipefail
-          mkdir -p /tmp/glitchik-src
-          cat bootstrap/glitchik-0.6.1.tar.xz.b64 bootstrap/glitchik-0.6.1.part2.b64 bootstrap/glitchik-0.6.1.part3.b64 bootstrap/glitchik-0.6.1.part4.b64 | base64 --decode > /tmp/glitchik-0.6.1.tar.xz
-          echo "865fbd432ab8e425746708e6cce26b72605c1dbdf4506818a4224278b9c67731  /tmp/glitchik-0.6.1.tar.xz" | sha256sum --check
-          tar -xJf /tmp/glitchik-0.6.1.tar.xz -C /tmp/glitchik-src
-          test -f /tmp/glitchik-src/app/src/main/java/com/glitchik/app/MainActivity.kt
-          test -f /tmp/glitchik-src/app/src/main/AndroidManifest.xml
-
-      - name: Align Android build toolchain
-        run: |
-          set -euo pipefail
-          # Compose Runtime 1.12.1 in this source requires AGP 9.1.0+.
-          grep -RIl --include='*.gradle' --include='*.gradle.kts' '8.11.1' /tmp/glitchik-src | xargs -r sed -i 's/8.11.1/9.1.0/g'
-          grep -RIn --include='*.gradle' --include='*.gradle.kts' '9.1.0\|compileSdk' /tmp/glitchik-src | head -40
-
+          test -f app/src/main/java/com/glitchik/app/MainActivity.kt
+          test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
+          test -f app/src/main/AndroidManifest.xml
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace -p /tmp/glitchik-src :app:assembleDebug
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
           name: Glitchik-debug-apk
-          path: /tmp/glitchik-src/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
