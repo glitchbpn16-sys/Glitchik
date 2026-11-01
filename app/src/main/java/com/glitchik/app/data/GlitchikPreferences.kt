@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
@@ -26,7 +27,8 @@ data class AppearancePreferences(
     val surfaceTreatment: String = "GLASS",
     val customPrimaryHex: String = "",
     val customBackgroundHex: String = "",
-    val customSurfaceHex: String = ""
+    val customSurfaceHex: String = "",
+    val customCornerRadiusDp: Int = 0
 )
 
 /**
@@ -44,7 +46,8 @@ class GlitchikPreferences(context: Context) {
             surfaceTreatment = values[SURFACE_TREATMENT] ?: "GLASS",
             customPrimaryHex = values[CUSTOM_PRIMARY_HEX] ?: "",
             customBackgroundHex = values[CUSTOM_BACKGROUND_HEX] ?: "",
-            customSurfaceHex = values[CUSTOM_SURFACE_HEX] ?: ""
+            customSurfaceHex = values[CUSTOM_SURFACE_HEX] ?: "",
+            customCornerRadiusDp = values[CUSTOM_CORNER_RADIUS_DP] ?: 0
         )
     }
 
@@ -55,7 +58,8 @@ class GlitchikPreferences(context: Context) {
         surfaceTreatment: String,
         customPrimaryHex: String,
         customBackgroundHex: String,
-        customSurfaceHex: String
+        customSurfaceHex: String,
+        customCornerRadiusDp: Int
     ) {
         store.edit {
             it[VISUAL_PRESET] = visualPreset
@@ -65,6 +69,7 @@ class GlitchikPreferences(context: Context) {
             it[CUSTOM_PRIMARY_HEX] = customPrimaryHex
             it[CUSTOM_BACKGROUND_HEX] = customBackgroundHex
             it[CUSTOM_SURFACE_HEX] = customSurfaceHex
+            it[CUSTOM_CORNER_RADIUS_DP] = customCornerRadiusDp
         }
     }
 
@@ -76,11 +81,12 @@ class GlitchikPreferences(context: Context) {
         store.edit { it[DESIGN_PROFILE] = value }
     }
 
-    suspend fun setCustomPalette(primary: String, background: String, surface: String) {
+    suspend fun setCustomPalette(primary: String, background: String, surface: String, cornerRadiusDp: Int) {
         store.edit {
             it[CUSTOM_PRIMARY_HEX] = primary
             it[CUSTOM_BACKGROUND_HEX] = background
             it[CUSTOM_SURFACE_HEX] = surface
+            it[CUSTOM_CORNER_RADIUS_DP] = cornerRadiusDp
         }
     }
 
@@ -100,5 +106,6 @@ class GlitchikPreferences(context: Context) {
         val CUSTOM_PRIMARY_HEX = stringPreferencesKey("custom_primary_hex")
         val CUSTOM_BACKGROUND_HEX = stringPreferencesKey("custom_background_hex")
         val CUSTOM_SURFACE_HEX = stringPreferencesKey("custom_surface_hex")
+        val CUSTOM_CORNER_RADIUS_DP = intPreferencesKey("custom_corner_radius_dp")
     }
 }
