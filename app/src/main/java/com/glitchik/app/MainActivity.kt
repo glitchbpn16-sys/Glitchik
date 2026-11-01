@@ -129,6 +129,8 @@ import com.glitchik.app.player.PlaybackService
 import com.glitchik.app.integrations.spotify.SpotifyAuthManager
 import com.glitchik.app.integrations.spotify.SpotifyAccount
 import com.glitchik.app.integrations.spotify.SpotifySavedTrack
+import com.glitchik.app.integrations.spotify.SpotifyConnectDevice
+import com.glitchik.app.integrations.spotify.SpotifyPlaybackState
 import com.glitchik.app.data.GlitchikDatabase
 import com.glitchik.app.data.GlitchikPreferences
 import com.glitchik.app.data.TrackEntity
@@ -545,6 +547,8 @@ class MainActivity : ComponentActivity() {
     private val spotifyClientIdState = mutableStateOf("")
     private val spotifyAccountState = mutableStateOf<SpotifyAccount?>(null)
     private val spotifySavedTracksState = mutableStateOf<List<SpotifySavedTrack>>(emptyList())
+    private val spotifyDevicesState = mutableStateOf<List<SpotifyConnectDevice>>(emptyList())
+    private val spotifyPlaybackState = mutableStateOf<SpotifyPlaybackState?>(null)
     private val spotifyStatusState = mutableStateOf("Не подключён")
     private val spotifyLoadingState = mutableStateOf(false)
 
@@ -634,12 +638,17 @@ class MainActivity : ComponentActivity() {
                 spotifyClientId = spotifyClientIdState.value,
                 spotifyAccount = spotifyAccountState.value,
                 spotifySavedTracks = spotifySavedTracksState.value,
+                spotifyDevices = spotifyDevicesState.value,
+                spotifyPlayback = spotifyPlaybackState.value,
                 spotifyStatus = spotifyStatusState.value,
                 spotifyLoading = spotifyLoadingState.value,
                 onSpotifyClientIdChange = ::saveSpotifyClientId,
                 onSpotifyConnect = ::connectSpotify,
                 onSpotifyRefresh = ::refreshSpotifyLibrary,
                 onSpotifyDisconnect = ::disconnectSpotify,
+                onSpotifyDeviceSelected = ::selectSpotifyDevice,
+                onSpotifyPlayPause = ::toggleSpotifyPlayback,
+                onSpotifySkip = ::skipSpotifyPlayback,
                 onOpenSpotifyTrack = ::openSpotifyTrack,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
@@ -882,6 +891,8 @@ class MainActivity : ComponentActivity() {
                 val account = spotifyAuthManager.getAccount(clientId) ?: return@runCatching
                 spotifyAccountState.value = account
                 spotifySavedTracksState.value = spotifyAuthManager.getSavedTracks(clientId, 50)
+                spotifyDevicesState.value = spotifyAuthManager.getConnectDevices(clientId)
+                spotifyPlaybackState.value = spotifyAuthManager.getPlaybackState(clientId)
                 spotifyStatusState.value = "Подключён: ${account.displayName}"
             }.onFailure {
                 spotifyStatusState.value = "Spotify требует повторного входа: ${it.localizedMessage ?: "сессия недоступна"}"
@@ -903,6 +914,8 @@ class MainActivity : ComponentActivity() {
                 spotifyAccountState.value = account
                 spotifyStatusState.value = "Подключён: ${account.displayName}"
                 spotifySavedTracksState.value = spotifyAuthManager.getSavedTracks(clientId, 50)
+                spotifyDevicesState.value = spotifyAuthManager.getConnectDevices(clientId)
+                spotifyPlaybackState.value = spotifyAuthManager.getPlaybackState(clientId)
             } catch (error: Exception) {
                 spotifyStatusState.value = error.localizedMessage ?: "Не удалось подключить Spotify"
             } finally {
@@ -921,6 +934,8 @@ class MainActivity : ComponentActivity() {
                     ?: error("Аккаунт Spotify не подключён. Нажми «Подключить»")
                 spotifyAccountState.value = account
                 spotifySavedTracksState.value = spotifyAuthManager.getSavedTracks(clientId, 50)
+                spotifyDevicesState.value = spotifyAuthManager.getConnectDevices(clientId)
+                spotifyPlaybackState.value = spotifyAuthManager.getPlaybackState(clientId)
                 spotifyStatusState.value = "Обновлено: ${account.displayName}"
             } catch (error: Exception) {
                 spotifyStatusState.value = error.localizedMessage ?: "Не удалось обновить библиотеку"
@@ -934,7 +949,63 @@ class MainActivity : ComponentActivity() {
         spotifyAuthManager.disconnect()
         spotifyAccountState.value = null
         spotifySavedTracksState.value = emptyList()
+        spotifyDevicesState.value = emptyList()
+        spotifyPlaybackState.value = null
         spotifyStatusState.value = "Отключён"
+    }
+
+    private fun selectSpotifyDevice(device: SpotifyConnectDevice) {
+        val clientId = spotifyClientIdState.value
+        activityScope.launch {
+            spotifyLoadingState.value = true
+            try {
+                spotifyAuthManager.transferPlayback(clientId, device.id)
+                spotifyDevicesState.value = spotifyAuthManager.getConnectDevices(clientId)
+                spotifyPlaybackState.value = spotifyAuthManager.getPlaybackState(clientId)
+                spotifyStatusState.value = "Spotify Connect: ${device.name}"
+            } catch (error: Exception) {
+                spotifyStatusState.value = error.localizedMessage ?: "Не удалось переключить Spotify Connect"
+            } finally {
+                spotifyLoadingState.value = false
+            }
+        }
+    }
+
+    private fun toggleSpotifyPlayback() {
+        val clientId = spotifyClientIdState.value
+        if (clientId.isBlank()) return
+        val playback = spotifyPlaybackState.value
+        activityScope.launch {
+            spotifyLoadingState.value = true
+            try {
+                spotifyAuthManager.setPlaybackPlaying(
+                    clientId = clientId,
+                    deviceId = playback?.deviceId,
+                    play = playback?.isPlaying != true
+                )
+                spotifyPlaybackState.value = spotifyAuthManager.getPlaybackState(clientId)
+            } catch (error: Exception) {
+                spotifyStatusState.value = error.localizedMessage ?: "Spotify не принял команду воспроизведения"
+            } finally {
+                spotifyLoadingState.value = false
+            }
+        }
+    }
+
+    private fun skipSpotifyPlayback(next: Boolean) {
+        val clientId = spotifyClientIdState.value
+        if (clientId.isBlank()) return
+        activityScope.launch {
+            spotifyLoadingState.value = true
+            try {
+                spotifyAuthManager.skipPlayback(clientId, next, spotifyPlaybackState.value?.deviceId)
+                spotifyPlaybackState.value = spotifyAuthManager.getPlaybackState(clientId)
+            } catch (error: Exception) {
+                spotifyStatusState.value = error.localizedMessage ?: "Spotify не принял команду"
+            } finally {
+                spotifyLoadingState.value = false
+            }
+        }
     }
 
     private fun openSpotifyTrack(track: SpotifySavedTrack) {
@@ -1275,12 +1346,17 @@ private fun GlitchikApp(
     spotifyClientId: String,
     spotifyAccount: SpotifyAccount?,
     spotifySavedTracks: List<SpotifySavedTrack>,
+    spotifyDevices: List<SpotifyConnectDevice>,
+    spotifyPlayback: SpotifyPlaybackState?,
     spotifyStatus: String,
     spotifyLoading: Boolean,
     onSpotifyClientIdChange: (String) -> Unit,
     onSpotifyConnect: () -> Unit,
     onSpotifyRefresh: () -> Unit,
     onSpotifyDisconnect: () -> Unit,
+    onSpotifyDeviceSelected: (SpotifyConnectDevice) -> Unit,
+    onSpotifyPlayPause: () -> Unit,
+    onSpotifySkip: (Boolean) -> Unit,
     onOpenSpotifyTrack: (SpotifySavedTrack) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
@@ -1558,12 +1634,17 @@ private fun GlitchikApp(
                             spotifyClientId = spotifyClientId,
                             spotifyAccount = spotifyAccount,
                             spotifySavedTracks = spotifySavedTracks,
+                            spotifyDevices = spotifyDevices,
+                            spotifyPlayback = spotifyPlayback,
                             spotifyStatus = spotifyStatus,
                             spotifyLoading = spotifyLoading,
                             onSpotifyClientIdChange = onSpotifyClientIdChange,
                             onSpotifyConnect = onSpotifyConnect,
                             onSpotifyRefresh = onSpotifyRefresh,
                             onSpotifyDisconnect = onSpotifyDisconnect,
+                            onSpotifyDeviceSelected = onSpotifyDeviceSelected,
+                            onSpotifyPlayPause = onSpotifyPlayPause,
+                            onSpotifySkip = onSpotifySkip,
                             onOpenSpotifyTrack = onOpenSpotifyTrack,
                             onCustomPaletteChange = onCustomPaletteChange,
                             onLayoutOverridesChange = onLayoutOverridesChange,
@@ -2533,12 +2614,17 @@ private fun SettingsScreen(
     spotifyClientId: String,
     spotifyAccount: SpotifyAccount?,
     spotifySavedTracks: List<SpotifySavedTrack>,
+    spotifyDevices: List<SpotifyConnectDevice>,
+    spotifyPlayback: SpotifyPlaybackState?,
     spotifyStatus: String,
     spotifyLoading: Boolean,
     onSpotifyClientIdChange: (String) -> Unit,
     onSpotifyConnect: () -> Unit,
     onSpotifyRefresh: () -> Unit,
     onSpotifyDisconnect: () -> Unit,
+    onSpotifyDeviceSelected: (SpotifyConnectDevice) -> Unit,
+    onSpotifyPlayPause: () -> Unit,
+    onSpotifySkip: (Boolean) -> Unit,
     onOpenSpotifyTrack: (SpotifySavedTrack) -> Unit,
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
     onLayoutOverridesChange: (NavigationStyle, PlayerLayout, ArtworkShape, DensityChoice) -> Unit,
@@ -2774,7 +2860,7 @@ private fun SettingsScreen(
             )
         )
         Text(
-            "В Spotify Developer Dashboard добавь Redirect URI: http://127.0.0.1/callback (без порта). В development mode владелец приложения должен иметь Premium, а тестовые пользователи должны быть добавлены в allowlist Spotify.",
+            "В Spotify Developer Dashboard добавь Redirect URI: http://127.0.0.1/callback (без порта). В development mode владелец приложения должен иметь Premium, а тестовые пользователи должны быть добавлены в allowlist. Для Connect-команд нужна Spotify Premium-подписка; если уже подключал раньше, отключи аккаунт и подключи заново, чтобы выдать новые разрешения.",
             color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
         )
         Spacer(Modifier.height(8.dp))
@@ -2804,6 +2890,68 @@ private fun SettingsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
                 ) { Text("Отключить") }
             }
+            Spacer(Modifier.height(12.dp))
+            Text("Spotify Connect", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            if (spotifyPlayback != null) {
+                Text(
+                    if (spotifyPlayback.trackTitle.isNotBlank()) "Сейчас играет: ${spotifyPlayback.trackTitle} · ${spotifyPlayback.artist}"
+                    else "Состояние воспроизведения доступно",
+                    color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+                )
+            } else {
+                Text("Открой Spotify на одном из устройств, затем обнови список.", color = colors.muted, fontSize = 10.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { onSpotifySkip(false) },
+                    enabled = !spotifyLoading,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+                ) { Text("Назад") }
+                Button(
+                    onClick = onSpotifyPlayPause,
+                    enabled = !spotifyLoading && spotifyDevices.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                ) { Text(if (spotifyPlayback?.isPlaying == true) "Пауза" else "Play") }
+                Button(
+                    onClick = { onSpotifySkip(true) },
+                    enabled = !spotifyLoading,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+                ) { Text("Далее") }
+            }
+            Text("Доступные устройства", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (spotifyDevices.isEmpty()) {
+                Text("Spotify пока не обнаружил доступных Connect-устройств.", color = colors.muted, fontSize = 10.sp)
+            }
+            spotifyDevices.forEach { device ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !device.isRestricted && !spotifyLoading) {
+                        onSpotifyDeviceSelected(device)
+                    },
+                    color = if (device.isActive) colors.primary.copy(alpha = 0.13f) else colors.surface,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, if (device.isActive) colors.primary else colors.border)
+                ) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(device.name, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${device.type} · " + when {
+                                    device.isRestricted -> "управление недоступно"
+                                    device.isActive -> "активное устройство"
+                                    else -> "нажми для переключения"
+                                },
+                                color = colors.muted, fontSize = 10.sp
+                            )
+                        }
+                        if (device.isActive) Icon(Icons.Filled.Check, contentDescription = "Активное устройство", tint = colors.primary)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+
             Text("Сохранённые треки · ${spotifySavedTracks.size}", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             spotifySavedTracks.take(20).forEach { track ->
                 Surface(
