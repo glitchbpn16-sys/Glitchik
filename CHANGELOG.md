@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added 13 independently designed appearance profiles, including styles inspired by the user's requested music and community apps.
+- Added persistent custom HEX controls for the primary accent, background, and panel surfaces.
+- Expanded Design Studio with separate Liquid Glass / Material 3 Expressive rendering choices and selectable surface materials.
+- Clarified that local playback is ad-free within Glitchik, continues through MediaSessionService, and direct-file downloads require permission to save the file.
+
 - Added Room-backed persistence for the local library. Selected document URIs and basic track metadata are stored; media files remain in their original locations.
 - Restore the saved local library into Media3 on app startup without automatically starting playback.
 - Added Preferences DataStore for visual preset, accent, and surface settings, including one-time migration from the prior SharedPreferences file.
