@@ -216,7 +216,8 @@ private data class GlitchPalette(
     val coverStart: Color,
     val coverMiddle: Color,
     val coverEnd: Color,
-    val nav: Color
+    val nav: Color,
+    val cornerRadiusDp: Int = 0
 )
 
 private fun basePaletteFor(preset: VisualPreset) = when (preset) {
@@ -263,7 +264,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFF8FB8AD), text = Color(0xFFF0F5F1),
         muted = Color(0xFFABBAB4), border = Color(0xFF40534B),
         coverStart = Color(0xFF547A6A), coverMiddle = Color(0xFF7D9D91),
-        coverEnd = Color(0xFF243D35), nav = Color(0xF2121B18)
+        coverEnd = Color(0xFF243D35), nav = Color(0xF2121B18), cornerRadiusDp = 28
     )
     DesignProfile.SQUARE -> fallback.copy(
         backgroundTop = Color(0xFF17191C), backgroundBottom = Color(0xFF090A0C),
@@ -272,7 +273,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFAEB5BD), text = Color(0xFFF4F5F6),
         muted = Color(0xFFADB2B8), border = Color(0xFF4A5058),
         coverStart = Color(0xFF6A717B), coverMiddle = Color(0xFF343B44),
-        coverEnd = Color(0xFF15191F), nav = Color(0xF0111316)
+        coverEnd = Color(0xFF15191F), nav = Color(0xF0111316), cornerRadiusDp = 8
     )
     DesignProfile.MYSPOTI -> fallback.copy(
         backgroundTop = Color(0xFF14231C), backgroundBottom = Color(0xFF080E0B),
@@ -281,7 +282,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFA6D7B7), text = Color(0xFFF1FAF4),
         muted = Color(0xFFB1C5B8), border = Color(0xFF3A5A46),
         coverStart = Color(0xFF28714A), coverMiddle = Color(0xFF315E50),
-        coverEnd = Color(0xFF182D25), nav = Color(0xF00D1711)
+        coverEnd = Color(0xFF182D25), nav = Color(0xF00D1711), cornerRadiusDp = 23
     )
     DesignProfile.SOUNDCLOUD -> fallback.copy(
         backgroundTop = Color(0xFF251913), backgroundBottom = Color(0xFF100A08),
@@ -290,7 +291,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFFFC18F), text = Color(0xFFFFF4EC),
         muted = Color(0xFFD1B9A9), border = Color(0xFF68432D),
         coverStart = Color(0xFFB45A29), coverMiddle = Color(0xFF7D3F25),
-        coverEnd = Color(0xFF301A16), nav = Color(0xF018100D)
+        coverEnd = Color(0xFF301A16), nav = Color(0xF018100D), cornerRadiusDp = 20
     )
     DesignProfile.YOUTUBE_MUSIC -> fallback.copy(
         backgroundTop = Color(0xFF21191B), backgroundBottom = Color(0xFF100D0F),
@@ -299,7 +300,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFF0B7BE), text = Color(0xFFFFF4F5),
         muted = Color(0xFFD0B9BE), border = Color(0xFF5A3A42),
         coverStart = Color(0xFF9B485B), coverMiddle = Color(0xFF5F3D58),
-        coverEnd = Color(0xFF241A28), nav = Color(0xF0161013)
+        coverEnd = Color(0xFF241A28), nav = Color(0xF0161013), cornerRadiusDp = 24
     )
     DesignProfile.SPOTIFY -> fallback.copy(
         backgroundTop = Color(0xFF171D18), backgroundBottom = Color(0xFF090D0A),
@@ -308,7 +309,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFB6E6C2), text = Color(0xFFF2FAF3),
         muted = Color(0xFFB8C7BA), border = Color(0xFF405544),
         coverStart = Color(0xFF357449), coverMiddle = Color(0xFF315F56),
-        coverEnd = Color(0xFF172A1E), nav = Color(0xF0101711)
+        coverEnd = Color(0xFF172A1E), nav = Color(0xF0101711), cornerRadiusDp = 20
     )
     DesignProfile.STEAM -> fallback.copy(
         backgroundTop = Color(0xFF172338), backgroundBottom = Color(0xFF0A111E),
@@ -317,7 +318,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFA6C8E5), text = Color(0xFFF0F6FC),
         muted = Color(0xFFB2C1D2), border = Color(0xFF3F5B7B),
         coverStart = Color(0xFF326A9B), coverMiddle = Color(0xFF354F7D),
-        coverEnd = Color(0xFF17263D), nav = Color(0xF0101B2B)
+        coverEnd = Color(0xFF17263D), nav = Color(0xF0101B2B), cornerRadiusDp = 13
     )
     DesignProfile.DISCORD -> fallback.copy(
         backgroundTop = Color(0xFF1B1D2B), backgroundBottom = Color(0xFF10121B),
@@ -326,7 +327,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFF9CCFE4), text = Color(0xFFF1F2FA),
         muted = Color(0xFFB7B9CE), border = Color(0xFF494D68),
         coverStart = Color(0xFF6B66A9), coverMiddle = Color(0xFF4C7892),
-        coverEnd = Color(0xFF252944), nav = Color(0xF0141622)
+        coverEnd = Color(0xFF252944), nav = Color(0xF0141622), cornerRadiusDp = 22
     )
     DesignProfile.VK -> fallback.copy(
         backgroundTop = Color(0xFF17243A), backgroundBottom = Color(0xFF0A1321),
@@ -335,7 +336,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFA7D5F0), text = Color(0xFFF1F7FF),
         muted = Color(0xFFB6C7DA), border = Color(0xFF3C5E87),
         coverStart = Color(0xFF3979BD), coverMiddle = Color(0xFF426C9A),
-        coverEnd = Color(0xFF1A304D), nav = Color(0xF0111C2D)
+        coverEnd = Color(0xFF1A304D), nav = Color(0xF0111C2D), cornerRadiusDp = 22
     )
     DesignProfile.TELEGRAM -> fallback.copy(
         backgroundTop = Color(0xFF172934), backgroundBottom = Color(0xFF0B151D),
@@ -344,7 +345,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFB3DCE8), text = Color(0xFFF0F8FA),
         muted = Color(0xFFB5C9D1), border = Color(0xFF3B5D6A),
         coverStart = Color(0xFF3B8DAF), coverMiddle = Color(0xFF346B82),
-        coverEnd = Color(0xFF1A303C), nav = Color(0xF0102029)
+        coverEnd = Color(0xFF1A303C), nav = Color(0xF0102029), cornerRadiusDp = 28
     )
     DesignProfile.PIXEL_PLAYER -> fallback.copy(
         backgroundTop = Color(0xFF22231F), backgroundBottom = Color(0xFF12130F),
@@ -353,7 +354,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFAED4C0), text = Color(0xFFF4F4E8),
         muted = Color(0xFFC4C6B5), border = Color(0xFF5A604C),
         coverStart = Color(0xFF778A63), coverMiddle = Color(0xFF678A83),
-        coverEnd = Color(0xFF3C4A40), nav = Color(0xF01B1D18)
+        coverEnd = Color(0xFF3C4A40), nav = Color(0xF01B1D18), cornerRadiusDp = 27
     )
     DesignProfile.MELD -> fallback.copy(
         backgroundTop = Color(0xFF251B2D), backgroundBottom = Color(0xFF110D18),
@@ -362,7 +363,7 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         secondary = Color(0xFFD3A9E3), text = Color(0xFFFAF2FC),
         muted = Color(0xFFCAB8D0), border = Color(0xFF654A70),
         coverStart = Color(0xFF80558B), coverMiddle = Color(0xFF477C73),
-        coverEnd = Color(0xFF2B1C39), nav = Color(0xF0181020)
+        coverEnd = Color(0xFF2B1C39), nav = Color(0xF0181020), cornerRadiusDp = 30
     )
 }
 
@@ -1213,11 +1214,11 @@ private fun GlitchikTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
             shapes = Shapes(
-                extraSmall = RoundedCornerShape(8.dp),
-                small = RoundedCornerShape(14.dp),
-                medium = RoundedCornerShape(20.dp),
-                large = RoundedCornerShape(28.dp),
-                extraLarge = RoundedCornerShape(36.dp)
+                extraSmall = RoundedCornerShape(if (colors.cornerRadiusDp > 0) (colors.cornerRadiusDp * 0.25f).dp else 8.dp),
+                small = RoundedCornerShape(if (colors.cornerRadiusDp > 0) (colors.cornerRadiusDp * 0.5f).dp else 14.dp),
+                medium = RoundedCornerShape(if (colors.cornerRadiusDp > 0) (colors.cornerRadiusDp * 0.75f).dp else 20.dp),
+                large = RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 28.dp),
+                extraLarge = RoundedCornerShape(if (colors.cornerRadiusDp > 0) (colors.cornerRadiusDp * 1.3f).dp else 36.dp)
             ),
             content = content
         )
@@ -1240,9 +1241,10 @@ private fun GlitchPanel(
     content: @Composable () -> Unit
 ) {
     val isLiquid = preset == VisualPreset.LIQUID_GLASS
+    val effectiveShape = if (colors.cornerRadiusDp > 0) RoundedCornerShape(colors.cornerRadiusDp.dp) else shape
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(effectiveShape)
             .background(
                 if (isLiquid) {
                     Brush.linearGradient(
@@ -1256,7 +1258,7 @@ private fun GlitchPanel(
                     Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
                 }
             )
-            .border(1.dp, colors.border, shape),
+            .border(1.dp, colors.border, effectiveShape),
     ) {
         if (isLiquid) {
             // A restrained specular sheen creates a glass impression without an
