@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Expanded profile previews and implemented per-profile player composition, artwork geometry, navigation silhouette, and media-library density rather than palette-only styling.
+- Added independent component overrides and persistent energy-saving mode.
+- Added playful, capricious Blobby TTS lines; speech is tap-triggered and idle motion is slowed in energy saver.
+- Added official-app handoffs for YouTube Music, SoundCloud, VK, Discord, Steam, Telegram, and Spotify; these are not presented as authenticated accounts.
+- Disabled Spotify Platform OAuth/Connect in this teen build in accordance with Spotify's rule to block known or suspected child users from Spotify Platform access.
+- Documented provider API prerequisites; SoundCloud app credentials currently require Artist Pro and a server-side confidential-client exchange.
+
 - Added 13 independently designed appearance profiles, including styles inspired by the user's requested music and community apps.
 - Added persistent custom HEX controls for the primary accent, background, and panel surfaces.
 - Added versioned JSON import/export so users can back up and move their appearance profiles between devices.
