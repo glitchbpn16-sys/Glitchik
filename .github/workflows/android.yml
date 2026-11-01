@@ -35,7 +35,7 @@ jobs:
       - name: Install Android SDK 36
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
@@ -57,8 +57,6 @@ jobs:
           set -euo pipefail
           # Compose Runtime 1.12.1 in this source requires AGP 9.1.0+.
           grep -RIl --include='*.gradle' --include='*.gradle.kts' '8.11.1' /tmp/glitchik-src | xargs -r sed -i 's/8.11.1/9.1.0/g'
-          grep -RIl --include='*.gradle' --include='*.gradle.kts' 'compileSdk = 36' /tmp/glitchik-src | xargs -r sed -i 's/compileSdk = 36/compileSdk = 37/g'
-          grep -RIl --include='*.gradle' --include='*.gradle.kts' 'compileSdk(36)' /tmp/glitchik-src | xargs -r sed -i 's/compileSdk(36)/compileSdk(37)/g'
           grep -RIn --include='*.gradle' --include='*.gradle.kts' '9.1.0\|compileSdk' /tmp/glitchik-src | head -40
 
       - name: Build debug APK
