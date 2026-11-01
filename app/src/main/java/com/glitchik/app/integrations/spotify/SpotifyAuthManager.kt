@@ -23,15 +23,6 @@ data class SpotifyAccount(
     val isPremium: Boolean
 )
 
-data class SpotifySavedTrack(
-    val id: String,
-    val title: String,
-    val artist: String,
-    val album: String,
-    val spotifyUrl: String,
-    val artworkUrl: String?
-)
-
 data class SpotifyConnectDevice(
     val id: String,
     val name: String,
@@ -42,8 +33,6 @@ data class SpotifyConnectDevice(
 
 data class SpotifyPlaybackState(
     val isPlaying: Boolean,
-    val trackTitle: String,
-    val artist: String,
     val deviceId: String?,
     val deviceName: String?
 )
@@ -83,7 +72,7 @@ class SpotifyAuthManager(context: android.content.Context) {
                     .appendQueryParameter("client_id", clientId.trim())
                     .appendQueryParameter("response_type", "code")
                     .appendQueryParameter("redirect_uri", redirectUri)
-                    .appendQueryParameter("scope", "user-read-private user-library-read user-read-playback-state user-modify-playback-state")
+                    .appendQueryParameter("scope", "user-read-private user-read-playback-state user-modify-playback-state")
                     .appendQueryParameter("state", state)
                     .appendQueryParameter("code_challenge_method", "S256")
                     .appendQueryParameter("code_challenge", challenge)
@@ -127,44 +116,7 @@ class SpotifyAuthManager(context: android.content.Context) {
 
     suspend fun getSavedTracks(clientId: String, limit: Int = 50): List<SpotifySavedTrack> =
         withContext(Dispatchers.IO) {
-            val tokens = validTokens(clientId) ?: return@withContext emptyList()
-            val safeLimit = limit.coerceIn(1, 50)
-            val json = httpJson(
-                url = "https://api.spotify.com/v1/me/tracks?limit=$safeLimit&offset=0",
-                method = "GET",
-                body = null,
-                bearer = tokens.accessToken,
-                contentType = null
-            )
-            val items = json.optJSONArray("items") ?: return@withContext emptyList()
-            buildList {
-                for (index in 0 until items.length()) {
-                    val item = items.optJSONObject(index) ?: continue
-                    val track = item.optJSONObject("track") ?: continue
-                    if (track.optBoolean("is_local", false)) continue
-                    val id = track.optString("id").takeIf { it.isNotBlank() } ?: continue
-                    val artists = track.optJSONArray("artists")
-                    val artistNames = buildList {
-                        if (artists != null) for (artistIndex in 0 until artists.length()) {
-                            val name = artists.optJSONObject(artistIndex)?.optString("name").orEmpty()
-                            if (name.isNotBlank()) add(name)
-                        }
-                    }
-                    val album = track.optJSONObject("album")
-                    val images = album?.optJSONArray("images")
-                    val artwork = images?.optJSONObject(0)?.optString("url")?.takeIf { it.startsWith("https://") }
-                    add(
-                        SpotifySavedTrack(
-                            id = id,
-                            title = track.optString("name", "Без названия"),
-                            artist = artistNames.joinToString(", ").ifBlank { "Spotify" },
-                            album = album?.optString("name").orEmpty(),
-                            spotifyUrl = track.optJSONObject("external_urls")?.optString("spotify").orEmpty(),
-                            artworkUrl = artwork
-                        )
-                    )
-                }
-            }
+                    error("Saved-track collection is intentionally kept inside the official Spotify client")
         }
 
     suspend fun getConnectDevices(clientId: String): List<SpotifyConnectDevice> =
@@ -206,20 +158,11 @@ class SpotifyAuthManager(context: android.content.Context) {
                 contentType = null
             )
             val device = json.optJSONObject("device")
-            val item = json.optJSONObject("item")
-            if (device == null && item == null) return@withContext null
-            val artists = item?.optJSONArray("artists")
-            val artistName = buildList {
-                if (artists != null) for (i in 0 until artists.length()) {
-                    artists.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let(::add)
-                }
-            }.joinToString(", ")
+            if (device == null) return@withContext null
             SpotifyPlaybackState(
                 isPlaying = json.optBoolean("is_playing"),
-                trackTitle = item?.optString("name").orEmpty(),
-                artist = artistName,
-                deviceId = device?.optString("id")?.takeIf { it.isNotBlank() },
-                deviceName = device?.optString("name")?.takeIf { it.isNotBlank() }
+                deviceId = device.optString("id").takeIf { it.isNotBlank() },
+                deviceName = device.optString("name").takeIf { it.isNotBlank() }
             )
         }
 
