@@ -39,3 +39,41 @@ The code audit considered the public repositories Rhythm, PixelPlayerOSS, InnerT
 - KSP 2.3.10: generates Room implementations; it is aligned with the project's Kotlin 2.3.x toolchain.
 
 These dependencies are separate libraries, not copied project source. Their own license notices and transitive dependencies must be retained in the final notices review.
+
+
+## Additional behavior references requested for future Glitchik work
+
+The following products may be observed only as public, user-visible behavior references when preparing feature briefs. Their source code, decompiled output, private APIs, logos, artwork, sounds, text, and distinctive screen compositions are not implementation material:
+
+- Koda
+- Square
+- MySpoti
+- SoundCloud
+- YouTube Music
+- Spotify
+- Steam
+- Discord
+- VK
+- Telegram
+- Pixel Player
+- Meld
+
+For each requested feature, first write a neutral behavior brief (for example: "a compact now-playing dock can be moved between supported screen edges") without copying labels, exact spacing, iconography, transitions, or proprietary visual details. Then implement it with Glitchik's own Compose components, names, design tokens, and tests. Record the feature's public reference and the independent implementation commit. If the behavior depends on a service, separately verify that service's current official API and developer terms before connecting it. A public app or an account login screen does not grant permission to scrape, extract streams, bypass DRM, reuse credentials, or impersonate the service.
+
+## Source confidentiality and legal-risk boundaries
+
+- Keep the working repository private while development is in progress; review GitHub organization, collaborator, token, Actions artifact, and release permissions. Do not commit passwords, OAuth client secrets, signing keys, personal data, or provider tokens. Use GitHub Actions secrets for build-time credentials when strictly necessary.
+- Private visibility reduces casual access to source; it does not make source impossible to disclose (for example, through collaborators, compromised accounts, screenshots, logs, or distributed APKs). A shipped APK can be inspected to some degree.
+- Clean-room notes, original code, dependency notices, and a provenance ledger help demonstrate independent development, but cannot prevent a complaint, legal claim, platform takedown, or GitHub action. No process can honestly guarantee that nobody can sue, request removal, or challenge a project.
+- Before public release, review every dependency licence and notice, provider API terms, trademarks, app name, icon, screenshots, and store listing. Avoid implying endorsement or affiliation. For legal threats or contracts, get advice from a qualified lawyer with an adult/guardian involved.
+
+## Blobby character direction
+
+Blobby should remain an original character: a soft, round, pink, squishy blob with its own silhouette, face, animation language, catchphrases, and name. The target is a playful, expressive, occasionally cheeky mascot—not a reproduction of Kirby's character design, animations, catchphrases, sound effects, or recognizable voice. Its voice should be a newly designed high-pitched, bright Russian cartoon voice, generated or performed independently rather than copied or voice-cloned from a game recording.
+
+Personality brief:
+- Usually curious, cheerful, and helpful.
+- Can be mildly capricious: mock-pout, playful "hmph", pretend to be offended when ignored, or make a short cheeky comment.
+- Never insults, threatens, shames, manipulates, or blocks core player controls.
+- Has a quiet mode and a mute control; voice lines are short and never play over music without user consent.
+- Reactions should be contextual and rate-limited so they do not drain battery or become annoying.
