@@ -139,6 +139,7 @@ import kotlinx.coroutines.flow.collect
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
+import org.json.JSONObject
 
 private data class TrackEntry(
     val uri: Uri,
@@ -471,6 +472,18 @@ class MainActivity : ComponentActivity() {
         else Toast.makeText(this, "Без доступа к аудиофайлам сканирование невозможно", Toast.LENGTH_LONG).show()
     }
 
+    private val createThemeDocument = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let(::exportAppearance)
+    }
+
+    private val openThemeDocument = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let(::importAppearance)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mascotTts = TextToSpeech(this) { status ->
@@ -516,6 +529,8 @@ class MainActivity : ComponentActivity() {
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
                 onDesignProfileChange = ::saveDesignProfile,
                 onCustomPaletteChange = ::saveCustomPalette,
+                onExportTheme = { createThemeDocument.launch("Glitchik-theme.json") },
+                onImportTheme = { openThemeDocument.launch(arrayOf("application/json", "text/json")) },
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
@@ -539,6 +554,79 @@ class MainActivity : ComponentActivity() {
         mascotTts?.shutdown()
         mascotTts = null
         super.onDestroy()
+    }
+
+    private fun exportAppearance(uri: Uri) {
+        val json = JSONObject()
+            .put("format", "glitchik-theme")
+            .put("version", 1)
+            .put("visualPreset", visualPresetState.value.name)
+            .put("designProfile", designProfileState.value.name)
+            .put("accentChoice", accentChoiceState.value.name)
+            .put("surfaceTreatment", surfaceTreatmentState.value.name)
+            .put("customPrimaryHex", customPrimaryHexState.value)
+            .put("customBackgroundHex", customBackgroundHexState.value)
+            .put("customSurfaceHex", customSurfaceHexState.value)
+
+        runCatching {
+            val output = contentResolver.openOutputStream(uri)
+                ?: error("Не удалось открыть файл для записи")
+            output.bufferedWriter(Charsets.UTF_8).use { it.write(json.toString(2)) }
+        }.onSuccess {
+            Toast.makeText(this, "Тема Glitchik экспортирована", Toast.LENGTH_LONG).show()
+        }.onFailure {
+            Toast.makeText(this, "Не удалось сохранить тему: ${it.localizedMessage ?: "ошибка"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun importAppearance(uri: Uri) {
+        runCatching {
+            val input = contentResolver.openInputStream(uri)
+                ?: error("Не удалось открыть файл")
+            val raw = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            require(raw.length <= 32_768) { "Файл темы слишком большой" }
+            val json = JSONObject(raw)
+            require(json.optString("format") == "glitchik-theme") { "Это не файл темы Glitchik" }
+            require(json.optInt("version", 0) == 1) { "Версия файла темы не поддерживается" }
+
+            val preset = VisualPreset.entries.firstOrNull { it.name == json.optString("visualPreset") }
+                ?: error("Неизвестный движок оформления")
+            val profile = DesignProfile.entries.firstOrNull { it.name == json.optString("designProfile") }
+                ?: error("Неизвестный стиль")
+            val accent = AccentChoice.entries.firstOrNull { it.name == json.optString("accentChoice") }
+                ?: error("Неизвестный акцент")
+            val surface = SurfaceTreatment.entries.firstOrNull { it.name == json.optString("surfaceTreatment") }
+                ?: error("Неизвестный материал поверхности")
+            val primary = json.optString("customPrimaryHex", "")
+            val background = json.optString("customBackgroundHex", "")
+            val panel = json.optString("customSurfaceHex", "")
+            require(primary.isBlank() || parseHexColor(primary) != null) { "Некорректный HEX акцента" }
+            require(background.isBlank() || parseHexColor(background) != null) { "Некорректный HEX фона" }
+            require(panel.isBlank() || parseHexColor(panel) != null) { "Некорректный HEX панелей" }
+
+            visualPresetState.value = preset
+            designProfileState.value = profile
+            accentChoiceState.value = accent
+            surfaceTreatmentState.value = surface
+            customPrimaryHexState.value = primary
+            customBackgroundHexState.value = background
+            customSurfaceHexState.value = panel
+            activityScope.launch {
+                preferencesStore.setAppearance(
+                    visualPreset = preset.name,
+                    designProfile = profile.name,
+                    accentChoice = accent.name,
+                    surfaceTreatment = surface.name,
+                    customPrimaryHex = primary,
+                    customBackgroundHex = background,
+                    customSurfaceHex = panel
+                )
+            }
+        }.onSuccess {
+            Toast.makeText(this, "Тема импортирована и применена", Toast.LENGTH_LONG).show()
+        }.onFailure {
+            Toast.makeText(this, "Не удалось импортировать тему: ${it.localizedMessage ?: "ошибка"}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun speakMascot() {
@@ -925,6 +1013,8 @@ private fun GlitchikApp(
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onDesignProfileChange: (DesignProfile) -> Unit,
     onCustomPaletteChange: (String, String, String) -> Unit,
+    onExportTheme: () -> Unit,
+    onImportTheme: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
@@ -1164,6 +1254,8 @@ private fun GlitchikApp(
                             customBackgroundHex = customBackgroundHex,
                             customSurfaceHex = customSurfaceHex,
                             onCustomPaletteChange = onCustomPaletteChange,
+                            onExportTheme = onExportTheme,
+                            onImportTheme = onImportTheme,
                             onDownloadUrl = onDownloadUrl
                         )
                     }
@@ -2076,6 +2168,8 @@ private fun SettingsScreen(
     customBackgroundHex: String,
     customSurfaceHex: String,
     onCustomPaletteChange: (String, String, String) -> Unit,
+    onExportTheme: () -> Unit,
+    onImportTheme: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var customPrimaryInput by remember(customPrimaryHex) { mutableStateOf(customPrimaryHex) }
@@ -2191,6 +2285,26 @@ private fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
         ) { Text("Применить свою палитру") }
+        Spacer(Modifier.height(17.dp))
+        Text("Перенос темы", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Экспортируй свой стиль в JSON или импортируй файл темы Glitchik на другом устройстве. Файл содержит только настройки оформления.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onExportTheme,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+            ) { Text("Экспорт JSON") }
+            Button(
+                onClick = onImportTheme,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+            ) { Text("Импорт JSON") }
+        }
+
         Spacer(Modifier.height(17.dp))
         Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
