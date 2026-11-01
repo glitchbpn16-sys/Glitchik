@@ -1142,11 +1142,18 @@ private fun GlitchikApp(
     customBackgroundHex: String,
     customSurfaceHex: String,
     customCornerRadiusDp: Int,
+    navigationOverride: NavigationStyle,
+    playerLayoutOverride: PlayerLayout,
+    artworkOverride: ArtworkShape,
+    densityOverride: DensityChoice,
+    energySaver: Boolean,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onDesignProfileChange: (DesignProfile) -> Unit,
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
+    onLayoutOverridesChange: (NavigationStyle, PlayerLayout, ArtworkShape, DensityChoice) -> Unit,
+    onEnergySaverChange: (Boolean) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
@@ -1177,8 +1184,9 @@ private fun GlitchikApp(
             )
         } else base
     }
-    val colors = remember(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp) {
-        applyDesignTokens(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp)
+    val colors = remember(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp, navigationOverride, playerLayoutOverride, artworkOverride, densityOverride) {
+        val tokenized = applyDesignTokens(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp)
+        applyLayoutOverrides(tokenized, navigationOverride, playerLayoutOverride, artworkOverride, densityOverride)
     }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
@@ -1252,15 +1260,16 @@ private fun GlitchikApp(
     }
 
     // Poll position only while actively playing; the paused state does not wake the UI timer.
-    LaunchedEffect(player, isPlaying, isScrubbing) {
+    LaunchedEffect(player, isPlaying, isScrubbing, energySaver) {
         val activePlayer = player ?: return@LaunchedEffect
         syncPlayerDetails()
         while (isPlaying && !isScrubbing) {
             positionMs = activePlayer.currentPosition.coerceAtLeast(0L).toFloat()
-            delay(500)
+            delay(if (energySaver) 1_250L else 500L)
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalEnergySaver provides energySaver) {
     GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE) {
         Box(
             modifier = Modifier
@@ -1404,7 +1413,14 @@ private fun GlitchikApp(
                             customBackgroundHex = customBackgroundHex,
                             customSurfaceHex = customSurfaceHex,
                             customCornerRadiusDp = customCornerRadiusDp,
+                            navigationOverride = navigationOverride,
+                            playerLayoutOverride = playerLayoutOverride,
+                            artworkOverride = artworkOverride,
+                            densityOverride = densityOverride,
+                            energySaver = energySaver,
                             onCustomPaletteChange = onCustomPaletteChange,
+                            onLayoutOverridesChange = onLayoutOverridesChange,
+                            onEnergySaverChange = onEnergySaverChange,
                             onExportTheme = onExportTheme,
                             onImportTheme = onImportTheme,
                             onDownloadUrl = onDownloadUrl
@@ -1434,6 +1450,7 @@ private fun GlitchikApp(
                 }
             }
         }
+    }
     }
 }
 
@@ -1822,11 +1839,12 @@ private fun PlayerScreen(
     } else {
         spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
     }
-    val playScale by animateFloatAsState(
+    val reduceMotion = LocalEnergySaver.current
+    val playScale = if (reduceMotion) 1f else animateFloatAsState(
         targetValue = if (isPlaying) 1.04f else 1f,
         animationSpec = playMotion,
         label = "play-button-spring"
-    )
+    ).value
 
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -2006,12 +2024,13 @@ private fun MiniPlayerBar(
     } else {
         spring(dampingRatio = 0.62f, stiffness = 360f)
     }
-    val morph by animateFloatAsState(
+    val reduceMotion = LocalEnergySaver.current
+    val animatedMorph = if (reduceMotion) collapseProgress else animateFloatAsState(
         targetValue = collapseProgress.coerceIn(0f, 1f),
         animationSpec = morphSpec,
         label = "mini-player-morph"
-    )
-    val compact = morph.coerceIn(0f, 1f)
+    ).value
+    val compact = animatedMorph.coerceIn(0f, 1f)
     val panelHeight = (66f - 22f * compact).dp
     val corner = (20f + 12f * compact).dp
     val fluidEnergy = 1f - kotlin.math.abs(0.5f - compact) * 2f
@@ -2354,7 +2373,14 @@ private fun SettingsScreen(
     customBackgroundHex: String,
     customSurfaceHex: String,
     customCornerRadiusDp: Int,
+    navigationOverride: NavigationStyle,
+    playerLayoutOverride: PlayerLayout,
+    artworkOverride: ArtworkShape,
+    densityOverride: DensityChoice,
+    energySaver: Boolean,
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
+    onLayoutOverridesChange: (NavigationStyle, PlayerLayout, ArtworkShape, DensityChoice) -> Unit,
+    onEnergySaverChange: (Boolean) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
