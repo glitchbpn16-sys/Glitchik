@@ -569,7 +569,6 @@ class MainActivity : ComponentActivity() {
         trackDao = GlitchikDatabase.getInstance(applicationContext).trackDao()
 
         // DataStore performs a one-time migration from the old SharedPreferences file.
-        var initialAppearanceLoaded = false
         activityScope.launch {
             preferencesStore.appearance.collect { saved ->
                 visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == saved.visualPreset }
