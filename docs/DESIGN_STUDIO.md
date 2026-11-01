@@ -28,8 +28,9 @@ These are independent color token sets and preview swatches, not clones of those
 - Choose any style kit above.
 - Choose a separate accent pair and surface material: glass, soft matte, or solid.
 - Override the accent, background, and panel colors with HEX values (#RRGGBB or #AARRGGBB).
+- Set a custom corner radius from 1 to 36 dp, or return to the selected profile's default geometry.
 - Settings are stored locally in Preferences DataStore.
-- Import/export of a versioned Glitchik theme JSON file through Android's system document picker, containing only appearance settings.
+- Import/export of a versioned Glitchik theme JSON file through Android's system document picker, containing only appearance settings, including the optional corner-radius override.
 
 Future theme-editor work may add named presets, typography controls, layout density, component rearrangement, and import/export of theme files. Those are not claimed as implemented in this milestone.
 
