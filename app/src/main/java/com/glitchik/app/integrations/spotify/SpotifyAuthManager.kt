@@ -32,6 +32,22 @@ data class SpotifySavedTrack(
     val artworkUrl: String?
 )
 
+data class SpotifyConnectDevice(
+    val id: String,
+    val name: String,
+    val type: String,
+    val isActive: Boolean,
+    val isRestricted: Boolean
+)
+
+data class SpotifyPlaybackState(
+    val isPlaying: Boolean,
+    val trackTitle: String,
+    val artist: String,
+    val deviceId: String?,
+    val deviceName: String?
+)
+
 private data class SpotifyTokens(
     val accessToken: String,
     val refreshToken: String,
@@ -67,7 +83,7 @@ class SpotifyAuthManager(context: android.content.Context) {
                     .appendQueryParameter("client_id", clientId.trim())
                     .appendQueryParameter("response_type", "code")
                     .appendQueryParameter("redirect_uri", redirectUri)
-                    .appendQueryParameter("scope", "user-read-private user-library-read playlist-read-private")
+                    .appendQueryParameter("scope", "user-read-private user-library-read user-read-playback-state user-modify-playback-state")
                     .appendQueryParameter("state", state)
                     .appendQueryParameter("code_challenge_method", "S256")
                     .appendQueryParameter("code_challenge", challenge)
@@ -149,6 +165,102 @@ class SpotifyAuthManager(context: android.content.Context) {
                     )
                 }
             }
+        }
+
+    suspend fun getConnectDevices(clientId: String): List<SpotifyConnectDevice> =
+        withContext(Dispatchers.IO) {
+            val tokens = validTokens(clientId) ?: return@withContext emptyList()
+            val json = httpJson(
+                url = "https://api.spotify.com/v1/me/player/devices",
+                method = "GET",
+                body = null,
+                bearer = tokens.accessToken,
+                contentType = null
+            )
+            val devices = json.optJSONArray("devices") ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until devices.length()) {
+                    val item = devices.optJSONObject(index) ?: continue
+                    val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    add(
+                        SpotifyConnectDevice(
+                            id = id,
+                            name = item.optString("name", "Spotify device"),
+                            type = item.optString("type", "unknown"),
+                            isActive = item.optBoolean("is_active"),
+                            isRestricted = item.optBoolean("is_restricted")
+                        )
+                    )
+                }
+            }
+        }
+
+    suspend fun getPlaybackState(clientId: String): SpotifyPlaybackState? =
+        withContext(Dispatchers.IO) {
+            val tokens = validTokens(clientId) ?: return@withContext null
+            val json = httpJson(
+                url = "https://api.spotify.com/v1/me/player",
+                method = "GET",
+                body = null,
+                bearer = tokens.accessToken,
+                contentType = null
+            )
+            val device = json.optJSONObject("device")
+            val item = json.optJSONObject("item")
+            if (device == null && item == null) return@withContext null
+            val artists = item?.optJSONArray("artists")
+            val artistName = buildList {
+                if (artists != null) for (i in 0 until artists.length()) {
+                    artists.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }.joinToString(", ")
+            SpotifyPlaybackState(
+                isPlaying = json.optBoolean("is_playing"),
+                trackTitle = item?.optString("name").orEmpty(),
+                artist = artistName,
+                deviceId = device?.optString("id")?.takeIf { it.isNotBlank() },
+                deviceName = device?.optString("name")?.takeIf { it.isNotBlank() }
+            )
+        }
+
+    suspend fun transferPlayback(clientId: String, deviceId: String) =
+        withContext(Dispatchers.IO) {
+            val tokens = validTokens(clientId) ?: error("Аккаунт Spotify не подключён")
+            httpJson(
+                url = "https://api.spotify.com/v1/me/player",
+                method = "PUT",
+                body = JSONObject().put("device_ids", org.json.JSONArray().put(deviceId)).toString(),
+                bearer = tokens.accessToken,
+                contentType = "application/json"
+            )
+        }
+
+    suspend fun setPlaybackPlaying(clientId: String, deviceId: String?, play: Boolean) =
+        withContext(Dispatchers.IO) {
+            val tokens = validTokens(clientId) ?: error("Аккаунт Spotify не подключён")
+            val action = if (play) "play" else "pause"
+            val target = if (deviceId.isNullOrBlank()) "" else "?device_id=${java.net.URLEncoder.encode(deviceId, "UTF-8")}"
+            httpJson(
+                url = "https://api.spotify.com/v1/me/player/$action$target",
+                method = "PUT",
+                body = null,
+                bearer = tokens.accessToken,
+                contentType = null
+            )
+        }
+
+    suspend fun skipPlayback(clientId: String, next: Boolean, deviceId: String?) =
+        withContext(Dispatchers.IO) {
+            val tokens = validTokens(clientId) ?: error("Аккаунт Spotify не подключён")
+            val action = if (next) "next" else "previous"
+            val target = if (deviceId.isNullOrBlank()) "" else "?device_id=${java.net.URLEncoder.encode(deviceId, "UTF-8")}"
+            httpJson(
+                url = "https://api.spotify.com/v1/me/player/$action$target",
+                method = "POST",
+                body = null,
+                bearer = tokens.accessToken,
+                contentType = null
+            )
         }
 
     fun disconnect() {
@@ -250,7 +362,7 @@ class SpotifyAuthManager(context: android.content.Context) {
             val message = runCatching { JSONObject(response).optJSONObject("error")?.optString("message") }.getOrNull()
             error(message?.takeIf { it.isNotBlank() } ?: "Spotify API ответил с кодом $status")
         }
-        return JSONObject(response)
+        return if (response.isBlank()) JSONObject() else JSONObject(response)
     }
 
     private fun tokensFromJson(json: JSONObject, oldRefreshToken: String): SpotifyTokens {
