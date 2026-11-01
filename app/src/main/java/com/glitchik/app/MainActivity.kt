@@ -867,62 +867,50 @@ private fun GlitchikApp(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    Column {
-                        if (selectedTab != AppTab.NOW_PLAYING) MiniPlayerBar(
-                            title = trackTitle,
-                            artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
-                            isPlaying = isPlaying,
-                            hasTrack = hasTrack,
-                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
-                            collapseProgress = collapseProgress,
-                            colors = colors,
-                            preset = visualPreset,
-                            onOpen = { selectedTab = AppTab.NOW_PLAYING; collapseScrollPx = 0f },
-                            onOpenSearch = { selectedTab = AppTab.SEARCH; collapseScrollPx = 0f },
-                            onMascotSpeak = onMascotSpeak,
-                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
-                        )
-                        NavigationBar(
-                            containerColor = colors.nav,
-                            contentColor = colors.text,
-                            tonalElevation = 0.dp
-                        ) {
-                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.YOUTUBE).forEach { tab ->
-                                NavigationBarItem(
-                                    selected = selectedTab == tab || (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME),
-                                    onClick = { selectedTab = tab; collapseScrollPx = 0f },
-                                    icon = {
-                                        Icon(
-                                            when (tab) {
-                                                AppTab.HOME -> Icons.Filled.MusicNote
-                                                AppTab.NOW_PLAYING -> Icons.Filled.Album
-                                                AppTab.SEARCH -> Icons.Filled.Search
-                                                AppTab.LIBRARY -> Icons.Filled.LibraryMusic
-                                                AppTab.SETTINGS -> Icons.Filled.Settings
-                                                AppTab.YOUTUBE -> Icons.Filled.PlayCircle
-                                            },
-                                            contentDescription = tab.title
-                                        )
-                                    },
-                                    label = { Text(tab.title) },
-                                    alwaysShowLabel = true
-                                )
-                            }
+                    NavigationBar(
+                        containerColor = colors.nav,
+                        contentColor = colors.text,
+                        tonalElevation = 0.dp
+                    ) {
+                        listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
+                            NavigationBarItem(
+                                selected = selectedTab == tab || (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME),
+                                onClick = { selectedTab = tab; collapseScrollPx = 0f },
+                                icon = {
+                                    Icon(
+                                        when (tab) {
+                                            AppTab.HOME -> Icons.Filled.MusicNote
+                                            AppTab.SEARCH -> Icons.Filled.Search
+                                            AppTab.LIBRARY -> Icons.Filled.LibraryMusic
+                                            else -> Icons.Filled.MusicNote
+                                        },
+                                        contentDescription = tab.title
+                                    )
+                                },
+                                label = { Text(tab.title) },
+                                alwaysShowLabel = true
+                            )
                         }
                     }
                 }
             ) { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(horizontal = 20.dp)
-                        .nestedScroll(scrollConnection)
-                ) {
+                Box(Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .padding(horizontal = 20.dp)
+                            .nestedScroll(scrollConnection)
+                    ) {
                     Header(
                         colors = colors,
                         preset = visualPreset,
                         isSettings = selectedTab == AppTab.SETTINGS,
+                        isYoutube = selectedTab == AppTab.YOUTUBE,
+                        onYoutubeClick = {
+                            selectedTab = if (selectedTab == AppTab.YOUTUBE) AppTab.HOME else AppTab.YOUTUBE
+                            collapseScrollPx = 0f
+                        },
                         onSettingsClick = {
                             selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
                             collapseScrollPx = 0f
@@ -977,6 +965,27 @@ private fun GlitchikApp(
                             accentChoice = accentChoice, onAccentChoiceSelected = onAccentChoiceChange,
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
                             onDownloadUrl = onDownloadUrl
+                        )
+                    }
+                    }
+                    if (selectedTab != AppTab.NOW_PLAYING) {
+                        MiniPlayerBar(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = innerPadding.calculateBottomPadding() + 9.dp)
+                                .fillMaxWidth(0.94f),
+                            title = trackTitle,
+                            artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
+                            isPlaying = isPlaying,
+                            hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                            collapseProgress = collapseProgress,
+                            colors = colors,
+                            preset = visualPreset,
+                            onOpen = { selectedTab = AppTab.NOW_PLAYING; collapseScrollPx = 0f },
+                            onOpenSearch = { selectedTab = AppTab.SEARCH; collapseScrollPx = 0f },
+                            onMascotSpeak = onMascotSpeak,
+                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                     }
                 }
@@ -1081,6 +1090,8 @@ private fun Header(
     colors: GlitchPalette,
     preset: VisualPreset,
     isSettings: Boolean,
+    isYoutube: Boolean,
+    onYoutubeClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
     Row(
@@ -1101,6 +1112,22 @@ private fun Header(
                 fontSize = 12.sp
             )
         }
+        Surface(
+            shape = if (preset == VisualPreset.LIQUID_GLASS) RoundedCornerShape(19.dp) else RoundedCornerShape(25.dp, 15.dp, 25.dp, 15.dp),
+            color = if (isYoutube) colors.primary.copy(alpha = 0.22f) else colors.surfaceStrong,
+            border = BorderStroke(1.dp, if (isYoutube) colors.primary.copy(alpha = 0.7f) else colors.border),
+            modifier = Modifier.size(48.dp).clickable(onClick = onYoutubeClick)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (isYoutube) Icons.Filled.MusicNote else Icons.Filled.PlayCircle,
+                    contentDescription = if (isYoutube) "Вернуться к музыке" else "Открыть YouTube",
+                    tint = colors.primary,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(9.dp))
         Surface(
             shape = if (preset == VisualPreset.LIQUID_GLASS) RoundedCornerShape(19.dp) else RoundedCornerShape(25.dp, 15.dp, 25.dp, 15.dp),
             color = colors.surfaceStrong,
@@ -1484,6 +1511,7 @@ private fun PlayerScreen(
 
 @Composable
 private fun MiniPlayerBar(
+    modifier: Modifier = Modifier,
     title: String,
     artist: String,
     isPlaying: Boolean,
@@ -1517,9 +1545,9 @@ private fun MiniPlayerBar(
     val fluidScaleY = if (preset == VisualPreset.LIQUID_GLASS) 1f - 0.009f * fluidEnergy else 1f
 
     GlitchPanel(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .padding(vertical = 5.dp)
             .graphicsLayer {
                 scaleX = fluidScaleX
                 scaleY = fluidScaleY
