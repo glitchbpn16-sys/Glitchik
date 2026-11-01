@@ -207,9 +207,34 @@ private enum class ComponentLanguage {
     GLASS, MINIMAL, GEOMETRIC, WAVE, POSTER, PLAYLIST, DASHBOARD, CHAT, FLAT, BUBBLE, MATERIAL, PLUM
 }
 
-private enum class PlayerLayout { CENTER_HERO, WIDE_ART, COMPACT_ART, FULL_BLEED, SPLIT_DETAILS }
-private enum class NavigationStyle { FLOATING_PILL, FLAT_BAR, SQUARE_TABS, COMPACT_DOCK, BUBBLE_BAR }
-private enum class ArtworkShape { ROUNDED, SQUARE, CIRCLE, ASYMMETRIC }
+private enum class PlayerLayout(val title: String) {
+    AUTO("Как в профиле"),
+    CENTER_HERO("Обложка по центру"),
+    WIDE_ART("Широкая обложка"),
+    COMPACT_ART("Компактная"),
+    FULL_BLEED("Большой постер"),
+    SPLIT_DETAILS("Плеер с разделёнными блоками")
+}
+private enum class NavigationStyle(val title: String) {
+    AUTO("Как в профиле"),
+    FLOATING_PILL("Плавающая капсула"),
+    FLAT_BAR("Плоская панель"),
+    SQUARE_TABS("Квадратные вкладки"),
+    COMPACT_DOCK("Компактный док"),
+    BUBBLE_BAR("Округлые кнопки")
+}
+private enum class ArtworkShape(val title: String) {
+    AUTO("Как в профиле"),
+    ROUNDED("Скруглённая"),
+    SQUARE("Квадратная"),
+    CIRCLE("Круглая"),
+    ASYMMETRIC("Асимметричная")
+}
+private enum class DensityChoice(val title: String) {
+    AUTO("Как в профиле"),
+    COMFORTABLE("Свободная"),
+    COMPACT("Компактная")
+}
 
 private data class GlitchPalette(
     val backgroundTop: Color,
@@ -420,6 +445,23 @@ private fun applyCustomPalette(
     )
 }
 
+private fun applyLayoutOverrides(
+    base: GlitchPalette,
+    navigation: NavigationStyle,
+    player: PlayerLayout,
+    artwork: ArtworkShape,
+    density: DensityChoice
+): GlitchPalette = base.copy(
+    navigationStyle = if (navigation == NavigationStyle.AUTO) base.navigationStyle else navigation,
+    playerLayout = if (player == PlayerLayout.AUTO) base.playerLayout else player,
+    artworkShape = if (artwork == ArtworkShape.AUTO) base.artworkShape else artwork,
+    compactDensity = when (density) {
+        DensityChoice.AUTO -> base.compactDensity
+        DensityChoice.COMPACT -> true
+        DensityChoice.COMFORTABLE -> false
+    }
+)
+
 private fun applyDesignTokens(
     base: GlitchPalette,
     accent: AccentChoice,
@@ -459,6 +501,8 @@ private fun applyDesignTokens(
     ).let { applyCustomPalette(it, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp) }
 }
 
+private val LocalEnergySaver = androidx.compose.runtime.staticCompositionLocalOf { true }
+
 private enum class AppTab(val title: String) {
     HOME("Главная"),
     NOW_PLAYING("Сейчас играет"),
@@ -484,6 +528,11 @@ class MainActivity : ComponentActivity() {
     private val customBackgroundHexState = mutableStateOf("")
     private val customSurfaceHexState = mutableStateOf("")
     private val customCornerRadiusDpState = mutableIntStateOf(0)
+    private val navigationOverrideState = mutableStateOf(NavigationStyle.AUTO)
+    private val playerLayoutOverrideState = mutableStateOf(PlayerLayout.AUTO)
+    private val artworkOverrideState = mutableStateOf(ArtworkShape.AUTO)
+    private val densityOverrideState = mutableStateOf(DensityChoice.AUTO)
+    private val energySaverState = mutableStateOf(true)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -538,6 +587,11 @@ class MainActivity : ComponentActivity() {
                 customBackgroundHexState.value = saved.customBackgroundHex
                 customSurfaceHexState.value = saved.customSurfaceHex
                 customCornerRadiusDpState.intValue = saved.customCornerRadiusDp
+                navigationOverrideState.value = NavigationStyle.entries.firstOrNull { it.name == saved.navigationStyleOverride } ?: NavigationStyle.AUTO
+                playerLayoutOverrideState.value = PlayerLayout.entries.firstOrNull { it.name == saved.playerLayoutOverride } ?: PlayerLayout.AUTO
+                artworkOverrideState.value = ArtworkShape.entries.firstOrNull { it.name == saved.artworkShapeOverride } ?: ArtworkShape.AUTO
+                densityOverrideState.value = DensityChoice.entries.firstOrNull { it.name == saved.densityOverride } ?: DensityChoice.AUTO
+                energySaverState.value = saved.energySaver
             }
         }
 
@@ -555,6 +609,13 @@ class MainActivity : ComponentActivity() {
                 customBackgroundHex = customBackgroundHexState.value,
                 customSurfaceHex = customSurfaceHexState.value,
                 customCornerRadiusDp = customCornerRadiusDpState.intValue,
+                navigationOverride = navigationOverrideState.value,
+                playerLayoutOverride = playerLayoutOverrideState.value,
+                artworkOverride = artworkOverrideState.value,
+                densityOverride = densityOverrideState.value,
+                energySaver = energySaverState.value,
+                onLayoutOverridesChange = ::saveLayoutOverrides,
+                onEnergySaverChange = ::saveEnergySaver,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
@@ -599,6 +660,11 @@ class MainActivity : ComponentActivity() {
             .put("customBackgroundHex", customBackgroundHexState.value)
             .put("customSurfaceHex", customSurfaceHexState.value)
             .put("customCornerRadiusDp", customCornerRadiusDpState.intValue)
+            .put("navigationStyleOverride", navigationOverrideState.value.name)
+            .put("playerLayoutOverride", playerLayoutOverrideState.value.name)
+            .put("artworkShapeOverride", artworkOverrideState.value.name)
+            .put("densityOverride", densityOverrideState.value.name)
+            .put("energySaver", energySaverState.value)
 
         runCatching {
             val output = contentResolver.openOutputStream(uri)
@@ -634,6 +700,11 @@ class MainActivity : ComponentActivity() {
             val panel = json.optString("customSurfaceHex", "")
             val cornerRadius = json.optInt("customCornerRadiusDp", 0)
             require(cornerRadius == 0 || cornerRadius in 1..36) { "Некорректный радиус углов" }
+            val navigationOverride = NavigationStyle.entries.firstOrNull { it.name == json.optString("navigationStyleOverride", "AUTO") } ?: error("Неизвестная навигация")
+            val playerOverride = PlayerLayout.entries.firstOrNull { it.name == json.optString("playerLayoutOverride", "AUTO") } ?: error("Неизвестный плеер")
+            val artworkOverride = ArtworkShape.entries.firstOrNull { it.name == json.optString("artworkShapeOverride", "AUTO") } ?: error("Неизвестная форма обложки")
+            val densityOverride = DensityChoice.entries.firstOrNull { it.name == json.optString("densityOverride", "AUTO") } ?: error("Неизвестная плотность")
+            val energySaver = json.optBoolean("energySaver", true)
             require(primary.isBlank() || parseHexColor(primary) != null) { "Некорректный HEX акцента" }
             require(background.isBlank() || parseHexColor(background) != null) { "Некорректный HEX фона" }
             require(panel.isBlank() || parseHexColor(panel) != null) { "Некорректный HEX панелей" }
@@ -646,6 +717,11 @@ class MainActivity : ComponentActivity() {
             customBackgroundHexState.value = background
             customSurfaceHexState.value = panel
             customCornerRadiusDpState.intValue = cornerRadius
+            navigationOverrideState.value = navigationOverride
+            playerLayoutOverrideState.value = playerOverride
+            artworkOverrideState.value = artworkOverride
+            densityOverrideState.value = densityOverride
+            energySaverState.value = energySaver
             activityScope.launch {
                 preferencesStore.setAppearance(
                     visualPreset = preset.name,
@@ -655,7 +731,12 @@ class MainActivity : ComponentActivity() {
                     customPrimaryHex = primary,
                     customBackgroundHex = background,
                     customSurfaceHex = panel,
-                    customCornerRadiusDp = cornerRadius
+                    customCornerRadiusDp = cornerRadius,
+                    navigationStyleOverride = navigationOverride.name,
+                    playerLayoutOverride = playerOverride.name,
+                    artworkShapeOverride = artworkOverride.name,
+                    densityOverride = densityOverride.name,
+                    energySaver = energySaver
                 )
             }
         }.onSuccess {
@@ -723,6 +804,21 @@ class MainActivity : ComponentActivity() {
         customSurfaceHexState.value = surface
         customCornerRadiusDpState.intValue = cornerRadiusDp.coerceIn(0, 36)
         activityScope.launch { preferencesStore.setCustomPalette(primary, background, surface, cornerRadiusDp.coerceIn(0, 36)) }
+    }
+
+    private fun saveLayoutOverrides(navigation: NavigationStyle, player: PlayerLayout, artwork: ArtworkShape, density: DensityChoice) {
+        navigationOverrideState.value = navigation
+        playerLayoutOverrideState.value = player
+        artworkOverrideState.value = artwork
+        densityOverrideState.value = density
+        activityScope.launch {
+            preferencesStore.setLayoutOverrides(navigation.name, player.name, artwork.name, density.name)
+        }
+    }
+
+    private fun saveEnergySaver(enabled: Boolean) {
+        energySaverState.value = enabled
+        activityScope.launch { preferencesStore.setEnergySaver(enabled) }
     }
 
     /**
