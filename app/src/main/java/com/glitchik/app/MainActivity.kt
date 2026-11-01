@@ -614,6 +614,7 @@ class MainActivity : ComponentActivity() {
                 onLayoutOverridesChange = ::saveLayoutOverrides,
                 onEnergySaverChange = ::saveEnergySaver,
                 onOpenSpotify = ::openSpotifyOfficial,
+                onOpenExternalService = ::openExternalService,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
@@ -844,11 +845,17 @@ class MainActivity : ComponentActivity() {
         activityScope.launch { preferencesStore.setEnergySaver(enabled) }
     }
 
-    private fun openSpotifyOfficial() {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/"))
-            .addCategory(Intent.CATEGORY_BROWSABLE)
+    private fun openSpotifyOfficial() = openExternalService("https://open.spotify.com/")
+
+    private fun openExternalService(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
+            Toast.makeText(this, "Недопустимая ссылка", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
         runCatching { startActivity(intent) }
-            .onFailure { Toast.makeText(this, "Не удалось открыть Spotify", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(this, "Не удалось открыть сервис", Toast.LENGTH_SHORT).show() }
     }
 
     /**
@@ -1178,6 +1185,7 @@ private fun GlitchikApp(
     densityOverride: DensityChoice,
     energySaver: Boolean,
     onOpenSpotify: () -> Unit,
+    onOpenExternalService: (String) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
@@ -1428,7 +1436,9 @@ private fun GlitchikApp(
                         )
                         AppTab.YOUTUBE -> YoutubeScreen(
                             modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
-                            onSearch = onOpenYoutubeSearch, onMascotSpeak = onMascotSpeak
+                            onSearch = onOpenYoutubeSearch,
+                            onOpenYoutubeMusic = { onOpenExternalService("https://music.youtube.com/") },
+                            onMascotSpeak = onMascotSpeak
                         )
                         AppTab.LIBRARY -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1452,6 +1462,7 @@ private fun GlitchikApp(
                             densityOverride = densityOverride,
                             energySaver = energySaver,
                             onOpenSpotify = onOpenSpotify,
+                            onOpenExternalService = onOpenExternalService,
                             onCustomPaletteChange = onCustomPaletteChange,
                             onLayoutOverridesChange = onLayoutOverridesChange,
                             onEnergySaverChange = onEnergySaverChange,
@@ -2261,6 +2272,7 @@ private fun YoutubeScreen(
     colors: GlitchPalette,
     preset: VisualPreset,
     onSearch: (String) -> Unit,
+    onOpenYoutubeMusic: () -> Unit,
     onMascotSpeak: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -2313,6 +2325,12 @@ private fun YoutubeScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
         ) { Text("Открыть главную YouTube") }
+        Spacer(Modifier.height(7.dp))
+        Button(
+            onClick = onOpenYoutubeMusic,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+        ) { Text("Открыть YouTube Music") }
         Spacer(Modifier.height(12.dp))
         Text(
             "Просмотр открывается в официальном приложении YouTube или браузере. Реклама, элементы управления и стандартный плеер остаются у YouTube. Глитчик не извлекает аудио, не скачивает ролики и не включает YouTube в фоновом режиме.",
@@ -2418,6 +2436,7 @@ private fun SettingsScreen(
     densityOverride: DensityChoice,
     energySaver: Boolean,
     onOpenSpotify: () -> Unit,
+    onOpenExternalService: (String) -> Unit,
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
     onLayoutOverridesChange: (NavigationStyle, PlayerLayout, ArtworkShape, DensityChoice) -> Unit,
     onEnergySaverChange: (Boolean) -> Unit,
@@ -2639,6 +2658,19 @@ private fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
         ) { Text("Открыть Spotify") }
+
+        Spacer(Modifier.height(17.dp))
+        Text("Другие сервисы", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Пока здесь только переходы в официальные приложения. Встроенная OAuth/аккаунтная привязка для этих источников не готова; статус не будет выдаваться за подключённый.",
+            color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+        )
+        ServiceLinkTile("YouTube Music", "Официальный клиент · собственные реклама и офлайн-режимы", "https://music.youtube.com/", colors, onOpenExternalService)
+        ServiceLinkTile("SoundCloud", "API требует регистрации приложения и защищённого серверного client secret", "https://soundcloud.com/", colors, onOpenExternalService)
+        ServiceLinkTile("VK", "Официальный VK · встроенная аудиоавторизация не подключена", "https://vk.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Discord", "Аккаунтная интеграция не подключена · не источник аудио", "https://discord.com/app", colors, onOpenExternalService)
+        ServiceLinkTile("Steam", "Профиль и игровые функции · не источник аудио", "https://steamcommunity.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Telegram", "Официальный Telegram · TDLib/аккаунтная интеграция не подключена", "https://web.telegram.org/", colors, onOpenExternalService)
 
         Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
@@ -2908,6 +2940,36 @@ private fun <T> ThemeOptionPicker(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ServiceLinkTile(
+    title: String,
+    description: String,
+    url: String,
+    colors: GlitchPalette,
+    onOpen: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp),
+        shape = RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 17.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(description, color = colors.muted, fontSize = 9.sp, lineHeight = 12.sp)
+            }
+            Button(
+                onClick = { onOpen(url) },
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.primary)
+            ) { Text("Открыть", fontSize = 10.sp) }
         }
     }
 }
