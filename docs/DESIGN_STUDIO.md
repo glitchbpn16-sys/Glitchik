@@ -29,6 +29,7 @@ These are independent color token sets and preview swatches, not clones of those
 - Choose a separate accent pair and surface material: glass, soft matte, or solid.
 - Override the accent, background, and panel colors with HEX values (#RRGGBB or #AARRGGBB).
 - Settings are stored locally in Preferences DataStore.
+- Import/export of a versioned Glitchik theme JSON file through Android's system document picker, containing only appearance settings.
 
 Future theme-editor work may add named presets, typography controls, layout density, component rearrangement, and import/export of theme files. Those are not claimed as implemented in this milestone.
 
