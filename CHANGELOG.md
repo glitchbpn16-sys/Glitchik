@@ -5,6 +5,7 @@
 - Added 13 independently designed appearance profiles, including styles inspired by the user's requested music and community apps.
 - Added persistent custom HEX controls for the primary accent, background, and panel surfaces.
 - Added versioned JSON import/export so users can back up and move their appearance profiles between devices.
+- Added a persistent corner-radius control with profile-default reset.
 - Expanded Design Studio with separate Liquid Glass / Material 3 Expressive rendering choices and selectable surface materials.
 - Clarified that local playback is ad-free within Glitchik, continues through MediaSessionService, and direct-file downloads require permission to save the file.
 
