@@ -120,8 +120,17 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
+import com.glitchik.app.data.GlitchikDatabase
+import com.glitchik.app.data.GlitchikPreferences
+import com.glitchik.app.data.TrackEntity
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -264,6 +273,9 @@ private enum class AppTab(val title: String) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var preferencesStore: GlitchikPreferences
+    private lateinit var trackDao: com.glitchik.app.data.TrackDao
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val visualPresetState = mutableStateOf(VisualPreset.LIQUID_GLASS)
@@ -286,17 +298,20 @@ class MainActivity : ComponentActivity() {
                 mascotTts?.language = Locale("ru", "RU")
             }
         }
-        val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .getString("visual_preset", VisualPreset.LIQUID_GLASS.name)
-        visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
-            ?: VisualPreset.LIQUID_GLASS
-        val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-        accentChoiceState.value = AccentChoice.entries.firstOrNull {
-            it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
-        } ?: AccentChoice.ROSE
-        surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull {
-            it.name == prefs.getString("surface_treatment", SurfaceTreatment.GLASS.name)
-        } ?: SurfaceTreatment.GLASS
+        preferencesStore = GlitchikPreferences(applicationContext)
+        trackDao = GlitchikDatabase.getInstance(applicationContext).trackDao()
+
+        // DataStore performs a one-time migration from the old SharedPreferences file.
+        activityScope.launch {
+            preferencesStore.appearance.collect { saved ->
+                visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == saved.visualPreset }
+                    ?: VisualPreset.LIQUID_GLASS
+                accentChoiceState.value = AccentChoice.entries.firstOrNull { it.name == saved.accentChoice }
+                    ?: AccentChoice.ROSE
+                surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull { it.name == saved.surfaceTreatment }
+                    ?: SurfaceTreatment.GLASS
+            }
+        }
 
         setContent {
             GlitchikApp(
@@ -325,6 +340,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        activityScope.cancel()
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
@@ -365,22 +381,17 @@ class MainActivity : ComponentActivity() {
 
     private fun saveVisualPreset(preset: VisualPreset) {
         visualPresetState.value = preset
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit()
-            .putString("visual_preset", preset.name)
-            .apply()
+        activityScope.launch { preferencesStore.setVisualPreset(preset.name) }
     }
 
     private fun saveAccentChoice(choice: AccentChoice) {
         accentChoiceState.value = choice
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit().putString("accent_choice", choice.name).apply()
+        activityScope.launch { preferencesStore.setAccentChoice(choice.name) }
     }
 
     private fun saveSurfaceTreatment(treatment: SurfaceTreatment) {
         surfaceTreatmentState.value = treatment
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit().putString("surface_treatment", treatment.name).apply()
+        activityScope.launch { preferencesStore.setSurfaceTreatment(treatment.name) }
     }
 
     /**
@@ -494,10 +505,24 @@ class MainActivity : ComponentActivity() {
                 try {
                     val controller = future.get()
                     controllerState.value = controller
-                    if (pendingTracks.isNotEmpty()) {
-                        val waiting = pendingTracks
-                        pendingTracks = emptyList()
-                        addTracks(waiting)
+                    activityScope.launch {
+                        val persistedTracks = runCatching { trackDao.getAll() }.getOrDefault(emptyList())
+                        val restoredTracks = persistedTracks.map { row ->
+                            TrackEntry(Uri.parse(row.uri), row.title, row.artist)
+                        }
+                        queueState.value = restoredTracks
+
+                        // Restore the saved library into Media3 without starting playback.
+                        if (controller.mediaItemCount == 0 && restoredTracks.isNotEmpty()) {
+                            controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
+                            controller.prepare()
+                        }
+
+                        if (pendingTracks.isNotEmpty()) {
+                            val waiting = pendingTracks
+                            pendingTracks = emptyList()
+                            addTracks(waiting)
+                        }
                     }
                 } catch (_: Exception) {
                     controllerState.value = null
@@ -542,6 +567,16 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        activityScope.launch {
+            trackDao.upsertAll(tracks.map { track ->
+                TrackEntity(
+                    uri = track.uri.toString(),
+                    title = track.title,
+                    artist = track.artist
+                )
+            })
+        }
+
         val newItems = tracks.map(TrackEntry::toMediaItem)
         if (controller.mediaItemCount > 0) {
             controller.addMediaItems(newItems)
@@ -565,6 +600,7 @@ class MainActivity : ComponentActivity() {
     private fun clearQueue() {
         controllerState.value?.clearMediaItems()
         queueState.value = emptyList()
+        activityScope.launch { trackDao.clearAll() }
     }
 }
 
