@@ -168,6 +168,24 @@ private enum class VisualPreset(val title: String, val description: String) {
     )
 }
 
+// Style kits are independent Glitchik palettes inspired by broad visual moods.
+ // They do not reproduce third-party layouts, logos, icons, text, or assets.
+private enum class DesignProfile(val title: String, val description: String) {
+    GLITCHIK("Glitchik", "Оригинальная стеклянная тема"),
+    KODA("Koda mood", "Спокойная минималистичная палитра"),
+    SQUARE("Square mood", "Геометрия и строгий монохром"),
+    MYSPOTI("MySpoti mood", "Тёмная музыкальная тема с мягким зелёным акцентом"),
+    SOUNDCLOUD("SoundCloud mood", "Тёплый графит и оранжевый акцент"),
+    YOUTUBE_MUSIC("YouTube Music mood", "Тёмная сцена с коралловыми акцентами"),
+    SPOTIFY("Spotify mood", "Глубокий графит и яркий зелёный"),
+    STEAM("Steam mood", "Холодный сине-стальной интерфейс"),
+    DISCORD("Discord mood", "Сланцевый фон и лавандовые акценты"),
+    VK("VK mood", "Синий спектр и прохладные поверхности"),
+    TELEGRAM("Telegram mood", "Воздушный голубой и тёмно-синий"),
+    PIXEL_PLAYER("Pixel Player mood", "Мягкие Material You оттенки"),
+    MELD("Meld mood", "Тёмная сливовая палитра с мятным свечением")
+}
+
 // These are independent design tokens, not copies of any third-party service interface.
 private enum class AccentChoice(val title: String, val primary: Color, val secondary: Color) {
     ROSE("Розовый", Color(0xFFFF9BC5), Color(0xFF9CE9DC)),
@@ -200,7 +218,7 @@ private data class GlitchPalette(
     val nav: Color
 )
 
-private fun paletteFor(preset: VisualPreset) = when (preset) {
+private fun basePaletteFor(preset: VisualPreset) = when (preset) {
     VisualPreset.LIQUID_GLASS -> GlitchPalette(
         backgroundTop = Color(0xFF171A2A),
         backgroundBottom = Color(0xFF080A11),
@@ -235,10 +253,150 @@ private fun paletteFor(preset: VisualPreset) = when (preset) {
     )
 }
 
+private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): GlitchPalette = when (profile) {
+    DesignProfile.GLITCHIK -> fallback
+    DesignProfile.KODA -> fallback.copy(
+        backgroundTop = Color(0xFF18201F), backgroundBottom = Color(0xFF0B1110),
+        surface = Color(0xFF202B28), surfaceStrong = Color(0xFF2A3733),
+        primary = Color(0xFFB8D8C9), onPrimary = Color(0xFF10251D),
+        secondary = Color(0xFF8FB8AD), text = Color(0xFFF0F5F1),
+        muted = Color(0xFFABBAB4), border = Color(0xFF40534B),
+        coverStart = Color(0xFF547A6A), coverMiddle = Color(0xFF7D9D91),
+        coverEnd = Color(0xFF243D35), nav = Color(0xF2121B18)
+    )
+    DesignProfile.SQUARE -> fallback.copy(
+        backgroundTop = Color(0xFF17191C), backgroundBottom = Color(0xFF090A0C),
+        surface = Color(0xFF24272B), surfaceStrong = Color(0xFF30343A),
+        primary = Color(0xFFF1F2F4), onPrimary = Color(0xFF16181B),
+        secondary = Color(0xFFAEB5BD), text = Color(0xFFF4F5F6),
+        muted = Color(0xFFADB2B8), border = Color(0xFF4A5058),
+        coverStart = Color(0xFF6A717B), coverMiddle = Color(0xFF343B44),
+        coverEnd = Color(0xFF15191F), nav = Color(0xF0111316)
+    )
+    DesignProfile.MYSPOTI -> fallback.copy(
+        backgroundTop = Color(0xFF14231C), backgroundBottom = Color(0xFF080E0B),
+        surface = Color(0xFF1C3025), surfaceStrong = Color(0xFF274332),
+        primary = Color(0xFF80DDB0), onPrimary = Color(0xFF092316),
+        secondary = Color(0xFFA6D7B7), text = Color(0xFFF1FAF4),
+        muted = Color(0xFFB1C5B8), border = Color(0xFF3A5A46),
+        coverStart = Color(0xFF28714A), coverMiddle = Color(0xFF315E50),
+        coverEnd = Color(0xFF182D25), nav = Color(0xF00D1711)
+    )
+    DesignProfile.SOUNDCLOUD -> fallback.copy(
+        backgroundTop = Color(0xFF251913), backgroundBottom = Color(0xFF100A08),
+        surface = Color(0xFF302019), surfaceStrong = Color(0xFF432A20),
+        primary = Color(0xFFFFA267), onPrimary = Color(0xFF321707),
+        secondary = Color(0xFFFFC18F), text = Color(0xFFFFF4EC),
+        muted = Color(0xFFD1B9A9), border = Color(0xFF68432D),
+        coverStart = Color(0xFFB45A29), coverMiddle = Color(0xFF7D3F25),
+        coverEnd = Color(0xFF301A16), nav = Color(0xF018100D)
+    )
+    DesignProfile.YOUTUBE_MUSIC -> fallback.copy(
+        backgroundTop = Color(0xFF21191B), backgroundBottom = Color(0xFF100D0F),
+        surface = Color(0xFF2C2225), surfaceStrong = Color(0xFF3B2B30),
+        primary = Color(0xFFFF8D9A), onPrimary = Color(0xFF3A1018),
+        secondary = Color(0xFFF0B7BE), text = Color(0xFFFFF4F5),
+        muted = Color(0xFFD0B9BE), border = Color(0xFF5A3A42),
+        coverStart = Color(0xFF9B485B), coverMiddle = Color(0xFF5F3D58),
+        coverEnd = Color(0xFF241A28), nav = Color(0xF0161013)
+    )
+    DesignProfile.SPOTIFY -> fallback.copy(
+        backgroundTop = Color(0xFF171D18), backgroundBottom = Color(0xFF090D0A),
+        surface = Color(0xFF202A22), surfaceStrong = Color(0xFF2C392E),
+        primary = Color(0xFF8DE0A5), onPrimary = Color(0xFF0C2915),
+        secondary = Color(0xFFB6E6C2), text = Color(0xFFF2FAF3),
+        muted = Color(0xFFB8C7BA), border = Color(0xFF405544),
+        coverStart = Color(0xFF357449), coverMiddle = Color(0xFF315F56),
+        coverEnd = Color(0xFF172A1E), nav = Color(0xF0101711)
+    )
+    DesignProfile.STEAM -> fallback.copy(
+        backgroundTop = Color(0xFF172338), backgroundBottom = Color(0xFF0A111E),
+        surface = Color(0xFF1F3048), surfaceStrong = Color(0xFF2A405D),
+        primary = Color(0xFF88C4F1), onPrimary = Color(0xFF10283C),
+        secondary = Color(0xFFA6C8E5), text = Color(0xFFF0F6FC),
+        muted = Color(0xFFB2C1D2), border = Color(0xFF3F5B7B),
+        coverStart = Color(0xFF326A9B), coverMiddle = Color(0xFF354F7D),
+        coverEnd = Color(0xFF17263D), nav = Color(0xF0101B2B)
+    )
+    DesignProfile.DISCORD -> fallback.copy(
+        backgroundTop = Color(0xFF1B1D2B), backgroundBottom = Color(0xFF10121B),
+        surface = Color(0xFF25283A), surfaceStrong = Color(0xFF30354B),
+        primary = Color(0xFFB8B0FF), onPrimary = Color(0xFF242044),
+        secondary = Color(0xFF9CCFE4), text = Color(0xFFF1F2FA),
+        muted = Color(0xFFB7B9CE), border = Color(0xFF494D68),
+        coverStart = Color(0xFF6B66A9), coverMiddle = Color(0xFF4C7892),
+        coverEnd = Color(0xFF252944), nav = Color(0xF0141622)
+    )
+    DesignProfile.VK -> fallback.copy(
+        backgroundTop = Color(0xFF17243A), backgroundBottom = Color(0xFF0A1321),
+        surface = Color(0xFF20334F), surfaceStrong = Color(0xFF2B4365),
+        primary = Color(0xFF82B9FF), onPrimary = Color(0xFF0D2748),
+        secondary = Color(0xFFA7D5F0), text = Color(0xFFF1F7FF),
+        muted = Color(0xFFB6C7DA), border = Color(0xFF3C5E87),
+        coverStart = Color(0xFF3979BD), coverMiddle = Color(0xFF426C9A),
+        coverEnd = Color(0xFF1A304D), nav = Color(0xF0111C2D)
+    )
+    DesignProfile.TELEGRAM -> fallback.copy(
+        backgroundTop = Color(0xFF172934), backgroundBottom = Color(0xFF0B151D),
+        surface = Color(0xFF203743), surfaceStrong = Color(0xFF2B4654),
+        primary = Color(0xFF83D0ED), onPrimary = Color(0xFF0D2B3A),
+        secondary = Color(0xFFB3DCE8), text = Color(0xFFF0F8FA),
+        muted = Color(0xFFB5C9D1), border = Color(0xFF3B5D6A),
+        coverStart = Color(0xFF3B8DAF), coverMiddle = Color(0xFF346B82),
+        coverEnd = Color(0xFF1A303C), nav = Color(0xF0102029)
+    )
+    DesignProfile.PIXEL_PLAYER -> fallback.copy(
+        backgroundTop = Color(0xFF22231F), backgroundBottom = Color(0xFF12130F),
+        surface = Color(0xFF30332A), surfaceStrong = Color(0xFF414536),
+        primary = Color(0xFFD3D7A0), onPrimary = Color(0xFF282B17),
+        secondary = Color(0xFFAED4C0), text = Color(0xFFF4F4E8),
+        muted = Color(0xFFC4C6B5), border = Color(0xFF5A604C),
+        coverStart = Color(0xFF778A63), coverMiddle = Color(0xFF678A83),
+        coverEnd = Color(0xFF3C4A40), nav = Color(0xF01B1D18)
+    )
+    DesignProfile.MELD -> fallback.copy(
+        backgroundTop = Color(0xFF251B2D), backgroundBottom = Color(0xFF110D18),
+        surface = Color(0xFF33253C), surfaceStrong = Color(0xFF45324F),
+        primary = Color(0xFFB7E6CF), onPrimary = Color(0xFF153126),
+        secondary = Color(0xFFD3A9E3), text = Color(0xFFFAF2FC),
+        muted = Color(0xFFCAB8D0), border = Color(0xFF654A70),
+        coverStart = Color(0xFF80558B), coverMiddle = Color(0xFF477C73),
+        coverEnd = Color(0xFF2B1C39), nav = Color(0xF0181020)
+    )
+}
+
+private fun parseHexColor(value: String): Color? = runCatching {
+    val normalized = value.trim().removePrefix("#")
+    require(normalized.length == 6 || normalized.length == 8)
+    Color(android.graphics.Color.parseColor("#$normalized"))
+}.getOrNull()
+
+private fun applyCustomPalette(
+    base: GlitchPalette,
+    primaryHex: String,
+    backgroundHex: String,
+    surfaceHex: String
+): GlitchPalette {
+    val primary = parseHexColor(primaryHex) ?: base.primary
+    val background = parseHexColor(backgroundHex)
+    val surface = parseHexColor(surfaceHex)
+    return base.copy(
+        backgroundTop = background ?: base.backgroundTop,
+        backgroundBottom = background?.copy(red = background.red * 0.55f, green = background.green * 0.55f, blue = background.blue * 0.55f) ?: base.backgroundBottom,
+        primary = primary,
+        coverStart = primary.copy(alpha = 0.88f),
+        surface = surface?.copy(alpha = 0.76f) ?: base.surface,
+        surfaceStrong = surface ?: base.surfaceStrong
+    )
+}
+
 private fun applyDesignTokens(
     base: GlitchPalette,
     accent: AccentChoice,
-    surfaceTreatment: SurfaceTreatment
+    surfaceTreatment: SurfaceTreatment,
+    customPrimaryHex: String,
+    customBackgroundHex: String,
+    customSurfaceHex: String
 ): GlitchPalette {
     val surfaces = when (surfaceTreatment) {
         SurfaceTreatment.GLASS -> Triple(
@@ -265,7 +423,7 @@ private fun applyDesignTokens(
         border = surfaces.third,
         coverStart = accent.primary.copy(alpha = 0.82f),
         coverMiddle = accent.secondary.copy(alpha = 0.72f)
-    )
+    ).let { applyCustomPalette(it, customPrimaryHex, customBackgroundHex, customSurfaceHex) }
 }
 
 private enum class AppTab(val title: String) {
@@ -288,6 +446,10 @@ class MainActivity : ComponentActivity() {
     private val visualPresetState = mutableStateOf(VisualPreset.LIQUID_GLASS)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.GLASS)
+    private val designProfileState = mutableStateOf(DesignProfile.GLITCHIK)
+    private val customPrimaryHexState = mutableStateOf("")
+    private val customBackgroundHexState = mutableStateOf("")
+    private val customSurfaceHexState = mutableStateOf("")
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -324,6 +486,11 @@ class MainActivity : ComponentActivity() {
                     ?: AccentChoice.ROSE
                 surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull { it.name == saved.surfaceTreatment }
                     ?: SurfaceTreatment.GLASS
+                designProfileState.value = DesignProfile.entries.firstOrNull { it.name == saved.designProfile }
+                    ?: DesignProfile.GLITCHIK
+                customPrimaryHexState.value = saved.customPrimaryHex
+                customBackgroundHexState.value = saved.customBackgroundHex
+                customSurfaceHexState.value = saved.customSurfaceHex
             }
         }
 
@@ -336,9 +503,15 @@ class MainActivity : ComponentActivity() {
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
+                designProfile = designProfileState.value,
+                customPrimaryHex = customPrimaryHexState.value,
+                customBackgroundHex = customBackgroundHexState.value,
+                customSurfaceHex = customSurfaceHexState.value,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
+                onDesignProfileChange = ::saveDesignProfile,
+                onCustomPaletteChange = ::saveCustomPalette,
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
@@ -409,6 +582,18 @@ class MainActivity : ComponentActivity() {
     private fun saveSurfaceTreatment(treatment: SurfaceTreatment) {
         surfaceTreatmentState.value = treatment
         activityScope.launch { preferencesStore.setSurfaceTreatment(treatment.name) }
+    }
+
+    private fun saveDesignProfile(profile: DesignProfile) {
+        designProfileState.value = profile
+        activityScope.launch { preferencesStore.setDesignProfile(profile.name) }
+    }
+
+    private fun saveCustomPalette(primary: String, background: String, surface: String) {
+        customPrimaryHexState.value = primary
+        customBackgroundHexState.value = background
+        customSurfaceHexState.value = surface
+        activityScope.launch { preferencesStore.setCustomPalette(primary, background, surface) }
     }
 
     /**
@@ -727,9 +912,15 @@ private fun GlitchikApp(
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
+    designProfile: DesignProfile,
+    customPrimaryHex: String,
+    customBackgroundHex: String,
+    customSurfaceHex: String,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
+    onDesignProfileChange: (DesignProfile) -> Unit,
+    onCustomPaletteChange: (String, String, String) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
@@ -740,9 +931,9 @@ private fun GlitchikApp(
     onMascotSpeak: () -> Unit
 ) {
     val context = LocalContext.current
-    val baseColors = remember(visualPreset, context) {
-        val base = paletteFor(visualPreset)
-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val baseColors = remember(visualPreset, designProfile, context) {
+        val base = profilePalette(designProfile, basePaletteFor(visualPreset))
+        if (designProfile == DesignProfile.GLITCHIK && visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpaper = dynamicDarkColorScheme(context)
             base.copy(
                 backgroundTop = wallpaper.surface,
@@ -758,8 +949,8 @@ private fun GlitchikApp(
             )
         } else base
     }
-    val colors = remember(baseColors, accentChoice, surfaceTreatment) {
-        applyDesignTokens(baseColors, accentChoice, surfaceTreatment)
+    val colors = remember(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex) {
+        applyDesignTokens(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex)
     }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
@@ -962,8 +1153,13 @@ private fun GlitchikApp(
                         AppTab.SETTINGS -> SettingsScreen(
                             modifier = Modifier.weight(1f), colors = colors,
                             selectedPreset = visualPreset, onPresetSelected = onVisualPresetChange,
+                            designProfile = designProfile, onDesignProfileSelected = onDesignProfileChange,
                             accentChoice = accentChoice, onAccentChoiceSelected = onAccentChoiceChange,
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
+                            customPrimaryHex = customPrimaryHex,
+                            customBackgroundHex = customBackgroundHex,
+                            customSurfaceHex = customSurfaceHex,
+                            onCustomPaletteChange = onCustomPaletteChange,
                             onDownloadUrl = onDownloadUrl
                         )
                     }
@@ -1865,12 +2061,21 @@ private fun SettingsScreen(
     colors: GlitchPalette,
     selectedPreset: VisualPreset,
     onPresetSelected: (VisualPreset) -> Unit,
+    designProfile: DesignProfile,
+    onDesignProfileSelected: (DesignProfile) -> Unit,
     accentChoice: AccentChoice,
     onAccentChoiceSelected: (AccentChoice) -> Unit,
     surfaceTreatment: SurfaceTreatment,
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
+    customPrimaryHex: String,
+    customBackgroundHex: String,
+    customSurfaceHex: String,
+    onCustomPaletteChange: (String, String, String) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
+    var customPrimaryInput by remember(customPrimaryHex) { mutableStateOf(customPrimaryHex) }
+    var customBackgroundInput by remember(customBackgroundHex) { mutableStateOf(customBackgroundHex) }
+    var customSurfaceInput by remember(customSurfaceHex) { mutableStateOf(customSurfaceHex) }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -1883,11 +2088,25 @@ private fun SettingsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Palette, contentDescription = null, tint = colors.primary)
             Spacer(Modifier.width(9.dp))
-            Text("Основа интерфейса", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Готовые стили", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Это не готовые копии музыкальных сервисов: это два независимых движка оформления, поверх которых можно менять отдельные элементы.",
+            "Выбирай независимые цветовые и графические наборы по мотивам знакомых приложений. Это оригинальные темы Glitchik, а не копии интерфейсов или фирменных материалов.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(11.dp))
+        DesignProfile.entries.forEach { profile ->
+            DesignProfileCard(profile = profile, selected = designProfile == profile) {
+                onDesignProfileSelected(profile)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Text("Движок и анимации", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Liquid Glass добавляет мягкие блики без постоянного размытия; Material 3 Expressive использует выразительные формы и пружинящие переходы.",
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(11.dp))
@@ -1928,6 +2147,45 @@ private fun SettingsScreen(
             }
         }
 
+        Spacer(Modifier.height(17.dp))
+        Text("Своя палитра", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Введи HEX-цвета. Допустимы #RRGGBB или #AARRGGBB. Пустое поле оставляет цвет выбранного стиля.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = customPrimaryInput, onValueChange = { customPrimaryInput = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Акцент · например #FF9BC5") },
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = colors.text, unfocusedTextColor = colors.text, focusedBorderColor = colors.primary, unfocusedBorderColor = colors.border)
+        )
+        Spacer(Modifier.height(7.dp))
+        OutlinedTextField(
+            value = customBackgroundInput, onValueChange = { customBackgroundInput = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Фон · например #101820") },
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = colors.text, unfocusedTextColor = colors.text, focusedBorderColor = colors.primary, unfocusedBorderColor = colors.border)
+        )
+        Spacer(Modifier.height(7.dp))
+        OutlinedTextField(
+            value = customSurfaceInput, onValueChange = { customSurfaceInput = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Панели · например #263238") },
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = colors.text, unfocusedTextColor = colors.text, focusedBorderColor = colors.primary, unfocusedBorderColor = colors.border)
+        )
+        Button(
+            onClick = {
+                val primaryValid = customPrimaryInput.isBlank() || parseHexColor(customPrimaryInput) != null
+                val backgroundValid = customBackgroundInput.isBlank() || parseHexColor(customBackgroundInput) != null
+                val surfaceValid = customSurfaceInput.isBlank() || parseHexColor(customSurfaceInput) != null
+                if (primaryValid && backgroundValid && surfaceValid) {
+                    onCustomPaletteChange(customPrimaryInput.trim(), customBackgroundInput.trim(), customSurfaceInput.trim())
+                }
+            },
+            enabled = (customPrimaryInput.isBlank() || parseHexColor(customPrimaryInput) != null) &&
+                (customBackgroundInput.isBlank() || parseHexColor(customBackgroundInput) != null) &&
+                (customSurfaceInput.isBlank() || parseHexColor(customSurfaceInput) != null),
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+        ) { Text("Применить свою палитру") }
         Spacer(Modifier.height(17.dp))
         Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
@@ -2043,6 +2301,37 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DesignProfileCard(
+    profile: DesignProfile,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = remember(profile) { profilePalette(profile, basePaletteFor(VisualPreset.LIQUID_GLASS)) }
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).animateContentSize(),
+        shape = RoundedCornerShape(19.dp),
+        color = colors.surfaceStrong,
+        border = BorderStroke(1.dp, if (selected) colors.primary else colors.border)
+    ) {
+        Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(49.dp).clip(RoundedCornerShape(15.dp))
+                    .background(Brush.linearGradient(listOf(colors.primary, colors.secondary, colors.backgroundBottom))),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(profile.title, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(profile.description, color = colors.muted, fontSize = 10.sp, lineHeight = 13.sp)
+            }
+            if (selected) Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
         }
     }
 }
