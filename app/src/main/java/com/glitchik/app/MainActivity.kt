@@ -580,6 +580,7 @@ class MainActivity : ComponentActivity() {
         spotifyAuthManager = SpotifyAuthManager(applicationContext)
 
         // DataStore performs a one-time migration from the old SharedPreferences file.
+        var initialAppearanceLoaded = false
         activityScope.launch {
             preferencesStore.appearance.collect { saved ->
                 visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == saved.visualPreset }
@@ -600,6 +601,12 @@ class MainActivity : ComponentActivity() {
                 densityOverrideState.value = DensityChoice.entries.firstOrNull { it.name == saved.densityOverride } ?: DensityChoice.AUTO
                 energySaverState.value = saved.energySaver
                 spotifyClientIdState.value = saved.spotifyClientId
+                if (!initialAppearanceLoaded) {
+                    initialAppearanceLoaded = true
+                    if (saved.spotifyClientId.isNotBlank()) {
+                        restoreSpotifySession(saved.spotifyClientId)
+                    }
+                }
             }
         }
 
@@ -867,6 +874,19 @@ class MainActivity : ComponentActivity() {
     private fun saveSpotifyClientId(value: String) {
         spotifyClientIdState.value = value
         activityScope.launch { preferencesStore.setSpotifyClientId(value) }
+    }
+
+    private fun restoreSpotifySession(clientId: String) {
+        activityScope.launch {
+            runCatching {
+                val account = spotifyAuthManager.getAccount(clientId) ?: return@runCatching
+                spotifyAccountState.value = account
+                spotifySavedTracksState.value = spotifyAuthManager.getSavedTracks(clientId, 50)
+                spotifyStatusState.value = "Подключён: ${account.displayName}"
+            }.onFailure {
+                spotifyStatusState.value = "Spotify требует повторного входа: ${it.localizedMessage ?: "сессия недоступна"}"
+            }
+        }
     }
 
     private fun connectSpotify() {
