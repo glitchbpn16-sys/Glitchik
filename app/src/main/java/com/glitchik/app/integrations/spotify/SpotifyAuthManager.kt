@@ -44,7 +44,7 @@ private data class SpotifyTokens(
 )
 
 /**
- * Official Spotify Web API integration for profile + saved-track metadata.
+ * Official Spotify Web API integration for profile metadata and Spotify Connect device control.
  *
  * This uses Authorization Code + PKCE. No Spotify client secret is embedded in
  * the APK. It does not stream music or circumvent Spotify's own app/offline rules.
@@ -113,11 +113,6 @@ class SpotifyAuthManager(context: android.content.Context) {
         val tokens = validTokens(clientId) ?: return@withContext null
         loadAccount(tokens.accessToken)
     }
-
-    suspend fun getSavedTracks(clientId: String, limit: Int = 50): List<SpotifySavedTrack> =
-        withContext(Dispatchers.IO) {
-                    error("Saved-track collection is intentionally kept inside the official Spotify client")
-        }
 
     suspend fun getConnectDevices(clientId: String): List<SpotifyConnectDevice> =
         withContext(Dispatchers.IO) {
