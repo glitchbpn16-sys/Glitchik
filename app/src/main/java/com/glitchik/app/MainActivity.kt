@@ -188,6 +188,7 @@ private enum class DesignProfile(val title: String, val description: String) {
 
 // These are independent design tokens, not copies of any third-party service interface.
 private enum class AccentChoice(val title: String, val primary: Color, val secondary: Color) {
+    AUTO("Цвет выбранного стиля", Color(0xFFB7C2CC), Color(0xFF74899A)),
     ROSE("Розовый", Color(0xFFFF9BC5), Color(0xFF9CE9DC)),
     VIOLET("Фиолетовый", Color(0xFFC3A5FF), Color(0xFF8DD8E8)),
     MINT("Мятный", Color(0xFF80D9BC), Color(0xFFB9D9FF)),
@@ -415,14 +416,16 @@ private fun applyDesignTokens(
             base.border.copy(alpha = 0.95f)
         )
     }
+    val resolvedPrimary = if (accent == AccentChoice.AUTO) base.primary else accent.primary
+    val resolvedSecondary = if (accent == AccentChoice.AUTO) base.secondary else accent.secondary
     return base.copy(
-        primary = accent.primary,
-        secondary = accent.secondary,
+        primary = resolvedPrimary,
+        secondary = resolvedSecondary,
         surface = surfaces.first,
         surfaceStrong = surfaces.second,
         border = surfaces.third,
-        coverStart = accent.primary.copy(alpha = 0.82f),
-        coverMiddle = accent.secondary.copy(alpha = 0.72f)
+        coverStart = resolvedPrimary.copy(alpha = 0.82f),
+        coverMiddle = resolvedSecondary.copy(alpha = 0.72f)
     ).let { applyCustomPalette(it, customPrimaryHex, customBackgroundHex, customSurfaceHex) }
 }
 
@@ -444,7 +447,7 @@ class MainActivity : ComponentActivity() {
     private val isScanningState = mutableStateOf(false)
     private val scanStatusState = mutableStateOf("")
     private val visualPresetState = mutableStateOf(VisualPreset.LIQUID_GLASS)
-    private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
+    private val accentChoiceState = mutableStateOf(AccentChoice.AUTO)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.GLASS)
     private val designProfileState = mutableStateOf(DesignProfile.GLITCHIK)
     private val customPrimaryHexState = mutableStateOf("")
@@ -483,7 +486,7 @@ class MainActivity : ComponentActivity() {
                 visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == saved.visualPreset }
                     ?: VisualPreset.LIQUID_GLASS
                 accentChoiceState.value = AccentChoice.entries.firstOrNull { it.name == saved.accentChoice }
-                    ?: AccentChoice.ROSE
+                    ?: AccentChoice.AUTO
                 surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull { it.name == saved.surfaceTreatment }
                     ?: SurfaceTreatment.GLASS
                 designProfileState.value = DesignProfile.entries.firstOrNull { it.name == saved.designProfile }
