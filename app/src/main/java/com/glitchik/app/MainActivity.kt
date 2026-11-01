@@ -2845,10 +2845,7 @@ private fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = spotifyClientIdInput,
-            onValueChange = {
-                spotifyClientIdInput = it
-                onSpotifyClientIdChange(it)
-            },
+            onValueChange = { spotifyClientIdInput = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Spotify Client ID") },
             singleLine = true,
@@ -2865,7 +2862,10 @@ private fun SettingsScreen(
         )
         Spacer(Modifier.height(8.dp))
         Button(
-            onClick = onSpotifyConnect,
+            onClick = {
+                onSpotifyClientIdChange(spotifyClientIdInput.trim())
+                onSpotifyConnect()
+            },
             enabled = !spotifyLoading && spotifyClientIdInput.isNotBlank() && spotifyAccount == null,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
@@ -2880,7 +2880,7 @@ private fun SettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = onSpotifyRefresh,
-                    enabled = !spotifyLoading,
+                    enabled = !spotifyLoading && spotifyDevices.isNotEmpty(),
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
                 ) { Text("Обновить лайки") }
