@@ -1190,7 +1190,23 @@ private fun GlitchikApp(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
+                    val navHorizontalInset = when (colors.navigationStyle) {
+                        NavigationStyle.FLOATING_PILL -> 12.dp
+                        NavigationStyle.FLAT_BAR -> 0.dp
+                        NavigationStyle.SQUARE_TABS -> 5.dp
+                        NavigationStyle.COMPACT_DOCK -> 22.dp
+                        NavigationStyle.BUBBLE_BAR -> 14.dp
+                    }
+                    val navCorner = when (colors.navigationStyle) {
+                        NavigationStyle.FLOATING_PILL -> 30.dp
+                        NavigationStyle.FLAT_BAR -> 0.dp
+                        NavigationStyle.SQUARE_TABS -> 8.dp
+                        NavigationStyle.COMPACT_DOCK -> 18.dp
+                        NavigationStyle.BUBBLE_BAR -> 26.dp
+                    }
                     NavigationBar(
+                        modifier = Modifier.padding(horizontal = navHorizontalInset)
+                            .clip(RoundedCornerShape(navCorner)),
                         containerColor = colors.nav,
                         contentColor = colors.text,
                         tonalElevation = 0.dp
@@ -1371,27 +1387,33 @@ private fun GlitchPanel(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     content: @Composable () -> Unit
 ) {
-    val isLiquid = preset == VisualPreset.LIQUID_GLASS
+    val isGlass = preset == VisualPreset.LIQUID_GLASS &&
+        colors.componentLanguage in setOf(ComponentLanguage.GLASS, ComponentLanguage.PLUM)
     val effectiveShape = if (colors.cornerRadiusDp > 0) RoundedCornerShape(colors.cornerRadiusDp.dp) else shape
+    val panelBrush = when (colors.componentLanguage) {
+        ComponentLanguage.MINIMAL, ComponentLanguage.FLAT ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong.copy(alpha = 0.92f), colors.surface.copy(alpha = 0.84f)))
+        ComponentLanguage.GEOMETRIC, ComponentLanguage.DASHBOARD ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surfaceStrong))
+        ComponentLanguage.WAVE ->
+            Brush.horizontalGradient(listOf(colors.surfaceStrong, colors.surface, colors.backgroundTop))
+        ComponentLanguage.POSTER ->
+            Brush.linearGradient(listOf(colors.coverStart.copy(alpha = 0.28f), colors.surfaceStrong, colors.surface))
+        ComponentLanguage.CHAT, ComponentLanguage.BUBBLE ->
+            Brush.verticalGradient(listOf(colors.surface.copy(alpha = 0.76f), colors.surfaceStrong.copy(alpha = 0.92f)))
+        ComponentLanguage.MATERIAL ->
+            Brush.linearGradient(listOf(colors.surfaceStrong, colors.surface, colors.backgroundTop))
+        ComponentLanguage.PLAYLIST, ComponentLanguage.GLASS, ComponentLanguage.PLUM ->
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.13f), colors.surface.copy(alpha = 0.78f), colors.surfaceStrong))
+    }
+    val borderWidth = if (colors.componentLanguage == ComponentLanguage.GEOMETRIC) 1.5.dp else 1.dp
     Box(
         modifier = modifier
             .clip(effectiveShape)
-            .background(
-                if (isLiquid) {
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.15f),
-                            colors.surface.copy(alpha = 0.78f),
-                            Color(0xFF7C70A8).copy(alpha = 0.10f)
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
-                }
-            )
-            .border(1.dp, colors.border, effectiveShape),
+            .background(panelBrush)
+            .border(borderWidth, colors.border, effectiveShape),
     ) {
-        if (isLiquid) {
+        if (isGlass) {
             // A restrained specular sheen creates a glass impression without an
             // always-on blur pass, keeping the player lighter on battery.
             Box(
@@ -1680,6 +1702,25 @@ private fun PlayerScreen(
     onMascotSpeak: () -> Unit
 ) {
     val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
+    val artworkHeight = when (colors.playerLayout) {
+        PlayerLayout.CENTER_HERO -> if (isExpressive) 262.dp else 250.dp
+        PlayerLayout.WIDE_ART -> 206.dp
+        PlayerLayout.COMPACT_ART -> 174.dp
+        PlayerLayout.FULL_BLEED -> 286.dp
+        PlayerLayout.SPLIT_DETAILS -> 220.dp
+    }
+    val artworkWidthFraction = when (colors.playerLayout) {
+        PlayerLayout.COMPACT_ART -> 0.76f
+        PlayerLayout.SPLIT_DETAILS -> 0.88f
+        else -> 1f
+    }
+    val artworkShape = when (colors.artworkShape) {
+        ArtworkShape.ROUNDED -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 28.dp)
+        ArtworkShape.SQUARE -> RoundedCornerShape(7.dp)
+        ArtworkShape.CIRCLE -> CircleShape
+        ArtworkShape.ASYMMETRIC -> RoundedCornerShape(34.dp, 14.dp, 34.dp, 14.dp)
+    }
+    val metadataAlignment = if (colors.playerLayout == PlayerLayout.WIDE_ART || colors.playerLayout == PlayerLayout.SPLIT_DETAILS) Alignment.Start else Alignment.CenterHorizontally
     val playMotion = if (isExpressive) {
         MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     } else {
@@ -1707,9 +1748,9 @@ private fun PlayerScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (isExpressive) 262.dp else 250.dp)
-                        .clip(if (isExpressive) RoundedCornerShape(32.dp, 22.dp, 32.dp, 22.dp) else RoundedCornerShape(27.dp))
+                        .fillMaxWidth(artworkWidthFraction)
+                        .height(artworkHeight)
+                        .clip(artworkShape)
                         .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1741,17 +1782,22 @@ private fun PlayerScreen(
                 }
 
                 Spacer(Modifier.height(20.dp))
-                Text(
+                Column(
+                    modifier = Modifier.fillMaxWidth(if (metadataAlignment == Alignment.Start) 0.96f else 1f),
+                    horizontalAlignment = metadataAlignment
+                ) {
+                    Text(
                     title,
                     color = colors.text,
                     fontSize = if (isExpressive) 23.sp else 21.sp,
                     fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
+                    textAlign = if (metadataAlignment == Alignment.Start) TextAlign.Start else TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(5.dp))
-                Text(artist, color = colors.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(5.dp))
+                    Text(artist, color = colors.muted, fontSize = 13.sp, textAlign = if (metadataAlignment == Alignment.Start) TextAlign.Start else TextAlign.Center)
+                }
                 Spacer(Modifier.height(18.dp))
 
                 Slider(
@@ -2166,11 +2212,16 @@ private fun QueueScreen(
                     val isCurrent = index == currentIndex
                     Surface(
                         modifier = Modifier.fillMaxWidth().clickable { onPlay(index) }.animateContentSize(),
-                        shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(18.dp, 26.dp, 18.dp, 26.dp) else RoundedCornerShape(19.dp),
+                        shape = when (colors.componentLanguage) {
+                            ComponentLanguage.GEOMETRIC, ComponentLanguage.DASHBOARD -> RoundedCornerShape(7.dp)
+                            ComponentLanguage.CHAT, ComponentLanguage.BUBBLE -> RoundedCornerShape(22.dp, 22.dp, 7.dp, 22.dp)
+                            ComponentLanguage.MINIMAL, ComponentLanguage.FLAT -> RoundedCornerShape(12.dp)
+                            else -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 19.dp)
+                        },
                         color = if (isCurrent) colors.primary.copy(alpha = 0.16f) else colors.surface,
                         border = BorderStroke(1.dp, if (isCurrent) colors.primary.copy(alpha = 0.55f) else colors.border)
                     ) {
-                        Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(modifier = Modifier.padding(horizontal = if (colors.compactDensity) 9.dp else 14.dp, vertical = if (colors.compactDensity) 8.dp else 13.dp), verticalAlignment = Alignment.CenterVertically) {
                             Surface(shape = RoundedCornerShape(13.dp), color = colors.surfaceStrong, modifier = Modifier.size(42.dp)) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(if (isCurrent) Icons.Filled.GraphicEq else Icons.Filled.Album, contentDescription = null, tint = if (isCurrent) colors.primary else colors.muted)
