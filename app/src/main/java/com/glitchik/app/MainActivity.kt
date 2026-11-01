@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import coil3.compose.AsyncImage
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -100,6 +101,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -633,6 +635,7 @@ private fun GlitchikApp(
     var trackArtist by remember(player) {
         mutableStateOf(player?.currentMediaItem?.mediaMetadata?.artist?.toString() ?: "Твоя музыка — без подписки")
     }
+    var artworkUri by remember(player) { mutableStateOf(player?.mediaMetadata?.artworkUri) }
     var positionMs by remember(player) { mutableFloatStateOf(0f) }
     var durationMs by remember(player) { mutableFloatStateOf(0f) }
     var currentIndex by remember(player) { mutableIntStateOf(0) }
@@ -649,6 +652,7 @@ private fun GlitchikApp(
         trackArtist = activePlayer.currentMediaItem?.mediaMetadata?.artist?.toString()
             ?: queue.getOrNull(currentIndex)?.artist
             ?: "Твоя музыка — без подписки"
+        artworkUri = activePlayer.mediaMetadata.artworkUri
         durationMs = activePlayer.duration.takeIf { it > 0L }?.toFloat() ?: 0f
         if (!isScrubbing) positionMs = activePlayer.currentPosition.coerceAtLeast(0L).toFloat()
         isPlaying = activePlayer.isPlaying
@@ -664,6 +668,7 @@ private fun GlitchikApp(
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { syncPlayerDetails() }
+                override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { isShuffle = shuffleModeEnabled }
                 override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
@@ -781,7 +786,7 @@ private fun GlitchikApp(
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
-                            title = trackTitle, artist = trackArtist, isPlaying = isPlaying,
+                            title = trackTitle, artist = trackArtist, artworkUri = artworkUri, isPlaying = isPlaying,
                             isShuffle = isShuffle, repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
@@ -1117,6 +1122,7 @@ private fun PlayerScreen(
     player: Player?,
     title: String,
     artist: String,
+    artworkUri: Uri?,
     isPlaying: Boolean,
     isShuffle: Boolean,
     repeatMode: Int,
@@ -1172,7 +1178,15 @@ private fun PlayerScreen(
                         .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
                     contentAlignment = Alignment.Center
                 ) {
-                    BlobbyMascot(size = if (isExpressive) 152.dp else 138.dp, onTap = onMascotSpeak)
+                    if (artworkUri != null) {
+                        AsyncImage(
+                            model = artworkUri,
+                            contentDescription = "Обложка альбома",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    BlobbyMascot(size = if (isExpressive) 72.dp else 66.dp, onTap = onMascotSpeak)
                     Surface(
                         modifier = Modifier.align(if (isExpressive) Alignment.TopStart else Alignment.TopEnd).padding(13.dp),
                         shape = RoundedCornerShape(50),
