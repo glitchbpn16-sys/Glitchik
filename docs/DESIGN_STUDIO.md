@@ -20,7 +20,7 @@ Glitchik offers a selection of original theme kits for users who prefer differen
 - Pixel Player mood: softened Material You-inspired colors.
 - Meld mood: dark plum with mint accents.
 
-These are independent color token sets and preview swatches, not clones of those products.
+These are independent design systems. Each profile changes more than colors: panel treatment, card geometry, player artwork size and shape, player composition, navigation silhouette, and library density. The profile cards show a compact original preview. No source, logo, proprietary layout, artwork, or assets are copied.
 
 ## Customization available
 
@@ -30,9 +30,9 @@ These are independent color token sets and preview swatches, not clones of those
 - Override the accent, background, and panel colors with HEX values (#RRGGBB or #AARRGGBB).
 - Set a custom corner radius from 1 to 36 dp, or return to the selected profile's default geometry.
 - Settings are stored locally in Preferences DataStore.
-- Import/export of a versioned Glitchik theme JSON file through Android's system document picker, containing only appearance settings, including the optional corner-radius override.
+- Import/export of a versioned Glitchik theme JSON file through Android's system document picker, containing appearance settings and independent component overrides, including the optional corner-radius override.
 
-Future theme-editor work may add named presets, typography controls, layout density, component rearrangement, and import/export of theme files. Those are not claimed as implemented in this milestone.
+Future theme-editor work may add freeform drag-and-drop component rearrangement, typography controls, per-screen layout editing, more shape and spacing parameters, and a browsable theme gallery. Those are not claimed as implemented in this milestone.
 
 ## Playback, advertising and downloads
 
