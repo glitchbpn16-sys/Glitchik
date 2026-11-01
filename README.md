@@ -7,7 +7,7 @@ Native Android music player, package `com.glitchik.app`.
 - Kotlin, Jetpack Compose, Material 3, AndroidX Media3 ExoPlayer и Coil 3.4.0 (Apache-2.0) для отображения встроенных обложек аудиофайлов.
 - Два визуальных движка: Liquid Glass и Material 3 Expressive.
 - 13 оригинальных наборов оформления: Glitchik, Koda mood, Square mood, MySpoti mood, SoundCloud mood, YouTube Music mood, Spotify mood, Steam mood, Discord mood, VK mood, Telegram mood, Pixel Player mood и Meld mood.
-- Design Studio: выбор набора, движка оформления, акцентного цвета, материала поверхности и собственных HEX-цветов фона, панелей и акцента. Импорт и экспорт пользовательской темы в JSON; настройки сохраняются через Preferences DataStore.
+- Design Studio: выбор набора, движка оформления, акцентного цвета, материала поверхности и собственных HEX-цветов фона, панелей и акцента, а также радиуса углов. Импорт и экспорт пользовательской темы в JSON; настройки сохраняются через Preferences DataStore.
 - Изменение токенов влияет на общую палитру приложения, а не только на карточку предпросмотра.
 - Импорт локальных аудиофайлов через системный picker.
 - Локальная медиатека сохраняется в Room: хранятся URI и базовые метаданные, сами аудиофайлы не копируются.
