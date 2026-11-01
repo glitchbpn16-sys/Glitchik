@@ -2247,10 +2247,12 @@ private fun SettingsScreen(
         )
 
         Spacer(Modifier.height(17.dp))
-        Text("Что дальше", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Что уже предусмотрено", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
-        InfoTile("Сервисы", "Подключения будут добавляться отдельными адаптерами с проверкой разрешённых функций", Icons.Filled.FolderOpen, colors)
+        InfoTile("Без встроенной рекламы", "В Glitchik нет рекламных блоков или рекламного SDK; локальная музыка не требует подписки", Icons.Filled.GraphicEq, colors)
+        InfoTile("Фоновое воспроизведение", "Media3 MediaSessionService · системные медиакнопки · локальные треки", Icons.Filled.PlayCircle, colors)
+        InfoTile("Скачивание файлов", "Прямые HTTPS-ссылки на файлы, которые разрешено сохранять; исходное качество", Icons.Filled.FolderOpen, colors)
+        InfoTile("Сервисы", "Подключения добавляются отдельными адаптерами только в пределах разрешённых функций", Icons.Filled.FolderOpen, colors)
         InfoTile("YouTube", "Поиск и просмотр открываются в официальном приложении или браузере; фон и скачивание не обходятся", Icons.Filled.PlayCircle, colors)
         Spacer(Modifier.height(12.dp))
         Text(
