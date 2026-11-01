@@ -31,6 +31,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +88,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -564,11 +566,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mascotTts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                mascotTts?.language = Locale("ru", "RU")
-            }
-        }
         preferencesStore = GlitchikPreferences(applicationContext)
         trackDao = GlitchikDatabase.getInstance(applicationContext).trackDao()
 
@@ -746,15 +743,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var blobbyLineIndex = 0
+
     private fun speakMascot() {
-        val tts = mascotTts
-        if (tts == null) {
-            Toast.makeText(this, "Голосовой движок Android ещё запускается", Toast.LENGTH_SHORT).show()
+        val lines = listOf(
+            "Привет! Я Блобби. Что сегодня слушаем?",
+            "Эй, я тут вообще-то тоже участвую! Выбирай трек.",
+            "Хмф! Опять без меня выбрали музыку. Ладно, включай.",
+            "О, музыка! Теперь я доволен. Почти.",
+            "Так-так, а где моя любимая песня? Поищем?",
+            "Я не капризничаю. Я просто очень избирательный комочек!"
+        )
+        val line = lines[blobbyLineIndex % lines.size]
+        blobbyLineIndex += 1
+
+        fun say(tts: TextToSpeech) {
+            tts.language = Locale("ru", "RU")
+            tts.setPitch(1.56f)
+            tts.setSpeechRate(1.00f)
+            tts.speak(line, TextToSpeech.QUEUE_FLUSH, null, "blobby-line-${blobbyLineIndex}")
+        }
+
+        val existing = mascotTts
+        if (existing != null) {
+            say(existing)
             return
         }
-        tts.setPitch(1.58f)
-        tts.setSpeechRate(1.02f)
-        tts.speak("Привет! Я Блобби! Давай включим что-нибудь классное!", TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting")
+
+        mascotTts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                mascotTts?.let(::say)
+            } else {
+                Toast.makeText(this, "На устройстве не удалось запустить голосовой движок", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun openYoutubeSearch(query: String) {
@@ -1618,19 +1640,22 @@ private fun BlobbyMascot(
     size: androidx.compose.ui.unit.Dp,
     onTap: () -> Unit = {}
 ) {
+    val reduceMotion = LocalEnergySaver.current
     val motion = rememberInfiniteTransition(label = "blobby-idle")
-    val bob by motion.animateFloat(
+    val bobAnimated by motion.animateFloat(
         initialValue = -1.5f,
         targetValue = 2.0f,
-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(animation = tween(if (reduceMotion) 45_000 else 1700), repeatMode = RepeatMode.Reverse),
         label = "blobby-bob"
     )
-    val breathe by motion.animateFloat(
+    val breatheAnimated by motion.animateFloat(
         initialValue = 0.985f,
         targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(animation = tween(if (reduceMotion) 55_000 else 2100), repeatMode = RepeatMode.Reverse),
         label = "blobby-breathe"
     )
+    val bob = if (reduceMotion) 0f else bobAnimated
+    val breathe = if (reduceMotion) 1f else breatheAnimated
     Box(
         modifier = Modifier
             .size(size)
@@ -2494,6 +2519,64 @@ private fun SettingsScreen(
             valueRange = 0f..36f,
             steps = 35
         )
+
+        Spacer(Modifier.height(17.dp))
+        Text("Отдельная настройка компонентов", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Можно оставить вариант из выбранного профиля или заменить каждый элемент независимо.", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+        ThemeOptionPicker(
+            title = "Навигация",
+            selected = navigationOverride,
+            options = NavigationStyle.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onLayoutOverridesChange(it, playerLayoutOverride, artworkOverride, densityOverride) }
+        )
+        ThemeOptionPicker(
+            title = "Композиция плеера",
+            selected = playerLayoutOverride,
+            options = PlayerLayout.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onLayoutOverridesChange(navigationOverride, it, artworkOverride, densityOverride) }
+        )
+        ThemeOptionPicker(
+            title = "Форма обложек",
+            selected = artworkOverride,
+            options = ArtworkShape.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onLayoutOverridesChange(navigationOverride, playerLayoutOverride, it, densityOverride) }
+        )
+        ThemeOptionPicker(
+            title = "Плотность списков",
+            selected = densityOverride,
+            options = DensityChoice.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onLayoutOverridesChange(navigationOverride, playerLayoutOverride, artworkOverride, it) }
+        )
+
+        Spacer(Modifier.height(17.dp))
+        Text("Экономия энергии", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.border)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Бережный режим", color = colors.text, fontWeight = FontWeight.SemiBold)
+                    Text("Убирает постоянные анимации маскота, уменьшает частоту обновления прогресса и анимации интерфейса.", color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp)
+                }
+                Switch(checked = energySaver, onCheckedChange = onEnergySaverChange)
+            }
+        }
+
+        Spacer(Modifier.height(17.dp))
         Button(
             onClick = {
                 val primaryValid = customPrimaryInput.isBlank() || parseHexColor(customPrimaryInput) != null
@@ -2756,6 +2839,43 @@ private fun DesignProfileCard(
                     ) {
                         repeat(3) { Box(Modifier.padding(vertical = 4.dp).size(5.dp).clip(CircleShape).background(colors.primary.copy(alpha = 0.78f))) }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> ThemeOptionPicker(
+    title: String,
+    selected: T,
+    options: List<T>,
+    titleOf: (T) -> String,
+    colors: GlitchPalette,
+    onSelected: (T) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text(title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(7.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Surface(
+                    modifier = Modifier.clickable { onSelected(option) },
+                    shape = RoundedCornerShape(if (isSelected) 18.dp else 12.dp),
+                    color = if (isSelected) colors.primary.copy(alpha = 0.20f) else colors.surface,
+                    border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.border)
+                ) {
+                    Text(
+                        titleOf(option),
+                        color = if (isSelected) colors.primary else colors.text,
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)
+                    )
                 }
             }
         }
