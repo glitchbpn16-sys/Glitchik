@@ -16,6 +16,10 @@ class PlaybackService : MediaSessionService() {
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
+            // Keep the CPU awake only while media is actually playing/buffering
+            // with playWhenReady=true; paused players release the partial wake lock.
+            // No Wi-Fi lock is requested for local-file playback.
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
             .apply {
                 setAudioAttributes(
