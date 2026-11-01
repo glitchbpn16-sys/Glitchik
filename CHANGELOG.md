@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added Room-backed persistence for the local library. Selected document URIs and basic track metadata are stored; media files remain in their original locations.
+- Restore the saved local library into Media3 on app startup without automatically starting playback.
+- Added Preferences DataStore for visual preset, accent, and surface settings, including one-time migration from the prior SharedPreferences file.
+- Added KSP and Room build dependencies.
+ 
 ## 0.7.0 — YouTube entry point and Blobby mascot
 - Added a dedicated YouTube tab with query-based handoff to the official YouTube app or browser.
 - Added the original animated glass-blob mascot to Home, the player artwork, the mini-player, and YouTube entry screen.
