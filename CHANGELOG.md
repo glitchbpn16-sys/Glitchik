@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.7.0 — YouTube entry point and Blobby mascot
+- Added a dedicated YouTube tab with query-based handoff to the official YouTube app or browser.
+- Added the original animated glass-blob mascot to Home, the player artwork, the mini-player, and YouTube entry screen.
+- Added an optional Russian Android Text-to-Speech greeting with a higher, playful pitch. It is an original voice treatment, not a copy of a game character's voice.
+- Kept YouTube playback, controls, advertising, and offline features inside the official YouTube experience. No extraction, background playback, or downloading.
+- Aligned the native build with AGP 9.1 built-in Kotlin support.
+
+# Изменения Glitchik 0.6.1
+
+- Начат Design Studio: два базовых движка оформления, независимо выбираемые акцентные цвета и материалы поверхностей.
+- Настройки палитры и поверхностей сохраняются между запусками.
+- Расширен системный DownloadManager для прямых HTTPS-аудио- и видеофайлов поддерживаемых форматов.
+- Оригинальные файлы сохраняются без перекодирования; у приложения нет искусственного лимита размера.
+- Добавлен переключатель «Только Wi-Fi» для крупных загрузок.
+- Добавлено подтверждение права пользователя на сохранение файла.
+- Ссылки на страницы стриминговых сервисов и потоковое извлечение не поддерживаются.
+- Добавлена документация по оригинальности интерфейса, ограничениям интеграций и отложенному YouTube-режиму.
+- Версия приложения: 0.6.1 (versionCode 7).
