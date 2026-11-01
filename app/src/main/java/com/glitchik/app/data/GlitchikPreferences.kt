@@ -21,8 +21,12 @@ private val Context.glitchikDataStore: DataStore<Preferences> by preferencesData
 
 data class AppearancePreferences(
     val visualPreset: String = "LIQUID_GLASS",
+    val designProfile: String = "GLITCHIK",
     val accentChoice: String = "ROSE",
-    val surfaceTreatment: String = "GLASS"
+    val surfaceTreatment: String = "GLASS",
+    val customPrimaryHex: String = "",
+    val customBackgroundHex: String = "",
+    val customSurfaceHex: String = ""
 )
 
 /**
@@ -35,13 +39,29 @@ class GlitchikPreferences(context: Context) {
     val appearance: Flow<AppearancePreferences> = store.data.map { values ->
         AppearancePreferences(
             visualPreset = values[VISUAL_PRESET] ?: "LIQUID_GLASS",
+            designProfile = values[DESIGN_PROFILE] ?: "GLITCHIK",
             accentChoice = values[ACCENT_CHOICE] ?: "ROSE",
-            surfaceTreatment = values[SURFACE_TREATMENT] ?: "GLASS"
+            surfaceTreatment = values[SURFACE_TREATMENT] ?: "GLASS",
+            customPrimaryHex = values[CUSTOM_PRIMARY_HEX] ?: "",
+            customBackgroundHex = values[CUSTOM_BACKGROUND_HEX] ?: "",
+            customSurfaceHex = values[CUSTOM_SURFACE_HEX] ?: ""
         )
     }
 
     suspend fun setVisualPreset(value: String) {
         store.edit { it[VISUAL_PRESET] = value }
+    }
+
+    suspend fun setDesignProfile(value: String) {
+        store.edit { it[DESIGN_PROFILE] = value }
+    }
+
+    suspend fun setCustomPalette(primary: String, background: String, surface: String) {
+        store.edit {
+            it[CUSTOM_PRIMARY_HEX] = primary
+            it[CUSTOM_BACKGROUND_HEX] = background
+            it[CUSTOM_SURFACE_HEX] = surface
+        }
     }
 
     suspend fun setAccentChoice(value: String) {
@@ -54,7 +74,11 @@ class GlitchikPreferences(context: Context) {
 
     private companion object {
         val VISUAL_PRESET = stringPreferencesKey("visual_preset")
+        val DESIGN_PROFILE = stringPreferencesKey("design_profile")
         val ACCENT_CHOICE = stringPreferencesKey("accent_choice")
         val SURFACE_TREATMENT = stringPreferencesKey("surface_treatment")
+        val CUSTOM_PRIMARY_HEX = stringPreferencesKey("custom_primary_hex")
+        val CUSTOM_BACKGROUND_HEX = stringPreferencesKey("custom_background_hex")
+        val CUSTOM_SURFACE_HEX = stringPreferencesKey("custom_surface_hex")
     }
 }
