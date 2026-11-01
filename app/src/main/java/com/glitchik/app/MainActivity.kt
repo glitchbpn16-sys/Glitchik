@@ -1659,26 +1659,31 @@ private fun Header(
 }
 
 @Composable
+private fun rememberBlobbyIdleMotion(enabled: Boolean): Pair<Float, Float> {
+    if (!enabled) return 0f to 1f
+    val motion = rememberInfiniteTransition(label = "blobby-idle")
+    val bob by motion.animateFloat(
+        initialValue = -1.5f,
+        targetValue = 2.0f,
+        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
+        label = "blobby-bob"
+    )
+    val breathe by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
+        label = "blobby-breathe"
+    )
+    return bob to breathe
+}
+
+@Composable
 private fun BlobbyMascot(
     size: androidx.compose.ui.unit.Dp,
     onTap: () -> Unit = {}
 ) {
     val reduceMotion = LocalEnergySaver.current
-    val motion = rememberInfiniteTransition(label = "blobby-idle")
-    val bobAnimated by motion.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 2.0f,
-        animationSpec = infiniteRepeatable(animation = tween(if (reduceMotion) 45_000 else 1700), repeatMode = RepeatMode.Reverse),
-        label = "blobby-bob"
-    )
-    val breatheAnimated by motion.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(animation = tween(if (reduceMotion) 55_000 else 2100), repeatMode = RepeatMode.Reverse),
-        label = "blobby-breathe"
-    )
-    val bob = if (reduceMotion) 0f else bobAnimated
-    val breathe = if (reduceMotion) 1f else breatheAnimated
+    val (bob, breathe) = rememberBlobbyIdleMotion(enabled = !reduceMotion)
     Box(
         modifier = Modifier
             .size(size)
