@@ -1,6 +1,8 @@
 name: Android APK
 
 on:
+  push:
+    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
@@ -42,8 +44,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/glitchik-src
-          base64 --decode bootstrap/glitchik-0.6.1.tar.xz.b64 > /tmp/glitchik-0.6.1.tar.xz
-          echo "f0a7fdc2acdcd414f42d3dbf9e30fa3dd84e5831cc8bf9c11a87ca6e4fef2d20  /tmp/glitchik-0.6.1.tar.xz" | sha256sum --check
+          cat bootstrap/glitchik-0.6.1.tar.xz.b64 bootstrap/glitchik-0.6.1.part2.b64 bootstrap/glitchik-0.6.1.part3.b64 bootstrap/glitchik-0.6.1.part4.b64 | base64 --decode > /tmp/glitchik-0.6.1.tar.xz
+          echo "865fbd432ab8e425746708e6cce26b72605c1dbdf4506818a4224278b9c67731  /tmp/glitchik-0.6.1.tar.xz" | sha256sum --check
           tar -xJf /tmp/glitchik-0.6.1.tar.xz -C /tmp/glitchik-src
           test -f /tmp/glitchik-src/app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f /tmp/glitchik-src/app/src/main/AndroidManifest.xml
