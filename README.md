@@ -54,13 +54,13 @@ Native Android music player, package `com.glitchik.app`.
 
 ## Техническая конфигурация
 
-- Android Gradle Plugin: 9.1.0
+- Android Gradle Plugin: 9.2.0
 - Gradle: 9.3.1
-- AGP built-in Kotlin + Compose compiler plugin: 2.4.10
+- AGP built-in Kotlin + Compose compiler plugin: 2.3.10
 - Compose BOM: 2026.09.00
 - Material 3: 1.5.0-beta02 (официальные Expressive theme/motion API)
 - AndroidX Media3: 1.11.1
-- `minSdk`: 24; `compileSdk` / `targetSdk`: 36
+- `minSdk`: 24; `compileSdk`: 37; `targetSdk`: 36
 - Java target: 17
 
 ## Версия
