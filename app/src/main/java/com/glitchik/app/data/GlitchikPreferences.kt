@@ -22,7 +22,7 @@ private val Context.glitchikDataStore: DataStore<Preferences> by preferencesData
 data class AppearancePreferences(
     val visualPreset: String = "LIQUID_GLASS",
     val designProfile: String = "GLITCHIK",
-    val accentChoice: String = "ROSE",
+    val accentChoice: String = "AUTO",
     val surfaceTreatment: String = "GLASS",
     val customPrimaryHex: String = "",
     val customBackgroundHex: String = "",
@@ -40,7 +40,7 @@ class GlitchikPreferences(context: Context) {
         AppearancePreferences(
             visualPreset = values[VISUAL_PRESET] ?: "LIQUID_GLASS",
             designProfile = values[DESIGN_PROFILE] ?: "GLITCHIK",
-            accentChoice = values[ACCENT_CHOICE] ?: "ROSE",
+            accentChoice = values[ACCENT_CHOICE] ?: "AUTO",
             surfaceTreatment = values[SURFACE_TREATMENT] ?: "GLASS",
             customPrimaryHex = values[CUSTOM_PRIMARY_HEX] ?: "",
             customBackgroundHex = values[CUSTOM_BACKGROUND_HEX] ?: "",
