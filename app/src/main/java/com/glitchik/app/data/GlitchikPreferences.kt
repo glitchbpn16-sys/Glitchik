@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
@@ -28,7 +29,12 @@ data class AppearancePreferences(
     val customPrimaryHex: String = "",
     val customBackgroundHex: String = "",
     val customSurfaceHex: String = "",
-    val customCornerRadiusDp: Int = 0
+    val customCornerRadiusDp: Int = 0,
+    val navigationStyleOverride: String = "AUTO",
+    val playerLayoutOverride: String = "AUTO",
+    val artworkShapeOverride: String = "AUTO",
+    val densityOverride: String = "AUTO",
+    val energySaver: Boolean = true
 )
 
 /**
@@ -47,7 +53,12 @@ class GlitchikPreferences(context: Context) {
             customPrimaryHex = values[CUSTOM_PRIMARY_HEX] ?: "",
             customBackgroundHex = values[CUSTOM_BACKGROUND_HEX] ?: "",
             customSurfaceHex = values[CUSTOM_SURFACE_HEX] ?: "",
-            customCornerRadiusDp = values[CUSTOM_CORNER_RADIUS_DP] ?: 0
+            customCornerRadiusDp = values[CUSTOM_CORNER_RADIUS_DP] ?: 0,
+            navigationStyleOverride = values[NAVIGATION_STYLE_OVERRIDE] ?: "AUTO",
+            playerLayoutOverride = values[PLAYER_LAYOUT_OVERRIDE] ?: "AUTO",
+            artworkShapeOverride = values[ARTWORK_SHAPE_OVERRIDE] ?: "AUTO",
+            densityOverride = values[DENSITY_OVERRIDE] ?: "AUTO",
+            energySaver = values[ENERGY_SAVER] ?: true
         )
     }
 
@@ -71,6 +82,19 @@ class GlitchikPreferences(context: Context) {
             it[CUSTOM_SURFACE_HEX] = customSurfaceHex
             it[CUSTOM_CORNER_RADIUS_DP] = customCornerRadiusDp
         }
+    }
+
+    suspend fun setLayoutOverrides(navigation: String, player: String, artwork: String, density: String) {
+        store.edit {
+            it[NAVIGATION_STYLE_OVERRIDE] = navigation
+            it[PLAYER_LAYOUT_OVERRIDE] = player
+            it[ARTWORK_SHAPE_OVERRIDE] = artwork
+            it[DENSITY_OVERRIDE] = density
+        }
+    }
+
+    suspend fun setEnergySaver(enabled: Boolean) {
+        store.edit { it[ENERGY_SAVER] = enabled }
     }
 
     suspend fun setVisualPreset(value: String) {
@@ -107,5 +131,10 @@ class GlitchikPreferences(context: Context) {
         val CUSTOM_BACKGROUND_HEX = stringPreferencesKey("custom_background_hex")
         val CUSTOM_SURFACE_HEX = stringPreferencesKey("custom_surface_hex")
         val CUSTOM_CORNER_RADIUS_DP = intPreferencesKey("custom_corner_radius_dp")
+        val NAVIGATION_STYLE_OVERRIDE = stringPreferencesKey("navigation_style_override")
+        val PLAYER_LAYOUT_OVERRIDE = stringPreferencesKey("player_layout_override")
+        val ARTWORK_SHAPE_OVERRIDE = stringPreferencesKey("artwork_shape_override")
+        val DENSITY_OVERRIDE = stringPreferencesKey("density_override")
+        val ENERGY_SAVER = booleanPreferencesKey("energy_saver")
     }
 }
