@@ -378,7 +378,8 @@ private fun applyCustomPalette(
     base: GlitchPalette,
     primaryHex: String,
     backgroundHex: String,
-    surfaceHex: String
+    surfaceHex: String,
+    customCornerRadiusDp: Int
 ): GlitchPalette {
     val primary = parseHexColor(primaryHex) ?: base.primary
     val background = parseHexColor(backgroundHex)
@@ -389,7 +390,8 @@ private fun applyCustomPalette(
         primary = primary,
         coverStart = primary.copy(alpha = 0.88f),
         surface = surface?.copy(alpha = 0.76f) ?: base.surface,
-        surfaceStrong = surface ?: base.surfaceStrong
+        surfaceStrong = surface ?: base.surfaceStrong,
+        cornerRadiusDp = if (customCornerRadiusDp in 1..36) customCornerRadiusDp else base.cornerRadiusDp
     )
 }
 
@@ -399,7 +401,8 @@ private fun applyDesignTokens(
     surfaceTreatment: SurfaceTreatment,
     customPrimaryHex: String,
     customBackgroundHex: String,
-    customSurfaceHex: String
+    customSurfaceHex: String,
+    customCornerRadiusDp: Int
 ): GlitchPalette {
     val surfaces = when (surfaceTreatment) {
         SurfaceTreatment.GLASS -> Triple(
@@ -428,7 +431,7 @@ private fun applyDesignTokens(
         border = surfaces.third,
         coverStart = resolvedPrimary.copy(alpha = 0.82f),
         coverMiddle = resolvedSecondary.copy(alpha = 0.72f)
-    ).let { applyCustomPalette(it, customPrimaryHex, customBackgroundHex, customSurfaceHex) }
+    ).let { applyCustomPalette(it, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp) }
 }
 
 private enum class AppTab(val title: String) {
@@ -455,6 +458,7 @@ class MainActivity : ComponentActivity() {
     private val customPrimaryHexState = mutableStateOf("")
     private val customBackgroundHexState = mutableStateOf("")
     private val customSurfaceHexState = mutableStateOf("")
+    private val customCornerRadiusDpState = mutableIntStateOf(0)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -508,6 +512,7 @@ class MainActivity : ComponentActivity() {
                 customPrimaryHexState.value = saved.customPrimaryHex
                 customBackgroundHexState.value = saved.customBackgroundHex
                 customSurfaceHexState.value = saved.customSurfaceHex
+                customCornerRadiusDpState.intValue = saved.customCornerRadiusDp
             }
         }
 
@@ -524,6 +529,7 @@ class MainActivity : ComponentActivity() {
                 customPrimaryHex = customPrimaryHexState.value,
                 customBackgroundHex = customBackgroundHexState.value,
                 customSurfaceHex = customSurfaceHexState.value,
+                customCornerRadiusDp = customCornerRadiusDpState.intValue,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
@@ -567,6 +573,7 @@ class MainActivity : ComponentActivity() {
             .put("customPrimaryHex", customPrimaryHexState.value)
             .put("customBackgroundHex", customBackgroundHexState.value)
             .put("customSurfaceHex", customSurfaceHexState.value)
+            .put("customCornerRadiusDp", customCornerRadiusDpState.intValue)
 
         runCatching {
             val output = contentResolver.openOutputStream(uri)
@@ -600,6 +607,8 @@ class MainActivity : ComponentActivity() {
             val primary = json.optString("customPrimaryHex", "")
             val background = json.optString("customBackgroundHex", "")
             val panel = json.optString("customSurfaceHex", "")
+            val cornerRadius = json.optInt("customCornerRadiusDp", 0)
+            require(cornerRadius == 0 || cornerRadius in 1..36) { "Некорректный радиус углов" }
             require(primary.isBlank() || parseHexColor(primary) != null) { "Некорректный HEX акцента" }
             require(background.isBlank() || parseHexColor(background) != null) { "Некорректный HEX фона" }
             require(panel.isBlank() || parseHexColor(panel) != null) { "Некорректный HEX панелей" }
@@ -611,6 +620,7 @@ class MainActivity : ComponentActivity() {
             customPrimaryHexState.value = primary
             customBackgroundHexState.value = background
             customSurfaceHexState.value = panel
+            customCornerRadiusDpState.intValue = cornerRadius
             activityScope.launch {
                 preferencesStore.setAppearance(
                     visualPreset = preset.name,
@@ -619,7 +629,8 @@ class MainActivity : ComponentActivity() {
                     surfaceTreatment = surface.name,
                     customPrimaryHex = primary,
                     customBackgroundHex = background,
-                    customSurfaceHex = panel
+                    customSurfaceHex = panel,
+                    customCornerRadiusDp = cornerRadius
                 )
             }
         }.onSuccess {
@@ -681,11 +692,12 @@ class MainActivity : ComponentActivity() {
         activityScope.launch { preferencesStore.setDesignProfile(profile.name) }
     }
 
-    private fun saveCustomPalette(primary: String, background: String, surface: String) {
+    private fun saveCustomPalette(primary: String, background: String, surface: String, cornerRadiusDp: Int) {
         customPrimaryHexState.value = primary
         customBackgroundHexState.value = background
         customSurfaceHexState.value = surface
-        activityScope.launch { preferencesStore.setCustomPalette(primary, background, surface) }
+        customCornerRadiusDpState.intValue = cornerRadiusDp.coerceIn(0, 36)
+        activityScope.launch { preferencesStore.setCustomPalette(primary, background, surface, cornerRadiusDp.coerceIn(0, 36)) }
     }
 
     /**
@@ -1008,11 +1020,12 @@ private fun GlitchikApp(
     customPrimaryHex: String,
     customBackgroundHex: String,
     customSurfaceHex: String,
+    customCornerRadiusDp: Int,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onDesignProfileChange: (DesignProfile) -> Unit,
-    onCustomPaletteChange: (String, String, String) -> Unit,
+    onCustomPaletteChange: (String, String, String, Int) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
@@ -1043,8 +1056,8 @@ private fun GlitchikApp(
             )
         } else base
     }
-    val colors = remember(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex) {
-        applyDesignTokens(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex)
+    val colors = remember(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp) {
+        applyDesignTokens(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp)
     }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
@@ -1253,6 +1266,7 @@ private fun GlitchikApp(
                             customPrimaryHex = customPrimaryHex,
                             customBackgroundHex = customBackgroundHex,
                             customSurfaceHex = customSurfaceHex,
+                            customCornerRadiusDp = customCornerRadiusDp,
                             onCustomPaletteChange = onCustomPaletteChange,
                             onExportTheme = onExportTheme,
                             onImportTheme = onImportTheme,
@@ -2167,7 +2181,8 @@ private fun SettingsScreen(
     customPrimaryHex: String,
     customBackgroundHex: String,
     customSurfaceHex: String,
-    onCustomPaletteChange: (String, String, String) -> Unit,
+    customCornerRadiusDp: Int,
+    onCustomPaletteChange: (String, String, String, Int) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
@@ -2175,6 +2190,7 @@ private fun SettingsScreen(
     var customPrimaryInput by remember(customPrimaryHex) { mutableStateOf(customPrimaryHex) }
     var customBackgroundInput by remember(customBackgroundHex) { mutableStateOf(customBackgroundHex) }
     var customSurfaceInput by remember(customSurfaceHex) { mutableStateOf(customSurfaceHex) }
+    var customCornerRadiusInput by remember(customCornerRadiusDp) { mutableFloatStateOf(customCornerRadiusDp.toFloat()) }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -2270,13 +2286,23 @@ private fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Панели · например #263238") },
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = colors.text, unfocusedTextColor = colors.text, focusedBorderColor = colors.primary, unfocusedBorderColor = colors.border)
         )
+        Text(
+            "Радиус углов: " + if (customCornerRadiusInput.toInt() == 0) "по выбранному стилю" else customCornerRadiusInput.toInt().toString() + " dp",
+            color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium
+        )
+        Slider(
+            value = customCornerRadiusInput,
+            onValueChange = { customCornerRadiusInput = it },
+            valueRange = 0f..36f,
+            steps = 35
+        )
         Button(
             onClick = {
                 val primaryValid = customPrimaryInput.isBlank() || parseHexColor(customPrimaryInput) != null
                 val backgroundValid = customBackgroundInput.isBlank() || parseHexColor(customBackgroundInput) != null
                 val surfaceValid = customSurfaceInput.isBlank() || parseHexColor(customSurfaceInput) != null
                 if (primaryValid && backgroundValid && surfaceValid) {
-                    onCustomPaletteChange(customPrimaryInput.trim(), customBackgroundInput.trim(), customSurfaceInput.trim())
+                    onCustomPaletteChange(customPrimaryInput.trim(), customBackgroundInput.trim(), customSurfaceInput.trim(), customCornerRadiusInput.toInt())
                 }
             },
             enabled = (customPrimaryInput.isBlank() || parseHexColor(customPrimaryInput) != null) &&
