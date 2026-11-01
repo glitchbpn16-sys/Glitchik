@@ -2283,7 +2283,7 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Выбирай независимые цветовые и графические наборы по мотивам знакомых приложений. Это оригинальные темы Glitchik, а не копии интерфейсов или фирменных материалов.",
+            "Каждый профиль меняет не только цвета: он задаёт композицию плеера, форму обложек, геометрию карточек, плотность списка и вид нижней навигации. Это оригинальные реализации по функциональному настроению, без копирования чужих экранов.",
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(11.dp))
@@ -2535,26 +2535,107 @@ private fun DesignProfileCard(
     onClick: () -> Unit
 ) {
     val colors = remember(profile) { profilePalette(profile, basePaletteFor(VisualPreset.LIQUID_GLASS)) }
+    val cardShape = when (colors.componentLanguage) {
+        ComponentLanguage.GEOMETRIC, ComponentLanguage.DASHBOARD -> RoundedCornerShape(8.dp)
+        ComponentLanguage.CHAT, ComponentLanguage.BUBBLE -> RoundedCornerShape(22.dp, 22.dp, 7.dp, 22.dp)
+        ComponentLanguage.MINIMAL, ComponentLanguage.FLAT -> RoundedCornerShape(13.dp)
+        else -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 19.dp)
+    }
+    val artShape = when (colors.artworkShape) {
+        ArtworkShape.ROUNDED -> RoundedCornerShape(12.dp)
+        ArtworkShape.SQUARE -> RoundedCornerShape(3.dp)
+        ArtworkShape.CIRCLE -> CircleShape
+        ArtworkShape.ASYMMETRIC -> RoundedCornerShape(17.dp, 5.dp, 17.dp, 5.dp)
+    }
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).animateContentSize(),
-        shape = RoundedCornerShape(19.dp),
+        shape = cardShape,
         color = colors.surfaceStrong,
-        border = BorderStroke(1.dp, if (selected) colors.primary else colors.border)
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.border)
     ) {
-        Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(49.dp).clip(RoundedCornerShape(15.dp))
-                    .background(Brush.linearGradient(listOf(colors.primary, colors.secondary, colors.backgroundBottom))),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
-            }
-            Spacer(Modifier.width(12.dp))
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(profile.title, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Spacer(Modifier.height(3.dp))
                 Text(profile.description, color = colors.muted, fontSize = 10.sp, lineHeight = 13.sp)
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    when (colors.playerLayout) {
+                        PlayerLayout.CENTER_HERO -> "Обложка по центру · крупный плеер"
+                        PlayerLayout.WIDE_ART -> "Широкая обложка · плоская навигация"
+                        PlayerLayout.COMPACT_ART -> "Компактный плеер · плотные списки"
+                        PlayerLayout.FULL_BLEED -> "Большая обложка · постерная композиция"
+                        PlayerLayout.SPLIT_DETAILS -> "Разделённая композиция · панельные блоки"
+                    },
+                    color = colors.secondary,
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp
+                )
+                if (selected) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Активен целиком", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
-            if (selected) Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.width(104.dp).height(96.dp).clip(RoundedCornerShape(12.dp))
+                    .background(colors.backgroundBottom)
+                    .border(1.dp, colors.border.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                    .padding(6.dp)
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(colors.primary))
+                        Spacer(Modifier.width(4.dp))
+                        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(colors.muted.copy(alpha = 0.55f)))
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(colors.secondary.copy(alpha = 0.7f)))
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(39.dp).clip(artShape)
+                                .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)))
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.fillMaxWidth(0.92f).height(4.dp).clip(CircleShape).background(colors.text.copy(alpha = 0.9f)))
+                            Box(Modifier.fillMaxWidth(0.62f).height(3.dp).clip(CircleShape).background(colors.muted.copy(alpha = 0.72f)))
+                            Box(Modifier.fillMaxWidth(0.42f).height(3.dp).clip(CircleShape).background(colors.secondary.copy(alpha = 0.7f)))
+                        }
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    repeat(if (colors.compactDensity) 3 else 2) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).clip(artShape).background(colors.secondary.copy(alpha = 0.45f)))
+                            Spacer(Modifier.width(4.dp))
+                            Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(colors.text.copy(alpha = 0.46f)))
+                        }
+                        Spacer(Modifier.height(3.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        Modifier.fillMaxWidth().clip(
+                            when (colors.navigationStyle) {
+                                NavigationStyle.SQUARE_TABS -> RoundedCornerShape(3.dp)
+                                NavigationStyle.FLAT_BAR -> RoundedCornerShape(0.dp)
+                                NavigationStyle.BUBBLE_BAR -> RoundedCornerShape(20.dp)
+                                NavigationStyle.COMPACT_DOCK -> RoundedCornerShape(8.dp)
+                                NavigationStyle.FLOATING_PILL -> RoundedCornerShape(20.dp)
+                            }
+                        ).background(colors.surface),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        repeat(3) { Box(Modifier.padding(vertical = 4.dp).size(5.dp).clip(CircleShape).background(colors.primary.copy(alpha = 0.78f))) }
+                    }
+                }
+            }
         }
     }
 }
