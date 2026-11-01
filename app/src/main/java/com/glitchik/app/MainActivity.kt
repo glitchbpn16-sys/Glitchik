@@ -1318,6 +1318,7 @@ private fun GlitchikApp(
                 containerColor = Color.Transparent,
                 bottomBar = {
                     val navHorizontalInset = when (colors.navigationStyle) {
+                        NavigationStyle.AUTO -> 12.dp
                         NavigationStyle.FLOATING_PILL -> 12.dp
                         NavigationStyle.FLAT_BAR -> 0.dp
                         NavigationStyle.SQUARE_TABS -> 5.dp
@@ -1325,6 +1326,7 @@ private fun GlitchikApp(
                         NavigationStyle.BUBBLE_BAR -> 14.dp
                     }
                     val navCorner = when (colors.navigationStyle) {
+                        NavigationStyle.AUTO -> 30.dp
                         NavigationStyle.FLOATING_PILL -> 30.dp
                         NavigationStyle.FLAT_BAR -> 0.dp
                         NavigationStyle.SQUARE_TABS -> 8.dp
@@ -1841,6 +1843,7 @@ private fun PlayerScreen(
 ) {
     val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
     val artworkHeight = when (colors.playerLayout) {
+        PlayerLayout.AUTO -> 250.dp
         PlayerLayout.CENTER_HERO -> if (isExpressive) 262.dp else 250.dp
         PlayerLayout.WIDE_ART -> 206.dp
         PlayerLayout.COMPACT_ART -> 174.dp
@@ -1853,6 +1856,7 @@ private fun PlayerScreen(
         else -> 1f
     }
     val artworkShape = when (colors.artworkShape) {
+        ArtworkShape.AUTO -> RoundedCornerShape(28.dp)
         ArtworkShape.ROUNDED -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 28.dp)
         ArtworkShape.SQUARE -> RoundedCornerShape(7.dp)
         ArtworkShape.CIRCLE -> CircleShape
@@ -2747,6 +2751,7 @@ private fun DesignProfileCard(
         else -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 19.dp)
     }
     val artShape = when (colors.artworkShape) {
+        ArtworkShape.AUTO -> RoundedCornerShape(12.dp)
         ArtworkShape.ROUNDED -> RoundedCornerShape(12.dp)
         ArtworkShape.SQUARE -> RoundedCornerShape(3.dp)
         ArtworkShape.CIRCLE -> CircleShape
@@ -2769,6 +2774,7 @@ private fun DesignProfileCard(
                 Spacer(Modifier.height(7.dp))
                 Text(
                     when (colors.playerLayout) {
+                        PlayerLayout.AUTO -> "Композиция из профиля"
                         PlayerLayout.CENTER_HERO -> "Обложка по центру · крупный плеер"
                         PlayerLayout.WIDE_ART -> "Широкая обложка · плоская навигация"
                         PlayerLayout.COMPACT_ART -> "Компактный плеер · плотные списки"
@@ -2828,6 +2834,7 @@ private fun DesignProfileCard(
                     Row(
                         Modifier.fillMaxWidth().clip(
                             when (colors.navigationStyle) {
+                                NavigationStyle.AUTO -> RoundedCornerShape(20.dp)
                                 NavigationStyle.SQUARE_TABS -> RoundedCornerShape(3.dp)
                                 NavigationStyle.FLAT_BAR -> RoundedCornerShape(0.dp)
                                 NavigationStyle.BUBBLE_BAR -> RoundedCornerShape(20.dp)
