@@ -28,3 +28,14 @@ A clean-room process is a risk-reduction technique, not a guarantee that an impl
 ## Original implementation
 
 The player screens, Blobby mascot, theme tokens, navigation, and download authorization checks are Glitchik code. Service-inspired designs are expressed through generic design tokens and original layouts rather than reproductions of proprietary applications.
+
+
+## Reuse decisions for the first persistence milestone
+
+The code audit considered the public repositories Rhythm, PixelPlayerOSS, InnerTune, and Resonate as possible accelerators. No source files, UI layouts, artwork, or application-specific implementations from those projects were copied into this milestone. Rhythm, PixelPlayerOSS, and InnerTune declare GPL-family licensing; Resonate declares MIT. They remain reference material only. Glitchik's persistence layer is implemented against the public AndroidX APIs instead.
+
+- AndroidX Preferences DataStore 1.3.0: persists the three existing appearance choices and migrates the legacy SharedPreferences keys.
+- AndroidX Room 2.8.5: stores local file URI strings and basic metadata for the library.
+- KSP 2.3.10: generates Room implementations; it is aligned with the project's Kotlin 2.3.x toolchain.
+
+These dependencies are separate libraries, not copied project source. Their own license notices and transitive dependencies must be retained in the final notices review.
