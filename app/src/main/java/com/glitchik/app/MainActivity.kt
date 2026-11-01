@@ -1,14 +1,18 @@
 package com.glitchik.app
 
+import android.Manifest
 import android.app.DownloadManager
+import android.content.ContentUris
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -130,6 +134,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import java.util.Locale
 import java.util.UUID
@@ -278,6 +283,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var trackDao: com.glitchik.app.data.TrackDao
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
+    private val isScanningState = mutableStateOf(false)
+    private val scanStatusState = mutableStateOf("")
     private val visualPresetState = mutableStateOf(VisualPreset.LIQUID_GLASS)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.GLASS)
@@ -289,6 +296,13 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) addTracks(uris.map(::trackFromUri))
+    }
+
+    private val requestAudioPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) scanDeviceLibrary()
+        else Toast.makeText(this, "Без доступа к аудиофайлам сканирование невозможно", Toast.LENGTH_LONG).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -317,6 +331,8 @@ class MainActivity : ComponentActivity() {
             GlitchikApp(
                 player = controllerState.value,
                 queue = queueState.value,
+                isScanning = isScanningState.value,
+                scanStatus = scanStatusState.value,
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
@@ -327,6 +343,7 @@ class MainActivity : ComponentActivity() {
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
+                onScanLibrary = ::requestLibraryScan,
                 onClearQueue = ::clearQueue,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
                 onMascotSpeak = ::speakMascot
@@ -496,6 +513,103 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun requestLibraryScan() {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+            scanDeviceLibrary()
+        } else {
+            requestAudioPermission.launch(permission)
+        }
+    }
+
+    /**
+     * Scans only audio rows that Android classifies as music. The operating system
+     * retains file access; Room stores content URIs and basic labels, never file bytes.
+     */
+    private fun scanDeviceLibrary() {
+        if (isScanningState.value) return
+        activityScope.launch {
+            isScanningState.value = true
+            scanStatusState.value = "Сканирую аудиофайлы устройства…"
+            try {
+                val scannedTracks = withContext(Dispatchers.IO) {
+                    val projection = arrayOf(
+                        MediaStore.Audio.Media._ID,
+                        MediaStore.Audio.Media.TITLE,
+                        MediaStore.Audio.Media.ARTIST
+                    )
+                    contentResolver.query(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        projection,
+                        "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                        null,
+                        "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+                    )?.use { cursor ->
+                        val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                        val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                        val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                        buildList {
+                            while (cursor.moveToNext()) {
+                                val id = cursor.getLong(idColumn)
+                                val title = cursor.getString(titleColumn)
+                                    ?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                                    ?: "Без названия"
+                                val artist = cursor.getString(artistColumn)
+                                    ?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                                    ?: "Неизвестный исполнитель"
+                                add(
+                                    TrackEntry(
+                                        uri = ContentUris.withAppendedId(
+                                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                                            id
+                                        ),
+                                        title = title,
+                                        artist = artist
+                                    )
+                                )
+                            }
+                        }
+                    } ?: emptyList()
+                }
+
+                trackDao.upsertAll(scannedTracks.map { track ->
+                    TrackEntity(
+                        uri = track.uri.toString(),
+                        title = track.title,
+                        artist = track.artist
+                    )
+                })
+
+                val restoredTracks = trackDao.getAll().map { row ->
+                    TrackEntry(Uri.parse(row.uri), row.title, row.artist)
+                }
+                queueState.value = restoredTracks
+
+                // Keep the service queue in sync, but never start playback from a scan.
+                controllerState.value?.let { controller ->
+                    controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
+                    controller.prepare()
+                }
+
+                scanStatusState.value = if (scannedTracks.isEmpty()) {
+                    "Музыкальные файлы не найдены"
+                } else {
+                    "Найдено ${scannedTracks.size} ${trackWord(scannedTracks.size)}"
+                }
+            } catch (_: SecurityException) {
+                scanStatusState.value = "Android не предоставил доступ к аудиофайлам"
+            } catch (error: Exception) {
+                scanStatusState.value = "Не удалось просканировать медиатеку: ${error.localizedMessage ?: "ошибка"}"
+            } finally {
+                isScanningState.value = false
+            }
+        }
+    }
+
     private fun connectController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -608,6 +722,8 @@ class MainActivity : ComponentActivity() {
 private fun GlitchikApp(
     player: Player?,
     queue: List<TrackEntry>,
+    isScanning: Boolean,
+    scanStatus: String,
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
@@ -618,6 +734,7 @@ private fun GlitchikApp(
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onAddAudio: () -> Unit,
+    onScanLibrary: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
     onMascotSpeak: () -> Unit
@@ -816,7 +933,8 @@ private fun GlitchikApp(
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), queue = queue,
                             currentIndex = currentIndex, colors = colors, preset = visualPreset,
-                            onPlay = onPlayQueueItem, onAdd = onAddAudio,
+                            isScanning = isScanning, scanStatus = scanStatus,
+                            onPlay = onPlayQueueItem, onAdd = onAddAudio, onScan = onScanLibrary,
                             onOpenPlayer = { selectedTab = AppTab.NOW_PLAYING },
                             onMascotSpeak = onMascotSpeak
                         )
@@ -1067,7 +1185,10 @@ private fun HomeScreen(
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
     onOpenPlayer: () -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: () -> Unit,
+    isScanning: Boolean,
+    scanStatus: String,
+    onScan: () -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         GlitchPanel(
@@ -1105,6 +1226,25 @@ private fun HomeScreen(
                 Text("${queue.size} ${trackWord(queue.size)} в твоей медиатеке", color = colors.muted, fontSize = 11.sp)
             }
             IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Добавить музыку", tint = colors.primary) }
+        }
+        Spacer(Modifier.height(7.dp))
+        Button(
+            onClick = onScan,
+            enabled = !isScanning,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.surfaceStrong,
+                contentColor = colors.text,
+                disabledContainerColor = colors.surface,
+                disabledContentColor = colors.muted
+            )
+        ) {
+            Icon(Icons.Filled.LibraryMusic, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (isScanning) "Сканирую устройство…" else "Сканировать устройство")
+        }
+        if (scanStatus.isNotBlank()) {
+            Text(scanStatus, color = colors.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
         }
         if (queue.isEmpty()) {
             GlitchPanel(
