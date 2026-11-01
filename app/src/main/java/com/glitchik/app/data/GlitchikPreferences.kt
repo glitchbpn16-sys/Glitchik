@@ -35,7 +35,6 @@ data class AppearancePreferences(
     val artworkShapeOverride: String = "AUTO",
     val densityOverride: String = "AUTO",
     val energySaver: Boolean = true,
-    val spotifyClientId: String = ""
 )
 
 /**
@@ -60,7 +59,6 @@ class GlitchikPreferences(context: Context) {
             artworkShapeOverride = values[ARTWORK_SHAPE_OVERRIDE] ?: "AUTO",
             densityOverride = values[DENSITY_OVERRIDE] ?: "AUTO",
             energySaver = values[ENERGY_SAVER] ?: true,
-            spotifyClientId = values[SPOTIFY_CLIENT_ID] ?: ""
         )
     }
 
@@ -94,10 +92,6 @@ class GlitchikPreferences(context: Context) {
             it[DENSITY_OVERRIDE] = densityOverride
             it[ENERGY_SAVER] = energySaver
         }
-    }
-
-    suspend fun setSpotifyClientId(value: String) {
-        store.edit { it[SPOTIFY_CLIENT_ID] = value.trim() }
     }
 
     suspend fun setLayoutOverrides(navigation: String, player: String, artwork: String, density: String) {
@@ -152,6 +146,5 @@ class GlitchikPreferences(context: Context) {
         val ARTWORK_SHAPE_OVERRIDE = stringPreferencesKey("artwork_shape_override")
         val DENSITY_OVERRIDE = stringPreferencesKey("density_override")
         val ENERGY_SAVER = booleanPreferencesKey("energy_saver")
-        val SPOTIFY_CLIENT_ID = stringPreferencesKey("spotify_client_id")
     }
 }
