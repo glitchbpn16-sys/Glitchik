@@ -70,7 +70,12 @@ class GlitchikPreferences(context: Context) {
         customPrimaryHex: String,
         customBackgroundHex: String,
         customSurfaceHex: String,
-        customCornerRadiusDp: Int
+        customCornerRadiusDp: Int,
+        navigationStyleOverride: String,
+        playerLayoutOverride: String,
+        artworkShapeOverride: String,
+        densityOverride: String,
+        energySaver: Boolean
     ) {
         store.edit {
             it[VISUAL_PRESET] = visualPreset
@@ -81,6 +86,11 @@ class GlitchikPreferences(context: Context) {
             it[CUSTOM_BACKGROUND_HEX] = customBackgroundHex
             it[CUSTOM_SURFACE_HEX] = customSurfaceHex
             it[CUSTOM_CORNER_RADIUS_DP] = customCornerRadiusDp
+            it[NAVIGATION_STYLE_OVERRIDE] = navigationStyleOverride
+            it[PLAYER_LAYOUT_OVERRIDE] = playerLayoutOverride
+            it[ARTWORK_SHAPE_OVERRIDE] = artworkShapeOverride
+            it[DENSITY_OVERRIDE] = densityOverride
+            it[ENERGY_SAVER] = energySaver
         }
     }
 
