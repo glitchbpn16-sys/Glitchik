@@ -48,6 +48,26 @@ class GlitchikPreferences(context: Context) {
         )
     }
 
+    suspend fun setAppearance(
+        visualPreset: String,
+        designProfile: String,
+        accentChoice: String,
+        surfaceTreatment: String,
+        customPrimaryHex: String,
+        customBackgroundHex: String,
+        customSurfaceHex: String
+    ) {
+        store.edit {
+            it[VISUAL_PRESET] = visualPreset
+            it[DESIGN_PROFILE] = designProfile
+            it[ACCENT_CHOICE] = accentChoice
+            it[SURFACE_TREATMENT] = surfaceTreatment
+            it[CUSTOM_PRIMARY_HEX] = customPrimaryHex
+            it[CUSTOM_BACKGROUND_HEX] = customBackgroundHex
+            it[CUSTOM_SURFACE_HEX] = customSurfaceHex
+        }
+    }
+
     suspend fun setVisualPreset(value: String) {
         store.edit { it[VISUAL_PRESET] = value }
     }
