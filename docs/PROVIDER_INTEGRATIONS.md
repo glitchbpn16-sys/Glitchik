@@ -19,7 +19,9 @@ https://developer.spotify.com/policy
 
 ## SoundCloud — not yet connected
 
-SoundCloud's current API guide describes OAuth 2.1 + PKCE, but it currently treats all clients as confidential and requires a client secret at token exchange. That secret must not be embedded in an Android APK. A secure server-side token exchange is needed before a real account connection can be enabled. Any future playback adapter must honor track access states such as playable, preview and blocked, and must not bypass paywalls or regional blocks.
+SoundCloud's current API guide describes OAuth 2.1 + PKCE, but it currently treats all clients as confidential and requires a client secret at token exchange. Its current app-registration guide also says Artist Pro is required to register an API application and obtain credentials. That secret must not be embedded in an Android APK; a secure server-side token exchange is needed. This is not a free client-only integration. Any future playback adapter must honor track access states such as playable, preview and blocked, and must not bypass paywalls or regional blocks.
+
+Official references: https://developers.soundcloud.com/docs and https://developers.soundcloud.com/docs/api/register-app
 
 Official guide: https://developers.soundcloud.com/docs
 
@@ -47,7 +49,7 @@ Steam can provide account identity/profile features using its documented sign-in
 
 ## Telegram — not yet connected
 
-Telegram user-account features require the official Telegram API/TDLib and registered app credentials; bot features use the Bot API and a bot token. These are separate connection types and must never be represented as a connected personal account until the real flow completes. Telegram is not a music-stream source.
+Telegram user-account features require the official Telegram API/TDLib and an app-specific api_id/api_hash obtained through Telegram's API tools; TDLib handles the asynchronous authorization flow. Bot features use the Bot API and a bot token. These are separate connection types and must never be represented as a connected personal account until the real flow completes. Telegram is not a music-stream source. Official references: https://core.telegram.org/api/obtaining_api_id and https://core.telegram.org/tdlib/getting-started.
 
 ## Local and direct-file use
 
