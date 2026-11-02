@@ -31,6 +31,12 @@ Before distributing an APK:
 Do not describe this preliminary list as a complete licence audit. No third-party music catalogue, artwork collection or streaming-service content is bundled with the current source tree.
 
 
+## 0.9.2 profile and playback additions
+
+The expanded theme catalogue consists of independently authored Glitchik colour tokens, panel treatments, and component geometry. No source code, artwork, fonts, logos, sound effects, or media from named visual references is bundled. These names do not imply partnership or endorsement.
+
+The sleep timer uses the existing Kotlin coroutines dependency. Track sharing uses the Android platform share chooser and passes text metadata only. No new third-party dependency was added for these actions. The complete resolved dependency tree and transitive notices still require a release SBOM review.
+
 ## Online catalogue and SponsorBlock data
 
 - Internet Archive: Glitchik uses the public Advanced Search and item metadata endpoints for discovery and file-manifest lookup. Search results are filtered by recognised Creative Commons / Public Domain identifiers. The rights metadata is supplied by the archive item uploader and is not an independent guarantee that a specific file is authorised for copying or redistribution. Users are directed to the item rights page before downloading.
