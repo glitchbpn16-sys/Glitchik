@@ -35,7 +35,6 @@ data class AppearancePreferences(
     val artworkShapeOverride: String = "AUTO",
     val densityOverride: String = "AUTO",
     val energySaver: Boolean = true,
-    val downloadWifiOnly: Boolean = true,
     val keepScreenOn: Boolean = false,
 )
 
@@ -61,7 +60,6 @@ class GlitchikPreferences(context: Context) {
             artworkShapeOverride = values[ARTWORK_SHAPE_OVERRIDE] ?: "AUTO",
             densityOverride = values[DENSITY_OVERRIDE] ?: "AUTO",
             energySaver = values[ENERGY_SAVER] ?: true,
-            downloadWifiOnly = values[DOWNLOAD_WIFI_ONLY] ?: true,
             keepScreenOn = values[KEEP_SCREEN_ON] ?: false,
         )
     }
@@ -111,7 +109,6 @@ class GlitchikPreferences(context: Context) {
         store.edit { it[ENERGY_SAVER] = enabled }
     }
 
-    suspend fun setDownloadWifiOnly(enabled: Boolean) { store.edit { it[DOWNLOAD_WIFI_ONLY] = enabled } }
     suspend fun setKeepScreenOn(enabled: Boolean) { store.edit { it[KEEP_SCREEN_ON] = enabled } }
 
     suspend fun setVisualPreset(value: String) {
@@ -153,7 +150,6 @@ class GlitchikPreferences(context: Context) {
         val ARTWORK_SHAPE_OVERRIDE = stringPreferencesKey("artwork_shape_override")
         val DENSITY_OVERRIDE = stringPreferencesKey("density_override")
         val ENERGY_SAVER = booleanPreferencesKey("energy_saver")
-        val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
     }
 }
