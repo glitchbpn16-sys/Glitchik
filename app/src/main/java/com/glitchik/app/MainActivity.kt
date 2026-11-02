@@ -625,6 +625,7 @@ class MainActivity : ComponentActivity() {
                 onEnergySaverChange = ::saveEnergySaver,
                 onOpenSpotify = ::openSpotifyOfficial,
                 onOpenExternalService = ::openExternalService,
+                onPlayStreamUrl = ::playAuthorizedStream,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
@@ -882,6 +883,69 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * Plays one direct HTTPS audio stream/file that the user is authorised to access.
+     * This does not download, persist, proxy, extract, decrypt or cache provider content.
+     */
+    private fun playAuthorizedStream(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
+        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
+            Toast.makeText(this, "Нужна прямая HTTPS-ссылка на аудио", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val host = uri.host!!.lowercase(Locale.ROOT)
+        val restrictedServiceHosts = listOf(
+            "spotify.com", "youtube.com", "youtu.be", "soundcloud.com",
+            "music.yandex.ru", "yandex.ru", "vk.com", "vk.ru"
+        )
+        if (restrictedServiceHosts.any { host == it || host.endsWith(".$it") }) {
+            Toast.makeText(
+                this,
+                "Ссылки на страницы музыкальных сервисов не воспроизводятся. Открой сервис в его официальном приложении.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val extension = uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val videoExtensions = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "3gp", "mpeg", "mpg")
+        val manifestExtensions = setOf("m3u8", "mpd")
+        if (extension in videoExtensions || extension in manifestExtensions) {
+            Toast.makeText(
+                this,
+                "Поддерживаются прямые аудиопотоки, а не видеофайлы или потоковые манифесты.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val title = uri.lastPathSegment
+            ?.substringBeforeLast('.', uri.lastPathSegment.orEmpty())
+            ?.replace(Regex("[_+-]"), " ")
+            ?.takeIf { it.isNotBlank() }
+            ?: host
+        val stream = TrackEntry(
+            uri = uri,
+            title = title,
+            artist = "Интернет-поток · $host"
+        )
+        val controller = controllerState.value
+        if (controller == null) {
+            pendingTracks = pendingTracks + stream
+            Toast.makeText(this, "Плеер ещё запускается. Поток добавлен в ожидание.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        // A stream is a one-item, online-only playback session. It is intentionally
+        // excluded from Room library records and from playback-resume storage.
+        controller.setMediaItem(stream.toMediaItem())
+        controller.prepare()
+        controller.play()
+        queueState.value = emptyList()
+        Toast.makeText(this, "Воспроизведение прямого потока: $host", Toast.LENGTH_LONG).show()
+    }
+
+    /**
      * Downloads a direct HTTPS audio/video file supplied by the user.
      * The app saves the original file bytes; it does not transcode, extract streams,
      * bypass DRM, or download content from streaming-service pages.
@@ -1131,6 +1195,7 @@ class MainActivity : ComponentActivity() {
                             if (savedPlayback.mediaItems.isNotEmpty()) {
                                 controller.shuffleModeEnabled = savedPlayback.shuffleEnabled
                                 controller.repeatMode = savedPlayback.repeatMode
+                                controller.setPlaybackSpeed(savedPlayback.playbackSpeed)
                                 controller.setMediaItems(
                                     savedPlayback.mediaItems,
                                     savedPlayback.startIndex.coerceIn(savedPlayback.mediaItems.indices),
@@ -1254,6 +1319,7 @@ private fun GlitchikApp(
     onKeepScreenOnChange: (Boolean) -> Unit,
     onOpenSpotify: () -> Unit,
     onOpenExternalService: (String) -> Unit,
+    onPlayStreamUrl: (String) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
@@ -1566,6 +1632,7 @@ private fun GlitchikApp(
                             onKeepScreenOnChange = onKeepScreenOnChange,
                             onOpenSpotify = onOpenSpotify,
                             onOpenExternalService = onOpenExternalService,
+                            onPlayStreamUrl = onPlayStreamUrl,
                             onCustomPaletteChange = onCustomPaletteChange,
                             onLayoutOverridesChange = onLayoutOverridesChange,
                             onEnergySaverChange = onEnergySaverChange,
@@ -2538,6 +2605,7 @@ private fun SettingsScreen(
     onKeepScreenOnChange: (Boolean) -> Unit,
     onOpenSpotify: () -> Unit,
     onOpenExternalService: (String) -> Unit,
+    onPlayStreamUrl: (String) -> Unit,
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
     onLayoutOverridesChange: (NavigationStyle, PlayerLayout, ArtworkShape, DensityChoice) -> Unit,
     onEnergySaverChange: (Boolean) -> Unit,
@@ -2551,6 +2619,8 @@ private fun SettingsScreen(
     var customCornerRadiusInput by remember(customCornerRadiusDp) { mutableFloatStateOf(customCornerRadiusDp.toFloat()) }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
+    var directStreamUrl by remember { mutableStateOf("") }
+    var confirmsStreamRights by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
@@ -2814,6 +2884,44 @@ private fun SettingsScreen(
         ServiceLinkTile("Figma", "Открыть редактор интерфейсов Figma", "https://www.figma.com/", colors, onOpenExternalService)
         ServiceLinkTile("OpenAI Platform", "Документация и настройки разработчика; API-ключ нужно создавать отдельно", "https://platform.openai.com/", colors, onOpenExternalService)
 
+        Text("Онлайн-воспроизведение", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Можно открыть прямую HTTPS-ссылку на аудиофайл или интернет-радиопоток, если источник разрешает такое воспроизведение. Это только потоковое воспроизведение: Glitchik не скачивает, не сохраняет и не извлекает музыку из страниц сервисов. Для Spotify, YouTube, SoundCloud и других сервисов используй их официальные приложения.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = directStreamUrl,
+            onValueChange = { directStreamUrl = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Прямая HTTPS-ссылка на аудиопоток") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = colors.text,
+                unfocusedTextColor = colors.text,
+                focusedBorderColor = colors.primary,
+                unfocusedBorderColor = colors.border,
+                focusedLabelColor = colors.primary,
+                unfocusedLabelColor = colors.muted
+            )
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = confirmsStreamRights, onCheckedChange = { confirmsStreamRights = it })
+            Text("Я имею право слушать этот поток из стороннего плеера", color = colors.muted, fontSize = 11.sp)
+        }
+        Button(
+            onClick = { onPlayStreamUrl(directStreamUrl.trim()) },
+            enabled = confirmsStreamRights && directStreamUrl.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.width(7.dp))
+            Text("Воспроизвести поток")
+        }
+
+        Spacer(Modifier.height(22.dp))
         Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
