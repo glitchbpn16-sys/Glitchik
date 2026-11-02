@@ -148,7 +148,6 @@ import com.glitchik.app.data.TrackEntity
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -989,7 +988,6 @@ class MainActivity : ComponentActivity() {
     private val energySaverState = mutableStateOf(true)
     private val keepScreenOnState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
-    private var sleepTimerJob: Job? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
     private val openAudio = registerForActivityResult(
@@ -1103,7 +1101,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        sleepTimerJob?.cancel()
         activityScope.cancel()
         mascotTts?.stop()
         mascotTts?.shutdown()
@@ -1345,20 +1342,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setSleepTimer(minutes: Int) {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
-        if (minutes <= 0) {
-            Toast.makeText(this, "Таймер сна отключён", Toast.LENGTH_SHORT).show()
-            return
+        val safeMinutes = if (minutes <= 0) 0 else minutes.coerceIn(1, 240)
+        val timerIntent = Intent(this, PlaybackService::class.java).apply {
+            action = PlaybackService.ACTION_SET_SLEEP_TIMER
+            putExtra(PlaybackService.EXTRA_SLEEP_TIMER_MINUTES, safeMinutes)
         }
-        val safeMinutes = minutes.coerceIn(1, 240)
-        sleepTimerJob = activityScope.launch {
-            Toast.makeText(this@MainActivity, "Музыка остановится через $safeMinutes мин.", Toast.LENGTH_SHORT).show()
-            delay(safeMinutes.toLong() * 60_000L)
-            controllerState.value?.pause()
-            Toast.makeText(this@MainActivity, "Таймер сна завершён", Toast.LENGTH_LONG).show()
-            sleepTimerJob = null
-        }
+        runCatching { startService(timerIntent) }
+            .onSuccess {
+                val message = if (safeMinutes == 0) {
+                    "Таймер сна отключён"
+                } else {
+                    "Музыка остановится через $safeMinutes мин."
+                }
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            }
+            .onFailure {
+                Toast.makeText(this, "Не удалось запустить таймер сна", Toast.LENGTH_LONG).show()
+            }
     }
 
     private fun openExternalService(rawUrl: String) {

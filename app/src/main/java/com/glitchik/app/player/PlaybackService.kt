@@ -1,6 +1,7 @@
 package com.glitchik.app.player
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +24,7 @@ class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private val checkpointHandler = Handler(Looper.getMainLooper())
+    private var sleepTimerRunnable: Runnable? = null
 
     private val checkpointRunnable = object : Runnable {
         override fun run() {
@@ -63,6 +65,7 @@ class PlaybackService : MediaSessionService() {
             }
 
         player = exoPlayer
+        restoreSleepTimer()
         val callback = object : MediaSession.Callback {
             override fun onPlaybackResumption(
                 mediaSession: MediaSession,
@@ -96,7 +99,56 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, exoPlayer).setCallback(callback).build()
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SET_SLEEP_TIMER) {
+            setSleepTimer(intent.getIntExtra(EXTRA_SLEEP_TIMER_MINUTES, 0))
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    private fun setSleepTimer(minutes: Int) {
+        sleepTimerRunnable?.let(checkpointHandler::removeCallbacks)
+        sleepTimerRunnable = null
+
+        val preferences = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        if (minutes <= 0) {
+            preferences.edit().remove(KEY_SLEEP_TIMER_DEADLINE).apply()
+            return
+        }
+
+        val safeMinutes = minutes.coerceIn(1, 240)
+        val deadline = System.currentTimeMillis() + safeMinutes * 60_000L
+        preferences.edit().putLong(KEY_SLEEP_TIMER_DEADLINE, deadline).apply()
+        scheduleSleepTimer(deadline)
+    }
+
+    private fun restoreSleepTimer() {
+        val deadline = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_SLEEP_TIMER_DEADLINE, 0L)
+        if (deadline > 0L) scheduleSleepTimer(deadline)
+    }
+
+    private fun scheduleSleepTimer(deadlineMillis: Long) {
+        lateinit var runnable: Runnable
+        runnable = Runnable {
+            val remaining = deadlineMillis - System.currentTimeMillis()
+            if (remaining > 0L) {
+                checkpointHandler.postDelayed(runnable, remaining)
+            } else {
+                player?.pause()
+                getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                    .edit().remove(KEY_SLEEP_TIMER_DEADLINE).apply()
+                sleepTimerRunnable = null
+            }
+        }
+        sleepTimerRunnable = runnable
+        checkpointHandler.postDelayed(
+            runnable,
+            (deadlineMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        )
+    }
 
     private fun persistPlaybackState(activePlayer: Player) {
         val queue = JSONArray()
@@ -132,6 +184,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         checkpointHandler.removeCallbacks(checkpointRunnable)
+        sleepTimerRunnable?.let(checkpointHandler::removeCallbacks)
+        sleepTimerRunnable = null
         player?.let(::persistPlaybackState)
         mediaSession?.release()
         mediaSession = null
@@ -157,6 +211,9 @@ class PlaybackService : MediaSessionService() {
         const val KEY_SHUFFLE = "shuffle_enabled"
         const val KEY_REPEAT = "repeat_mode"
         const val KEY_PLAYBACK_SPEED = "playback_speed"
+        const val ACTION_SET_SLEEP_TIMER = "com.glitchik.app.action.SET_SLEEP_TIMER"
+        const val EXTRA_SLEEP_TIMER_MINUTES = "sleep_timer_minutes"
+        const val KEY_SLEEP_TIMER_DEADLINE = "sleep_timer_deadline"
         private const val CHECKPOINT_INTERVAL_MS = 5_000L
         private const val MAX_RESTORED_ITEMS = 2_000
 
