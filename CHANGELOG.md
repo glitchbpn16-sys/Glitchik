@@ -1,3 +1,8 @@
+## 0.8.0
+- Persist the local playback queue, current item, playback position, shuffle and repeat modes.
+- Restore the queue after service/process recreation without automatically starting playback.
+- Rebuild the Activity queue UI from the connected MediaController.
+
 ## 0.7.1
 - Stabilized track row identity in home, search and queue lists using source URI keys.
 - Added button semantics and meaningful accessibility descriptions to clickable track cards.
