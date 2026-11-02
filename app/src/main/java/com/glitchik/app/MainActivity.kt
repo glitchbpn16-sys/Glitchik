@@ -187,6 +187,19 @@ private enum class VisualPreset(val title: String, val description: String) {
     )
 }
 
+/** A component can follow the base preset or explicitly choose one independent engine. */
+private enum class ComponentEngineOverride(val title: String) {
+    AUTO("Как в основе"),
+    LIQUID_GLASS("Liquid Glass"),
+    MATERIAL3_EXPRESSIVE("Material 3 Expressive")
+}
+
+private fun ComponentEngineOverride.resolve(base: VisualPreset): VisualPreset = when (this) {
+    ComponentEngineOverride.AUTO -> base
+    ComponentEngineOverride.LIQUID_GLASS -> VisualPreset.LIQUID_GLASS
+    ComponentEngineOverride.MATERIAL3_EXPRESSIVE -> VisualPreset.MATERIAL3_EXPRESSIVE
+}
+
 // Style kits are independent Glitchik palettes inspired by broad visual moods.
  // They do not reproduce third-party layouts, logos, icons, text, or assets.
 private enum class DesignProfile(val title: String, val description: String) {
@@ -986,6 +999,10 @@ class MainActivity : ComponentActivity() {
     private val playerLayoutOverrideState = mutableStateOf(PlayerLayout.AUTO)
     private val artworkOverrideState = mutableStateOf(ArtworkShape.AUTO)
     private val densityOverrideState = mutableStateOf(DensityChoice.AUTO)
+    private val playerEngineOverrideState = mutableStateOf(ComponentEngineOverride.AUTO)
+    private val miniPlayerEngineOverrideState = mutableStateOf(ComponentEngineOverride.AUTO)
+    private val navigationEngineOverrideState = mutableStateOf(ComponentEngineOverride.AUTO)
+    private val panelsEngineOverrideState = mutableStateOf(ComponentEngineOverride.AUTO)
     private val energySaverState = mutableStateOf(true)
     private val keepScreenOnState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -1040,6 +1057,10 @@ class MainActivity : ComponentActivity() {
                 playerLayoutOverrideState.value = PlayerLayout.entries.firstOrNull { it.name == saved.playerLayoutOverride } ?: PlayerLayout.AUTO
                 artworkOverrideState.value = ArtworkShape.entries.firstOrNull { it.name == saved.artworkShapeOverride } ?: ArtworkShape.AUTO
                 densityOverrideState.value = DensityChoice.entries.firstOrNull { it.name == saved.densityOverride } ?: DensityChoice.AUTO
+                playerEngineOverrideState.value = ComponentEngineOverride.entries.firstOrNull { it.name == saved.playerEngineOverride } ?: ComponentEngineOverride.AUTO
+                miniPlayerEngineOverrideState.value = ComponentEngineOverride.entries.firstOrNull { it.name == saved.miniPlayerEngineOverride } ?: ComponentEngineOverride.AUTO
+                navigationEngineOverrideState.value = ComponentEngineOverride.entries.firstOrNull { it.name == saved.navigationEngineOverride } ?: ComponentEngineOverride.AUTO
+                panelsEngineOverrideState.value = ComponentEngineOverride.entries.firstOrNull { it.name == saved.panelsEngineOverride } ?: ComponentEngineOverride.AUTO
                 energySaverState.value = saved.energySaver
                 keepScreenOnState.value = saved.keepScreenOn
                 applyKeepScreenOn(saved.keepScreenOn)
@@ -1064,10 +1085,15 @@ class MainActivity : ComponentActivity() {
                 playerLayoutOverride = playerLayoutOverrideState.value,
                 artworkOverride = artworkOverrideState.value,
                 densityOverride = densityOverrideState.value,
+                playerEngineOverride = playerEngineOverrideState.value,
+                miniPlayerEngineOverride = miniPlayerEngineOverrideState.value,
+                navigationEngineOverride = navigationEngineOverrideState.value,
+                panelsEngineOverride = panelsEngineOverrideState.value,
                 energySaver = energySaverState.value,
                 keepScreenOn = keepScreenOnState.value,
                 onKeepScreenOnChange = ::saveKeepScreenOn,
                 onLayoutOverridesChange = ::saveLayoutOverrides,
+                onComponentEngineOverridesChange = ::saveComponentEngineOverrides,
                 onEnergySaverChange = ::saveEnergySaver,
                 onOpenSpotify = ::openSpotifyOfficial,
                 onShareTrack = ::shareTrack,
@@ -1125,6 +1151,10 @@ class MainActivity : ComponentActivity() {
             .put("playerLayoutOverride", playerLayoutOverrideState.value.name)
             .put("artworkShapeOverride", artworkOverrideState.value.name)
             .put("densityOverride", densityOverrideState.value.name)
+            .put("playerEngineOverride", playerEngineOverrideState.value.name)
+            .put("miniPlayerEngineOverride", miniPlayerEngineOverrideState.value.name)
+            .put("navigationEngineOverride", navigationEngineOverrideState.value.name)
+            .put("panelsEngineOverride", panelsEngineOverrideState.value.name)
             .put("energySaver", energySaverState.value)
 
         runCatching {
@@ -1165,6 +1195,10 @@ class MainActivity : ComponentActivity() {
             val playerOverride = PlayerLayout.entries.firstOrNull { it.name == json.optString("playerLayoutOverride", "AUTO") } ?: error("Неизвестный плеер")
             val artworkOverride = ArtworkShape.entries.firstOrNull { it.name == json.optString("artworkShapeOverride", "AUTO") } ?: error("Неизвестная форма обложки")
             val densityOverride = DensityChoice.entries.firstOrNull { it.name == json.optString("densityOverride", "AUTO") } ?: error("Неизвестная плотность")
+            val playerEngineOverride = ComponentEngineOverride.entries.firstOrNull { it.name == json.optString("playerEngineOverride", "AUTO") } ?: error("Неизвестный движок плеера")
+            val miniPlayerEngineOverride = ComponentEngineOverride.entries.firstOrNull { it.name == json.optString("miniPlayerEngineOverride", "AUTO") } ?: error("Неизвестный движок мини-плеера")
+            val navigationEngineOverride = ComponentEngineOverride.entries.firstOrNull { it.name == json.optString("navigationEngineOverride", "AUTO") } ?: error("Неизвестный движок навигации")
+            val panelsEngineOverride = ComponentEngineOverride.entries.firstOrNull { it.name == json.optString("panelsEngineOverride", "AUTO") } ?: error("Неизвестный движок панелей")
             val energySaver = json.optBoolean("energySaver", true)
             require(primary.isBlank() || parseHexColor(primary) != null) { "Некорректный HEX акцента" }
             require(background.isBlank() || parseHexColor(background) != null) { "Некорректный HEX фона" }
@@ -1182,6 +1216,10 @@ class MainActivity : ComponentActivity() {
             playerLayoutOverrideState.value = playerOverride
             artworkOverrideState.value = artworkOverride
             densityOverrideState.value = densityOverride
+            playerEngineOverrideState.value = playerEngineOverride
+            miniPlayerEngineOverrideState.value = miniPlayerEngineOverride
+            navigationEngineOverrideState.value = navigationEngineOverride
+            panelsEngineOverrideState.value = panelsEngineOverride
             energySaverState.value = energySaver
             activityScope.launch {
                 preferencesStore.setAppearance(
@@ -1198,6 +1236,12 @@ class MainActivity : ComponentActivity() {
                     artworkShapeOverride = artworkOverride.name,
                     densityOverride = densityOverride.name,
                     energySaver = energySaver
+                )
+                preferencesStore.setComponentEngineOverrides(
+                    playerEngineOverride.name,
+                    miniPlayerEngineOverride.name,
+                    navigationEngineOverride.name,
+                    panelsEngineOverride.name
                 )
             }
         }.onSuccess {
@@ -1299,6 +1343,21 @@ class MainActivity : ComponentActivity() {
         densityOverrideState.value = density
         activityScope.launch {
             preferencesStore.setLayoutOverrides(navigation.name, player.name, artwork.name, density.name)
+        }
+    }
+
+    private fun saveComponentEngineOverrides(
+        player: ComponentEngineOverride,
+        miniPlayer: ComponentEngineOverride,
+        navigation: ComponentEngineOverride,
+        panels: ComponentEngineOverride
+    ) {
+        playerEngineOverrideState.value = player
+        miniPlayerEngineOverrideState.value = miniPlayer
+        navigationEngineOverrideState.value = navigation
+        panelsEngineOverrideState.value = panels
+        activityScope.launch {
+            preferencesStore.setComponentEngineOverrides(player.name, miniPlayer.name, navigation.name, panels.name)
         }
     }
 
@@ -1803,6 +1862,10 @@ private fun GlitchikApp(
     playerLayoutOverride: PlayerLayout,
     artworkOverride: ArtworkShape,
     densityOverride: DensityChoice,
+    playerEngineOverride: ComponentEngineOverride,
+    miniPlayerEngineOverride: ComponentEngineOverride,
+    navigationEngineOverride: ComponentEngineOverride,
+    panelsEngineOverride: ComponentEngineOverride,
     energySaver: Boolean,
     keepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -1817,6 +1880,7 @@ private fun GlitchikApp(
     onDesignProfileChange: (DesignProfile) -> Unit,
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
     onLayoutOverridesChange: (NavigationStyle, PlayerLayout, ArtworkShape, DensityChoice) -> Unit,
+    onComponentEngineOverridesChange: (ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride) -> Unit,
     onEnergySaverChange: (Boolean) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
@@ -1855,6 +1919,10 @@ private fun GlitchikApp(
         val tokenized = applyDesignTokens(baseColors, accentChoice, surfaceTreatment, customPrimaryHex, customBackgroundHex, customSurfaceHex, customCornerRadiusDp)
         applyLayoutOverrides(tokenized, navigationOverride, playerLayoutOverride, artworkOverride, densityOverride)
     }
+    val playerPreset = playerEngineOverride.resolve(visualPreset)
+    val miniPlayerPreset = miniPlayerEngineOverride.resolve(visualPreset)
+    val navigationPreset = navigationEngineOverride.resolve(visualPreset)
+    val panelsPreset = panelsEngineOverride.resolve(visualPreset)
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var collapseScrollPx by remember { mutableFloatStateOf(0f) }
@@ -2000,7 +2068,7 @@ private fun GlitchikApp(
                         NavigationStyle.COMPACT_DOCK -> 22.dp
                         NavigationStyle.BUBBLE_BAR -> 14.dp
                     }
-                    val navCorner = when (colors.navigationStyle) {
+                    val profileNavCorner = when (colors.navigationStyle) {
                         NavigationStyle.AUTO -> 30.dp
                         NavigationStyle.FLOATING_PILL -> 30.dp
                         NavigationStyle.FLAT_BAR -> 0.dp
@@ -2008,10 +2076,18 @@ private fun GlitchikApp(
                         NavigationStyle.COMPACT_DOCK -> 18.dp
                         NavigationStyle.BUBBLE_BAR -> 26.dp
                     }
+                    val navCorner = when (navigationPreset) {
+                        VisualPreset.LIQUID_GLASS -> profileNavCorner
+                        VisualPreset.MATERIAL3_EXPRESSIVE -> (profileNavCorner.value - 4f).coerceAtLeast(8f).dp
+                    }
+                    val navigationContainer = when (navigationPreset) {
+                        VisualPreset.LIQUID_GLASS -> colors.nav.copy(alpha = 0.86f)
+                        VisualPreset.MATERIAL3_EXPRESSIVE -> colors.nav
+                    }
                     NavigationBar(
                         modifier = Modifier.padding(horizontal = navHorizontalInset)
                             .clip(RoundedCornerShape(navCorner)),
-                        containerColor = colors.nav,
+                        containerColor = navigationContainer,
                         contentColor = colors.text,
                         tonalElevation = 0.dp
                     ) {
@@ -2070,7 +2146,7 @@ private fun GlitchikApp(
                     when (selectedTab) {
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), queue = queue,
-                            currentIndex = currentIndex, colors = colors, preset = visualPreset,
+                            currentIndex = currentIndex, colors = colors, preset = panelsPreset,
                             isScanning = isScanning, scanStatus = scanStatus,
                             onPlay = onPlayQueueItem, onAdd = onAddAudio, onScan = onScanLibrary,
                             onOpenPlayer = { selectedTab = AppTab.NOW_PLAYING },
@@ -2085,7 +2161,7 @@ private fun GlitchikApp(
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
                             playbackSpeed = playbackSpeed,
-                            colors = colors, preset = visualPreset, hasTrack = hasTrack,
+                            colors = colors, preset = playerPreset, hasTrack = hasTrack,
                             onScrubStart = { isScrubbing = true; scrubPosition = positionMs },
                             onScrub = { scrubPosition = it },
                             onScrubEnd = { player?.seekTo(scrubPosition.toLong()); positionMs = scrubPosition; isScrubbing = false },
@@ -2119,10 +2195,10 @@ private fun GlitchikApp(
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f), queue = queue,
                             query = searchQuery, onQueryChange = { searchQuery = it },
-                            colors = colors, preset = visualPreset, onPlay = onPlayQueueItem, onAdd = onAddAudio
+                            colors = colors, preset = panelsPreset, onPlay = onPlayQueueItem, onAdd = onAddAudio
                         )
                         AppTab.ONLINE -> OnlineScreen(
-                            modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
+                            modifier = Modifier.weight(1f), colors = colors, preset = panelsPreset,
                             onSearchYoutube = onOpenYoutubeSearch,
                             onPlayDirectStream = onPlayStreamUrl,
                             onOpenYoutubeTimestamp = onOpenYoutubeTimestamp,
@@ -2133,7 +2209,7 @@ private fun GlitchikApp(
                         )
                         AppTab.LIBRARY -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
-                            currentIndex = currentIndex, colors = colors, preset = visualPreset,
+                            currentIndex = currentIndex, colors = colors, preset = panelsPreset,
                             onPlay = onPlayQueueItem, onAdd = onAddAudio, onClear = onClearQueue,
                             title = "Медиатека"
                         )
@@ -2151,6 +2227,11 @@ private fun GlitchikApp(
                             playerLayoutOverride = playerLayoutOverride,
                             artworkOverride = artworkOverride,
                             densityOverride = densityOverride,
+                            playerEngineOverride = playerEngineOverride,
+                            miniPlayerEngineOverride = miniPlayerEngineOverride,
+                            navigationEngineOverride = navigationEngineOverride,
+                            panelsEngineOverride = panelsEngineOverride,
+                            onComponentEngineOverridesChange = onComponentEngineOverridesChange,
                             energySaver = energySaver,
                             keepScreenOn = keepScreenOn,
                             onKeepScreenOnChange = onKeepScreenOnChange,
@@ -2179,7 +2260,7 @@ private fun GlitchikApp(
                             progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
                             collapseProgress = collapseProgress,
                             colors = colors,
-                            preset = visualPreset,
+                            preset = miniPlayerPreset,
                             onOpen = { selectedTab = AppTab.NOW_PLAYING; collapseScrollPx = 0f },
                             onOpenSearch = { selectedTab = AppTab.SEARCH; collapseScrollPx = 0f },
                             onMascotSpeak = onMascotSpeak,
@@ -3529,6 +3610,11 @@ private fun SettingsScreen(
     playerLayoutOverride: PlayerLayout,
     artworkOverride: ArtworkShape,
     densityOverride: DensityChoice,
+    playerEngineOverride: ComponentEngineOverride,
+    miniPlayerEngineOverride: ComponentEngineOverride,
+    navigationEngineOverride: ComponentEngineOverride,
+    panelsEngineOverride: ComponentEngineOverride,
+    onComponentEngineOverridesChange: (ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride) -> Unit,
     energySaver: Boolean,
     keepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -3683,8 +3769,42 @@ private fun SettingsScreen(
         )
 
         Spacer(Modifier.height(17.dp))
-        Text("Отдельная настройка компонентов", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Можно оставить вариант из выбранного профиля или заменить каждый элемент независимо.", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+        Text("UI-конструктор движков", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Material 3 Expressive и Liquid Glass остаются самостоятельными пресетами. Здесь можно назначить свой движок каждому компоненту или оставить «Как в основе».", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+        ThemeOptionPicker(
+            title = "Полноэкранный плеер",
+            selected = playerEngineOverride,
+            options = ComponentEngineOverride.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onComponentEngineOverridesChange(it, miniPlayerEngineOverride, navigationEngineOverride, panelsEngineOverride) }
+        )
+        ThemeOptionPicker(
+            title = "Мини-плеер",
+            selected = miniPlayerEngineOverride,
+            options = ComponentEngineOverride.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onComponentEngineOverridesChange(playerEngineOverride, it, navigationEngineOverride, panelsEngineOverride) }
+        )
+        ThemeOptionPicker(
+            title = "Нижняя навигация",
+            selected = navigationEngineOverride,
+            options = ComponentEngineOverride.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onComponentEngineOverridesChange(playerEngineOverride, miniPlayerEngineOverride, it, panelsEngineOverride) }
+        )
+        ThemeOptionPicker(
+            title = "Карточки и панели",
+            selected = panelsEngineOverride,
+            options = ComponentEngineOverride.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = { onComponentEngineOverridesChange(playerEngineOverride, miniPlayerEngineOverride, navigationEngineOverride, it) }
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("Геометрия и композиция", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         ThemeOptionPicker(
             title = "Навигация",
             selected = navigationOverride,

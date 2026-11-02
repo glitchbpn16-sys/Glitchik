@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3 — Component-level UI builder
+
+- Added independent Liquid Glass / Material 3 Expressive overrides for the full-screen player, mini-player, bottom navigation, and content cards/panels.
+- Each component can follow the selected base preset or use either engine explicitly; the base presets remain separate and are not blended automatically.
+- Persisted all four component overrides in Preferences DataStore and added backward-compatible theme JSON import/export fields.
+- Moved debug APK artifact upload directly after APK assembly so later lint or emulator-test failures do not discard a successfully built APK.
+- Bumped app version to 0.9.3 (versionCode 15).
+
 ## 0.9.2 — Expanded player styles and useful actions
 
 - Expanded Design Studio from 28 to 45 original profiles, adding Yuma Player, Kitchen Player, Convx, Namida Player, Simple Music, Music, Raazi Music Player, Note, ProNote, Clean ROM, Blazify, Stash, YMA, SPOTUI, Musify, MusicPS 26 and Lyra.

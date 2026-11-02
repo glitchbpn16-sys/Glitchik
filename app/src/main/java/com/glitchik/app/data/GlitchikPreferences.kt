@@ -34,6 +34,10 @@ data class AppearancePreferences(
     val playerLayoutOverride: String = "AUTO",
     val artworkShapeOverride: String = "AUTO",
     val densityOverride: String = "AUTO",
+    val playerEngineOverride: String = "AUTO",
+    val miniPlayerEngineOverride: String = "AUTO",
+    val navigationEngineOverride: String = "AUTO",
+    val panelsEngineOverride: String = "AUTO",
     val energySaver: Boolean = true,
     val keepScreenOn: Boolean = false,
 )
@@ -59,6 +63,10 @@ class GlitchikPreferences(context: Context) {
             playerLayoutOverride = values[PLAYER_LAYOUT_OVERRIDE] ?: "AUTO",
             artworkShapeOverride = values[ARTWORK_SHAPE_OVERRIDE] ?: "AUTO",
             densityOverride = values[DENSITY_OVERRIDE] ?: "AUTO",
+            playerEngineOverride = values[PLAYER_ENGINE_OVERRIDE] ?: "AUTO",
+            miniPlayerEngineOverride = values[MINI_PLAYER_ENGINE_OVERRIDE] ?: "AUTO",
+            navigationEngineOverride = values[NAVIGATION_ENGINE_OVERRIDE] ?: "AUTO",
+            panelsEngineOverride = values[PANELS_ENGINE_OVERRIDE] ?: "AUTO",
             energySaver = values[ENERGY_SAVER] ?: true,
             keepScreenOn = values[KEEP_SCREEN_ON] ?: false,
         )
@@ -102,6 +110,15 @@ class GlitchikPreferences(context: Context) {
             it[PLAYER_LAYOUT_OVERRIDE] = player
             it[ARTWORK_SHAPE_OVERRIDE] = artwork
             it[DENSITY_OVERRIDE] = density
+        }
+    }
+
+    suspend fun setComponentEngineOverrides(player: String, miniPlayer: String, navigation: String, panels: String) {
+        store.edit {
+            it[PLAYER_ENGINE_OVERRIDE] = player
+            it[MINI_PLAYER_ENGINE_OVERRIDE] = miniPlayer
+            it[NAVIGATION_ENGINE_OVERRIDE] = navigation
+            it[PANELS_ENGINE_OVERRIDE] = panels
         }
     }
 
@@ -149,6 +166,10 @@ class GlitchikPreferences(context: Context) {
         val PLAYER_LAYOUT_OVERRIDE = stringPreferencesKey("player_layout_override")
         val ARTWORK_SHAPE_OVERRIDE = stringPreferencesKey("artwork_shape_override")
         val DENSITY_OVERRIDE = stringPreferencesKey("density_override")
+        val PLAYER_ENGINE_OVERRIDE = stringPreferencesKey("player_engine_override")
+        val MINI_PLAYER_ENGINE_OVERRIDE = stringPreferencesKey("mini_player_engine_override")
+        val NAVIGATION_ENGINE_OVERRIDE = stringPreferencesKey("navigation_engine_override")
+        val PANELS_ENGINE_OVERRIDE = stringPreferencesKey("panels_engine_override")
         val ENERGY_SAVER = booleanPreferencesKey("energy_saver")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
     }

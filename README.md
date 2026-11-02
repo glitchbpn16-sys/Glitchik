@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.9.2
+# Глитчик (Glitchik) — 0.9.3
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -8,7 +8,7 @@ Native Android music player, package `com.glitchik.app`.
 - Два визуальных движка: Liquid Glass и Material 3 Expressive.
 - 45 самостоятельных профилей оформления: Glitchik; Koda; Square; MySpoti; SoundCloud; YouTube Music; Spotify; PixelPlayer; Meld; ChatGPT; Gmail; Google Calendar; Canva; Adobe; AI Voice Generator; OpenArt; Picsart; Code; Test Android Apps; Mobile App Builder; Ramus; GitHub; Figma; OpenAI Platform; Yuma Player; Kitchen Player; Convx; Namida Player; Simple Music; Music; Raazi Music Player; Note; ProNote; Clean ROM; Blazify; Stash; YMA; SPOTUI; Musify; MusicPS 26; Lyra; плюс независимые палитры Blue Forge, Violet Hub, Ocean Blue и Skyline.
 - Профили меняют не только палитру: у каждого свой тип поверхностей, геометрия карточек, форма/размер обложки, композиция экрана плеера, плотность медиатеки и вид нижней навигации.
-- Design Studio содержит поиск по стилям, светлые и тёмные схемы, разные типы панелей и геометрии для каждого профиля. Можно отдельно менять движок Liquid Glass / Material 3 Expressive, навигацию, композицию плеера, форму обложек, плотность списка, поверхности, HEX-палитру и радиус углов.
+- Design Studio содержит поиск по стилям, светлые и тёмные схемы, разные типы панелей и геометрии для каждого профиля. Базовые движки Liquid Glass и Material 3 Expressive остаются самостоятельными; UI-конструктор позволяет независимо назначать один из них полноэкранному плееру, мини-плееру, нижней навигации и карточкам/панелям. Навигацию, композицию плеера, форму обложек, плотность списка, поверхности, HEX-палитру и радиус углов также можно менять отдельно.
 - Пользовательские профили, переопределения компонентов и настройки энергосбережения сохраняются через Preferences DataStore. JSON импорт/экспорт переносит весь текущий набор параметров темы.
 - Настройки поведения приложения также сохраняются через DataStore: запрет выключения экрана, пока Glitchik открыт.
 - Импорт локальных аудиофайлов через системный picker.
