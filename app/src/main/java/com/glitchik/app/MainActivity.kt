@@ -269,6 +269,10 @@ class MainActivity : ComponentActivity() {
     private val visualPresetState = mutableStateOf(VisualPreset.LIQUID_GLASS)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.GLASS)
+    private val keepScreenOnState = mutableStateOf(false)
+    private val autoPlayNextState = mutableStateOf(true)
+    private val wifiOnlyState = mutableStateOf(true)
+    private val useSystemDynamicColorsState = mutableStateOf(true)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -297,6 +301,11 @@ class MainActivity : ComponentActivity() {
         surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull {
             it.name == prefs.getString("surface_treatment", SurfaceTreatment.GLASS.name)
         } ?: SurfaceTreatment.GLASS
+        keepScreenOnState.value = prefs.getBoolean("keep_screen_on", false)
+        autoPlayNextState.value = prefs.getBoolean("auto_play_next", true)
+        wifiOnlyState.value = prefs.getBoolean("download_wifi_only", true)
+        useSystemDynamicColorsState.value = prefs.getBoolean("use_system_dynamic_colors", true)
+        applyKeepScreenOn(keepScreenOnState.value)
 
         setContent {
             GlitchikApp(
@@ -305,6 +314,14 @@ class MainActivity : ComponentActivity() {
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
+                keepScreenOn = keepScreenOnState.value,
+                autoPlayNext = autoPlayNextState.value,
+                wifiOnly = wifiOnlyState.value,
+                useSystemDynamicColors = useSystemDynamicColorsState.value,
+                onKeepScreenOnChange = ::saveKeepScreenOn,
+                onAutoPlayNextChange = ::saveAutoPlayNext,
+                onWifiOnlyChange = ::saveWifiOnly,
+                onSystemDynamicColorsChange = ::saveSystemDynamicColors,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
@@ -381,6 +398,39 @@ class MainActivity : ComponentActivity() {
         surfaceTreatmentState.value = treatment
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .edit().putString("surface_treatment", treatment.name).apply()
+    }
+
+    private fun saveKeepScreenOn(enabled: Boolean) {
+        keepScreenOnState.value = enabled
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putBoolean("keep_screen_on", enabled).apply()
+        applyKeepScreenOn(enabled)
+    }
+
+    private fun applyKeepScreenOn(enabled: Boolean) {
+        if (enabled) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun saveAutoPlayNext(enabled: Boolean) {
+        autoPlayNextState.value = enabled
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putBoolean("auto_play_next", enabled).apply()
+    }
+
+    private fun saveWifiOnly(enabled: Boolean) {
+        wifiOnlyState.value = enabled
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putBoolean("download_wifi_only", enabled).apply()
+    }
+
+    private fun saveSystemDynamicColors(enabled: Boolean) {
+        useSystemDynamicColorsState.value = enabled
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putBoolean("use_system_dynamic_colors", enabled).apply()
     }
 
     /**
@@ -575,6 +625,14 @@ private fun GlitchikApp(
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
+    keepScreenOn: Boolean,
+    autoPlayNext: Boolean,
+    wifiOnly: Boolean,
+    useSystemDynamicColors: Boolean,
+    onKeepScreenOnChange: (Boolean) -> Unit,
+    onAutoPlayNextChange: (Boolean) -> Unit,
+    onWifiOnlyChange: (Boolean) -> Unit,
+    onSystemDynamicColorsChange: (Boolean) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
@@ -587,9 +645,9 @@ private fun GlitchikApp(
     onMascotSpeak: () -> Unit
 ) {
     val context = LocalContext.current
-    val baseColors = remember(visualPreset, context) {
+    val baseColors = remember(visualPreset, context, useSystemDynamicColors) {
         val base = paletteFor(visualPreset)
-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (useSystemDynamicColors && visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpaper = dynamicDarkColorScheme(context)
             base.copy(
                 backgroundTop = wallpaper.surface,
@@ -660,14 +718,19 @@ private fun GlitchikApp(
         repeatMode = activePlayer.repeatMode
     }
 
-    DisposableEffect(player, queue) {
+    DisposableEffect(player, queue, autoPlayNext) {
         val activePlayer = player
         if (activePlayer == null) {
             onDispose { }
         } else {
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { syncPlayerDetails() }
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !autoPlayNext) {
+                        activePlayer.pause()
+                    }
+                    syncPlayerDetails()
+                }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { isShuffle = shuffleModeEnabled }
@@ -714,8 +777,9 @@ private fun GlitchikApp(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
+                if (selectedTab != AppTab.NOW_PLAYING) {
                     Column {
-                        if (selectedTab != AppTab.NOW_PLAYING) MiniPlayerBar(
+                        MiniPlayerBar(
                             title = trackTitle,
                             artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
                             isPlaying = isPlaying,
@@ -734,9 +798,9 @@ private fun GlitchikApp(
                             contentColor = colors.text,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.YOUTUBE).forEach { tab ->
+                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.YOUTUBE, AppTab.SETTINGS).forEach { tab ->
                                 NavigationBarItem(
-                                    selected = selectedTab == tab || (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME),
+                                    selected = selectedTab == tab,
                                     onClick = { selectedTab = tab; collapseScrollPx = 0f },
                                     icon = {
                                         Icon(
@@ -758,7 +822,7 @@ private fun GlitchikApp(
                         }
                     }
                 }
-            ) { innerPadding ->
+            }            ) { innerPadding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -766,16 +830,18 @@ private fun GlitchikApp(
                         .padding(horizontal = 20.dp)
                         .nestedScroll(scrollConnection)
                 ) {
-                    Header(
-                        colors = colors,
-                        preset = visualPreset,
-                        isSettings = selectedTab == AppTab.SETTINGS,
-                        onSettingsClick = {
-                            selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
-                            collapseScrollPx = 0f
-                        }
-                    )
-                    Spacer(Modifier.height(18.dp))
+                    if (selectedTab != AppTab.NOW_PLAYING) {
+                        Header(
+                            colors = colors,
+                            preset = visualPreset,
+                            isSettings = selectedTab == AppTab.SETTINGS,
+                            onSettingsClick = {
+                                selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
+                                collapseScrollPx = 0f
+                            }
+                        )
+                        Spacer(Modifier.height(18.dp))
+                    }
                     when (selectedTab) {
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -786,7 +852,10 @@ private fun GlitchikApp(
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
+                            queue = queue, currentIndex = currentIndex,
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri, isPlaying = isPlaying,
+                            onClose = { selectedTab = AppTab.HOME },
+                            onOpenQueue = { selectedTab = AppTab.LIBRARY },
                             isShuffle = isShuffle, repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
@@ -800,7 +869,7 @@ private fun GlitchikApp(
                             onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
-                            onMascotSpeak = onMascotSpeak
+                            onPlayQueueItem = onPlayQueueItem
                         )
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -822,6 +891,11 @@ private fun GlitchikApp(
                             selectedPreset = visualPreset, onPresetSelected = onVisualPresetChange,
                             accentChoice = accentChoice, onAccentChoiceSelected = onAccentChoiceChange,
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
+                            keepScreenOn = keepScreenOn, onKeepScreenOnChange = onKeepScreenOnChange,
+                            autoPlayNext = autoPlayNext, onAutoPlayNextChange = onAutoPlayNextChange,
+                            wifiOnly = wifiOnly, onWifiOnlyChange = onWifiOnlyChange,
+                            useSystemDynamicColors = useSystemDynamicColors,
+                            onSystemDynamicColorsChange = onSystemDynamicColorsChange,
                             onDownloadUrl = onDownloadUrl
                         )
                     }
@@ -1120,6 +1194,8 @@ private fun HomeScreen(
 private fun PlayerScreen(
     modifier: Modifier,
     player: Player?,
+    queue: List<TrackEntry>,
+    currentIndex: Int,
     title: String,
     artist: String,
     artworkUri: Uri?,
@@ -1133,6 +1209,8 @@ private fun PlayerScreen(
     colors: GlitchPalette,
     preset: VisualPreset,
     hasTrack: Boolean,
+    onClose: () -> Unit,
+    onOpenQueue: () -> Unit,
     onScrubStart: () -> Unit,
     onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit,
@@ -1142,167 +1220,216 @@ private fun PlayerScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
-    onMascotSpeak: () -> Unit
+    onPlayQueueItem: (Int) -> Unit
 ) {
     val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
-    val playMotion = if (isExpressive) {
-        MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    } else {
-        spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
-    }
     val playScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.04f else 1f,
-        animationSpec = playMotion,
-        label = "play-button-spring"
+        targetValue = if (isPlaying) 1.035f else 1f,
+        animationSpec = if (isExpressive) MaterialTheme.motionScheme.defaultSpatialSpec()
+        else spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "play-button-scale"
     )
+    val upcoming = queue.indices.filter { it > currentIndex }.take(5)
 
     Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        GlitchPanel(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            colors = colors,
-            preset = preset,
-            shape = if (isExpressive) RoundedCornerShape(38.dp, 28.dp, 38.dp, 28.dp) else RoundedCornerShape(34.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(if (isExpressive) 17.dp else 20.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (isExpressive) 262.dp else 250.dp)
-                        .clip(if (isExpressive) RoundedCornerShape(32.dp, 22.dp, 32.dp, 22.dp) else RoundedCornerShape(27.dp))
-                        .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (artworkUri != null) {
-                        AsyncImage(
-                            model = artworkUri,
-                            contentDescription = "Обложка альбома",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    BlobbyMascot(size = if (isExpressive) 72.dp else 66.dp, onTap = onMascotSpeak)
-                    Surface(
-                        modifier = Modifier.align(if (isExpressive) Alignment.TopStart else Alignment.TopEnd).padding(13.dp),
-                        shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-                    ) {
-                        Text(if (isExpressive) "BLOBBY · NOW PLAYING" else "BLOBBY · OFFLINE", color = Color.White.copy(alpha = 0.86f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
-                    }
-                    Text(
-                        "GLITCHIK",
-                        modifier = Modifier.align(Alignment.BottomStart).padding(17.dp),
-                        color = Color.White.copy(alpha = 0.70f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.4.sp
-                    )
-                }
-
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    title,
-                    color = colors.text,
-                    fontSize = if (isExpressive) 23.sp else 21.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(5.dp))
-                Text(artist, color = colors.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(18.dp))
-
-                Slider(
-                    value = (if (isScrubbing) scrubPosition else positionMs).coerceIn(0f, durationMs.coerceAtLeast(1f)),
-                    onValueChange = {
-                        if (!isScrubbing) onScrubStart()
-                        onScrub(it)
-                    },
-                    onValueChangeFinished = onScrubEnd,
-                    valueRange = 0f..durationMs.coerceAtLeast(1f),
-                    enabled = hasTrack && player != null && durationMs > 0f
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(if (isScrubbing) scrubPosition else positionMs), color = colors.muted, fontSize = 11.sp)
-                    Text(formatTime(durationMs), color = colors.muted, fontSize = 11.sp)
-                }
-                Spacer(Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
-                        Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать", tint = if (isShuffle) colors.primary else colors.muted)
-                    }
-                    IconButton(onClick = onPrevious, enabled = hasTrack) {
-                        Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = colors.text, modifier = Modifier.size(31.dp))
-                    }
-                    Surface(
-                        shape = if (isExpressive) RoundedCornerShape(24.dp, 35.dp, 24.dp, 35.dp) else CircleShape,
-                        color = colors.primary,
-                        modifier = Modifier
-                            .size(if (isExpressive) 76.dp else 70.dp)
-                            .graphicsLayer { scaleX = playScale; scaleY = playScale }
-                            .clickable(enabled = hasTrack, onClick = onTogglePlay)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (isPlaying) "Пауза" else "Воспроизвести",
-                                tint = colors.onPrimary,
-                                modifier = Modifier.size(39.dp)
-                            )
-                        }
-                    }
-                    IconButton(onClick = onNext, enabled = hasTrack) {
-                        Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = colors.text, modifier = Modifier.size(31.dp))
-                    }
-                    IconButton(onClick = onToggleRepeat, enabled = hasTrack) {
-                        Icon(Icons.Filled.Repeat, contentDescription = "Повторять очередь", tint = if (repeatMode == Player.REPEAT_MODE_ALL) colors.primary else colors.muted)
-                    }
-                }
-                Text(
-                    when {
-                        !hasTrack -> "Выбери трек"
-                        isPlaying -> "Нажми, чтобы поставить на паузу"
-                        else -> "Нажми, чтобы продолжить"
-                    },
-                    color = colors.muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 3.dp)
-                )
+            IconButton(onClick = onClose) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = colors.text)
+            }
+            Text(
+                "СЕЙЧАС ИГРАЕТ",
+                color = colors.muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onOpenQueue, enabled = queue.isNotEmpty()) {
+                Icon(Icons.Filled.QueueMusic, contentDescription = "Открыть всю очередь", tint = colors.primary)
             }
         }
 
-        Spacer(Modifier.height(15.dp))
+        Spacer(Modifier.height(14.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.84f).height(250.dp),
+            shape = RoundedCornerShape(25.dp),
+            color = colors.surfaceStrong
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (artworkUri != null) {
+                    AsyncImage(
+                        model = artworkUri,
+                        contentDescription = "Обложка альбома",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Album,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(72.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(23.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+            Text(
+                title,
+                color = colors.text,
+                fontSize = 24.sp,
+                lineHeight = 29.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(artist, color = colors.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Slider(
+            value = (if (isScrubbing) scrubPosition else positionMs).coerceIn(0f, durationMs.coerceAtLeast(1f)),
+            onValueChange = {
+                if (!isScrubbing) onScrubStart()
+                onScrub(it)
+            },
+            onValueChangeFinished = onScrubEnd,
+            valueRange = 0f..durationMs.coerceAtLeast(1f),
+            enabled = hasTrack && player != null && durationMs > 0f
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(if (isScrubbing) scrubPosition else positionMs), color = colors.muted, fontSize = 11.sp)
+            Text(formatTime(durationMs), color = colors.muted, fontSize = 11.sp)
+        }
+
+        Spacer(Modifier.height(11.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
+                Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать",
+                    tint = if (isShuffle) colors.primary else colors.muted)
+            }
+            IconButton(onClick = onPrevious, enabled = hasTrack) {
+                Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек",
+                    tint = colors.text, modifier = Modifier.size(31.dp))
+            }
+            Surface(
+                shape = if (isExpressive) RoundedCornerShape(22.dp, 32.dp, 22.dp, 32.dp) else CircleShape,
+                color = colors.primary,
+                modifier = Modifier.size(70.dp).graphicsLayer {
+                    scaleX = playScale
+                    scaleY = playScale
+                }.clickable(enabled = hasTrack, onClick = onTogglePlay)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Пауза" else "Воспроизвести",
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(37.dp)
+                    )
+                }
+            }
+            IconButton(onClick = onNext, enabled = hasTrack) {
+                Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек",
+                    tint = colors.text, modifier = Modifier.size(31.dp))
+            }
+            IconButton(onClick = onToggleRepeat, enabled = hasTrack) {
+                Icon(Icons.Filled.Repeat, contentDescription = "Повторять очередь",
+                    tint = if (repeatMode == Player.REPEAT_MODE_ALL) colors.primary else colors.muted)
+            }
+        }
+
+        Spacer(Modifier.height(26.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Следующие треки",
+                color = colors.text,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "Вся очередь",
+                color = colors.primary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenQueue).padding(8.dp)
+            )
+        }
+
+        if (upcoming.isEmpty()) {
+            Text(
+                if (queue.isEmpty()) "Очередь пока пуста — добавь музыку с устройства."
+                else "Это последний трек в очереди.",
+                modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp),
+                color = colors.muted,
+                fontSize = 12.sp
+            )
+        } else {
+            upcoming.forEach { index ->
+                val track = queue[index]
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onPlayQueueItem(index) }
+                        .padding(horizontal = 2.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.size(43.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        color = colors.surfaceStrong
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.muted)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = colors.text, fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = colors.muted, fontSize = 11.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("${index + 1}", color = colors.muted, fontSize = 11.sp)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.55f)))
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
         Button(
             onClick = onPickAudio,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text),
             border = BorderStroke(1.dp, colors.border),
-            shape = if (isExpressive) RoundedCornerShape(22.dp, 30.dp, 22.dp, 30.dp) else RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth().height(58.dp)
+            shape = RoundedCornerShape(17.dp)
         ) {
             Icon(Icons.Filled.FolderOpen, contentDescription = null)
-            Spacer(Modifier.width(10.dp))
-            Text("Добавить аудиофайлы", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(9.dp))
+            Text("Добавить музыку")
         }
-        Spacer(Modifier.height(13.dp))
-        Text(
-            if (hasTrack) "Локальное воспроизведение · интернет не нужен" else "Выбирай музыку с устройства — без регистрации и подписки",
-            color = colors.muted,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -1665,11 +1792,18 @@ private fun SettingsScreen(
     onAccentChoiceSelected: (AccentChoice) -> Unit,
     surfaceTreatment: SurfaceTreatment,
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
+    keepScreenOn: Boolean,
+    onKeepScreenOnChange: (Boolean) -> Unit,
+    autoPlayNext: Boolean,
+    onAutoPlayNextChange: (Boolean) -> Unit,
+    wifiOnly: Boolean,
+    onWifiOnlyChange: (Boolean) -> Unit,
+    useSystemDynamicColors: Boolean,
+    onSystemDynamicColorsChange: (Boolean) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
-    var wifiOnly by remember { mutableStateOf(true) }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
@@ -1690,6 +1824,16 @@ private fun SettingsScreen(
         VisualPreset.entries.forEach { preset ->
             PresetCard(preset = preset, selected = selectedPreset == preset, onClick = { onPresetSelected(preset) })
             Spacer(Modifier.height(10.dp))
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = useSystemDynamicColors, onCheckedChange = onSystemDynamicColorsChange)
+                Column(Modifier.weight(1f)) {
+                    Text("Цвета системы", color = colors.text, fontSize = 13.sp)
+                    Text("Использовать палитру обоев в Material 3 Expressive",
+                        color = colors.muted, fontSize = 10.sp)
+                }
+            }
         }
 
         Spacer(Modifier.height(10.dp))
@@ -1724,6 +1868,24 @@ private fun SettingsScreen(
             }
         }
 
+        Spacer(Modifier.height(20.dp))
+        Text("Поведение плеера", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = autoPlayNext, onCheckedChange = onAutoPlayNextChange)
+            Column(Modifier.weight(1f)) {
+                Text("Автоматически включать следующий трек", color = colors.text, fontSize = 12.sp)
+                Text("При выключении воспроизведение остановится после текущей композиции",
+                    color = colors.muted, fontSize = 10.sp)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = keepScreenOn, onCheckedChange = onKeepScreenOnChange)
+            Column(Modifier.weight(1f)) {
+                Text("Не выключать экран", color = colors.text, fontSize = 12.sp)
+                Text("Пока Glitchik открыт на переднем плане", color = colors.muted, fontSize = 10.sp)
+            }
+        }
+
         Spacer(Modifier.height(17.dp))
         Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
@@ -1754,10 +1916,10 @@ private fun SettingsScreen(
             )
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = wifiOnly, onCheckedChange = { wifiOnly = it })
+            Checkbox(checked = wifiOnly, onCheckedChange = onWifiOnlyChange)
             Column(modifier = Modifier.weight(1f)) {
                 Text("Только Wi-Fi", color = colors.text, fontSize = 12.sp)
-                Text("Рекомендуется для больших файлов", color = colors.muted, fontSize = 10.sp)
+                Text("Настройка сохраняется после перезапуска приложения", color = colors.muted, fontSize = 10.sp)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
