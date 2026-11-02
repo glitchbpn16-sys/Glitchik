@@ -60,3 +60,12 @@ The generic direct-URL downloader has been removed. Glitchik must not download f
 ## Clean-room and security
 
 The provider adapters are separate from the local player. Client IDs are public configuration. No Spotify tokens or client secrets are stored in this teen build. Client secrets, signing keys and server tokens must never be committed or packaged in the app. Only provider features explicitly permitted by the provider's current terms may be enabled.
+
+
+## Internet Archive online catalogue
+
+The Online destination searches Internet Archive Advanced Search and resolves public item metadata. Results are shown only when the item advertises a recognised Creative Commons or Public Domain licence URL. Glitchik then resolves supported direct audio/video file entries. Online audio is streamed into the existing Media3 queue; supported archive videos play in an in-app Media3 video activity. The download feature is restricted to direct `https://archive.org/download/` files and Android DownloadManager. It is not a universal web downloader. A confirmation screen shows the reported licence and sends users to inspect the rights page. Item-level metadata can be incomplete or incorrect, and the actual file's rights must be verified before copying or sharing.
+
+## SponsorBlock — read-only companion
+
+The companion reads timestamps from SponsorBlock's SHA-256 hash-prefix endpoint using the first four hash characters. It shows categories, timestamps, and vote counts, then opens the official YouTube app/site at a chosen timestamp. It does not embed or control YouTube playback, skip segments automatically inside YouTube, remove YouTube ads, submit new segments, or vote. SponsorBlock API/database data is CC BY-NC-SA 4.0; attribution is included in the app and non-commercial/share-alike conditions must be observed.
