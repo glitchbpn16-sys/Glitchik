@@ -4,7 +4,7 @@
 
 ## 1. What Glitchik is
 
-Glitchik is an Android application for organising and playing audio files that a user can access on their own device. The current build provides local playback, a local library, a playback queue, system media controls, visual settings and an optional direct-file downloader.
+Glitchik is an Android application for organising and playing audio files that a user can access on their own device. The current build provides local playback, a local library, a playback queue, system media controls, visual settings, online-only playback of user-supplied direct HTTPS audio URLs where the source permits third-party playback, and an optional direct-file downloader.
 
 The current build is not a music subscription service, music label, streaming catalogue, cloud locker, file-sharing network or public user-upload platform. It does not provide a licence to any song, recording, artwork, lyrics, video or third-party service.
 
@@ -21,6 +21,8 @@ The user is responsible for ensuring that they have the necessary rights to acce
 - restrictions on public performance, broadcasting, commercial use and redistribution.
 
 A file being publicly reachable, having a direct HTTPS URL, or being available without a paywall does not by itself grant permission to download or redistribute it. A confirmation checkbox in the app is only an acknowledgement by the user; it is not proof of a licence and does not transfer responsibility for rights clearance to the app.
+
+A direct stream URL is not a provider integration or a licence. Users may submit only an endpoint that they are authorised to listen to in an independent third-party player. Glitchik passes that URL to Media3 for online playback only; it does not add the stream to the local library, retain it for offline use, extract it from a web page, or promise that the source will remain available.
 
 Glitchik does not extract music from streaming-service pages, proxy protected streams, remove advertisements, bypass DRM, defeat subscription requirements or provide unofficial offline copies of a third-party streaming catalogue.
 
@@ -53,7 +55,7 @@ Nothing in these terms excludes or restricts rights that cannot lawfully be excl
 
 A rights holder who believes that Glitchik's own source code, app assets, documentation or store materials infringe their rights should contact the publisher through the verified rights-reporting route that will be published with the release. The publisher must add and monitor that route before release.
 
-The current local-only build does not host users' music files on Glitchik-operated servers. The publisher cannot remotely delete a file that a user has stored on their own device. A report about a third-party website or streaming service should also be sent to that service or the actual host of the material.
+The current build does not host users' music files on Glitchik-operated servers or provide a public user-upload catalogue. The publisher cannot remotely delete a file that a user has stored on their own device. A report about a third-party website or streaming service should also be sent to that service or the actual host of the material.
 
 ## 9. Changes
 
