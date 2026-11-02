@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
@@ -122,6 +123,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -1064,11 +1066,21 @@ class MainActivity : ComponentActivity() {
                 }
                 queueState.value = restoredTracks
 
-                // Keep the service queue in sync, but never start playback from a scan.
+                // A scan discovers local files; it must not replace an active queue
+                // or interrupt the song currently playing.
                 controllerState.value?.let { controller ->
-                    controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
-                    controller.prepare()
-                }
+                    val knownUris = (0 until controller.mediaItemCount)
+                        .map { controller.getMediaItemAt(it).mediaId }
+                        .toSet()
+                    val newTracks = restoredTracks.filterNot { it.uri.toString() in knownUris }
+                    if (controller.mediaItemCount == 0 && restoredTracks.isNotEmpty()) {
+                        controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
+                        controller.prepare()
+                        queueState.value = restoredTracks
+                    } else if (newTracks.isNotEmpty()) {
+                        controller.addMediaItems(newTracks.map(TrackEntry::toMediaItem))
+                        queueState.value = queueState.value + newTracks
+                    }
 
                 scanStatusState.value = if (scannedTracks.isEmpty()) {
                     "Музыкальные файлы не найдены"
@@ -1096,14 +1108,37 @@ class MainActivity : ComponentActivity() {
                     controllerState.value = controller
                     activityScope.launch {
                         val persistedTracks = runCatching { trackDao.getAll() }.getOrDefault(emptyList())
-                        val restoredTracks = persistedTracks.map { row ->
-                            TrackEntry(Uri.parse(row.uri), row.title, row.artist)
+                        val savedPlayback = PlaybackService.readSavedPlaybackState(this@MainActivity)
+                        val restoredTracks = if (savedPlayback.mediaItems.isNotEmpty()) {
+                            savedPlayback.mediaItems.mapNotNull { item ->
+                                val uri = item.localConfiguration?.uri ?: return@mapNotNull null
+                                TrackEntry(
+                                    uri = uri,
+                                    title = item.mediaMetadata.title?.toString()?.ifBlank { "Аудиофайл" } ?: "Аудиофайл",
+                                    artist = item.mediaMetadata.artist?.toString()?.ifBlank { "Локальный файл" } ?: "Локальный файл"
+                                )
+                            }
+                        } else {
+                            persistedTracks.map { row ->
+                                TrackEntry(Uri.parse(row.uri), row.title, row.artist)
+                            }
                         }
                         queueState.value = restoredTracks
 
-                        // Restore the saved library into Media3 without starting playback.
+                        // Restore the last local queue and seek position, but never
+                        // start audio automatically when the Activity is opened.
                         if (controller.mediaItemCount == 0 && restoredTracks.isNotEmpty()) {
-                            controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
+                            if (savedPlayback.mediaItems.isNotEmpty()) {
+                                controller.shuffleModeEnabled = savedPlayback.shuffleEnabled
+                                controller.repeatMode = savedPlayback.repeatMode
+                                controller.setMediaItems(
+                                    savedPlayback.mediaItems,
+                                    savedPlayback.startIndex.coerceIn(savedPlayback.mediaItems.indices),
+                                    savedPlayback.startPositionMs
+                                )
+                            } else {
+                                controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
+                            }
                             controller.prepare()
                         }
 
@@ -1281,6 +1316,9 @@ private fun GlitchikApp(
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
     var isShuffle by remember(player) { mutableStateOf(player?.shuffleModeEnabled == true) }
     var repeatMode by remember(player) { mutableIntStateOf(player?.repeatMode ?: Player.REPEAT_MODE_OFF) }
+    var playbackSpeed by remember(player) {
+        mutableFloatStateOf(player?.playbackParameters?.speed ?: 1f)
+    }
     var trackTitle by remember(player) {
         mutableStateOf(player?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Выбери музыку")
     }
@@ -1310,6 +1348,7 @@ private fun GlitchikApp(
         isPlaying = activePlayer.isPlaying
         isShuffle = activePlayer.shuffleModeEnabled
         repeatMode = activePlayer.repeatMode
+        playbackSpeed = activePlayer.playbackParameters.speed
     }
 
     DisposableEffect(player, queue) {
@@ -1324,6 +1363,9 @@ private fun GlitchikApp(
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { isShuffle = shuffleModeEnabled }
                 override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
+                override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                    playbackSpeed = playbackParameters.speed
+                }
             }
             activePlayer.addListener(listener)
             syncPlayerDetails()
@@ -1456,6 +1498,7 @@ private fun GlitchikApp(
                             isShuffle = isShuffle, repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
+                            playbackSpeed = playbackSpeed,
                             colors = colors, preset = visualPreset, hasTrack = hasTrack,
                             onScrubStart = { isScrubbing = true; scrubPosition = positionMs },
                             onScrub = { scrubPosition = it },
@@ -1464,7 +1507,22 @@ private fun GlitchikApp(
                             onPrevious = { player?.seekToPreviousMediaItem() },
                             onNext = { player?.seekToNextMediaItem() },
                             onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
-                            onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
+                            onToggleRepeat = {
+                                player?.let { activePlayer ->
+                                    activePlayer.repeatMode = when (activePlayer.repeatMode) {
+                                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                        else -> Player.REPEAT_MODE_OFF
+                                    }
+                                }
+                            },
+                            onCyclePlaybackSpeed = {
+                                val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+                                val current = player?.playbackParameters?.speed ?: 1f
+                                val currentIndex = speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }
+                                val nextSpeed = speeds[(currentIndex + 1).mod(speeds.size)]
+                                player?.setPlaybackSpeed(nextSpeed)
+                            },
                             onPickAudio = onPickAudio,
                             onBack = { selectedTab = AppTab.HOME; collapseScrollPx = 0f },
                             onOpenQueue = { selectedTab = AppTab.LIBRARY; collapseScrollPx = 0f },
@@ -1898,6 +1956,7 @@ private fun PlayerScreen(
     durationMs: Float,
     isScrubbing: Boolean,
     scrubPosition: Float,
+    playbackSpeed: Float,
     colors: GlitchPalette,
     preset: VisualPreset,
     hasTrack: Boolean,
@@ -1909,6 +1968,7 @@ private fun PlayerScreen(
     onNext: () -> Unit,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
+    onCyclePlaybackSpeed: () -> Unit,
     onPickAudio: () -> Unit,
     onBack: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -1941,7 +2001,8 @@ private fun PlayerScreen(
         else spring(dampingRatio = 0.78f, stiffness = 520f),
         label = "now-playing-scale"
     ).value
-    val upcoming = queue.indices.filter { it > currentIndex }.take(4)
+    val nextItemIndex = player?.nextMediaItemIndex ?: -1
+    val nextTrack = queue.getOrNull(nextItemIndex)
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2012,40 +2073,67 @@ private fun PlayerScreen(
                 Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = colors.text, modifier = Modifier.size(30.dp))
             }
             IconButton(onClick = onToggleRepeat, enabled = hasTrack) {
-                Icon(Icons.Filled.Repeat, contentDescription = "Повторять очередь", tint = if (repeatMode == Player.REPEAT_MODE_ALL) colors.primary else colors.muted)
+                val repeatIcon = if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat
+                Icon(
+                    repeatIcon,
+                    contentDescription = when (repeatMode) {
+                        Player.REPEAT_MODE_ONE -> "Повторять трек"
+                        Player.REPEAT_MODE_ALL -> "Повторять очередь"
+                        else -> "Повтор выключен"
+                    },
+                    tint = if (repeatMode == Player.REPEAT_MODE_OFF) colors.muted else colors.primary
+                )
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onCyclePlaybackSpeed),
+            shape = RoundedCornerShape(50),
+            color = colors.surfaceStrong,
+            border = BorderStroke(1.dp, colors.border)
+        ) {
+            Text(
+                "Скорость · ${playbackSpeed}×",
+                color = colors.text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp)
+            )
+        }
+
+        Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Далее", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("${upcoming.size} следующих трека", color = colors.muted, fontSize = 10.sp)
-            }
+            Text("Следующий трек", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("Вся очередь", color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenQueue).padding(horizontal = 8.dp, vertical = 7.dp))
         }
-        if (upcoming.isEmpty()) {
-            Text(if (queue.isEmpty()) "Очередь пуста. Добавь музыку с устройства." else "Это последний трек в очереди.",
-                color = colors.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 14.dp))
+        if (nextTrack == null) {
+            Text(
+                if (queue.isEmpty()) "Очередь пуста. Добавь музыку с устройства." else "Следующего трека нет.",
+                color = colors.muted,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 14.dp)
+            )
         } else {
-            upcoming.forEachIndexed { order, index ->
-                val track = queue[index]
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { onPlayQueueItem(index) }
-                    .padding(horizontal = 5.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${order + 1}", color = colors.muted, fontSize = 11.sp, modifier = Modifier.width(23.dp))
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceStrong), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.muted)
-                    }
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(track.title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist, color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                    .clickable { onPlayQueueItem(nextItemIndex) }
+                    .padding(horizontal = 5.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceStrong), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.muted)
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.45f)))
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(nextTrack.title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(nextTrack.artist, color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Воспроизвести", tint = colors.primary)
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.45f)))
         }
         Spacer(Modifier.height(16.dp))
         Button(onClick = onPickAudio, modifier = Modifier.fillMaxWidth().height(52.dp),
