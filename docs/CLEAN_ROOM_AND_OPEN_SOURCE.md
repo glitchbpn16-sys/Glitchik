@@ -57,6 +57,25 @@ The following products may be observed only as public, user-visible behavior ref
 - Telegram
 - Pixel Player
 - Meld
+- Yuma Player
+- Kitchen Player
+- Convx
+- Namida Player
+- Simple Music
+- Music
+- Raazi Music Player
+- Note
+- ProNote
+- Clean ROM (generic AOSP style reference only)
+- Blazify
+- Stash
+- YMA
+- SPOTUI
+- Musify
+- MusicPS 26
+- Lyra
+
+The newly added player-inspired profiles are independently authored palettes and layout tokens. No implementation source, screenshots, logos, proprietary assets, fonts, sounds, or copied UI code from these products was imported into Glitchik. The Clean ROM entry is a theme profile only; it is not a firmware image or ROM port. The Kitchen Player label was not treated as a confirmed standalone music-player codebase; its profile is a generic warm home-audio visual mood.
 
 For each requested feature, first write a neutral behavior brief (for example: "a compact now-playing dock can be moved between supported screen edges") without copying labels, exact spacing, iconography, transitions, or proprietary visual details. Then implement it with Glitchik's own Compose components, names, design tokens, and tests. Record the feature's public reference and the independent implementation commit. If the behavior depends on a service, separately verify that service's current official API and developer terms before connecting it. A public app or an account login screen does not grant permission to scrape, extract streams, bypass DRM, reuse credentials, or impersonate the service.
 
