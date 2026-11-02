@@ -4,7 +4,7 @@
 
 ## 1. What Glitchik is
 
-Glitchik is an Android application for organising and playing audio files that a user can access on their own device. The current build provides local playback, a local library, a playback queue, system media controls, visual settings, online-only playback of user-supplied direct HTTPS audio URLs where the source permits third-party playback, and an optional direct-file downloader.
+Glitchik is an Android application for organising and playing audio files that a user can access on their own device. The current build provides local playback, a local library, a playback queue, system media controls, visual settings and online-only playback of user-supplied direct HTTPS audio URLs where the source permits third-party playback.
 
 The current build is not a music subscription service, music label, streaming catalogue, cloud locker, file-sharing network or public user-upload platform. It does not provide a licence to any song, recording, artwork, lyrics, video or third-party service.
 
@@ -24,7 +24,7 @@ A file being publicly reachable, having a direct HTTPS URL, or being available w
 
 A direct stream URL is not a provider integration or a licence. Users may submit only an endpoint that they are authorised to listen to in an independent third-party player. Glitchik passes that URL to Media3 for online playback only; it does not add the stream to the local library, retain it for offline use, extract it from a web page, or promise that the source will remain available.
 
-Glitchik does not extract music from streaming-service pages, proxy protected streams, remove advertisements, bypass DRM, defeat subscription requirements or provide unofficial offline copies of a third-party streaming catalogue.
+Glitchik no longer provides a generic arbitrary-URL downloader. It does not extract music from streaming-service pages, proxy protected streams, remove advertisements, bypass DRM, defeat subscription requirements or provide unofficial offline copies of a third-party streaming catalogue.
 
 ## 4. User responsibilities
 
