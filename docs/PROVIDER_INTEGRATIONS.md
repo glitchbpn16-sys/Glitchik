@@ -51,9 +51,11 @@ Steam can provide account identity/profile features using its documented sign-in
 
 Telegram user-account features require the official Telegram API/TDLib and an app-specific api_id/api_hash obtained through Telegram's API tools; TDLib handles the asynchronous authorization flow. Bot features use the Bot API and a bot token. These are separate connection types and must never be represented as a connected personal account until the real flow completes. Telegram is not a music-stream source. Official references: https://core.telegram.org/api/obtaining_api_id and https://core.telegram.org/tdlib/getting-started.
 
-## Local and direct-file use
+## Local files, direct streams and downloads
 
-Local files are independent of provider accounts and work offline through Media3. DownloadManager accepts direct HTTPS URLs to supported media files when the user has the right to save them. It does not download from streaming-service pages, remove ads, extract protected streams or bypass DRM.
+Local files are independent of provider accounts and work offline through Media3. The current player also accepts a user-submitted direct HTTPS audio URL for online-only playback, if the source permits a third-party player. This is not a service API adapter or a licence to the music. The URL is not saved to the Room library or playback-resumption snapshot and is not available for offline playback.
+
+DownloadManager separately accepts direct HTTPS URLs to supported media files when the user has the right to save them. It does not download from streaming-service pages, remove ads, extract protected streams or bypass DRM. Direct stream playback likewise does not extract or proxy content from a provider page and must not be used to replace a provider's own client or access controls.
 
 ## Clean-room and security
 
