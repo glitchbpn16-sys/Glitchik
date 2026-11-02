@@ -1,6 +1,9 @@
 package com.glitchik.app
 
+import android.Manifest
 import android.app.DownloadManager
+import android.content.ContentUris
+import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +12,7 @@ import android.os.Environment
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,6 +32,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -107,6 +112,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -133,7 +139,9 @@ import java.util.concurrent.Executor
 private data class TrackEntry(
     val uri: Uri,
     val title: String,
-    val artist: String = "Локальный файл"
+    val artist: String = "Локальный файл",
+    val album: String? = null,
+    val artworkUri: Uri? = null
 ) {
     fun toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(uri.toString())
@@ -142,6 +150,8 @@ private data class TrackEntry(
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artist)
+                .setAlbumTitle(album)
+                .setArtworkUri(artworkUri)
                 .build()
         )
         .build()
@@ -263,6 +273,7 @@ private enum class AppTab(val title: String) {
     NOW_PLAYING("Сейчас играет"),
     SEARCH("Поиск"),
     LIBRARY("Медиатека"),
+    QUEUE("Очередь"),
     YOUTUBE("YouTube"),
     SETTINGS("Настройки")
 }
@@ -270,12 +281,21 @@ private enum class AppTab(val title: String) {
 class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
+    private val libraryState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val visualPresetState = mutableStateOf(VisualPreset.LIQUID_GLASS)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.GLASS)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
+    private var libraryScanThread: Thread? = null
+
+    private val requestAudioPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) scanLocalAudio()
+        else Toast.makeText(this, "Разрешение на доступ к музыке не выдано", Toast.LENGTH_LONG).show()
+    }
 
     private val openAudio = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -306,6 +326,7 @@ class MainActivity : ComponentActivity() {
             GlitchikApp(
                 player = controllerState.value,
                 queue = queueState.value,
+                library = libraryState.value,
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
@@ -315,6 +336,8 @@ class MainActivity : ComponentActivity() {
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
+                onPlayLibraryItem = ::playLibraryItem,
+                onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
@@ -326,9 +349,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         connectController()
+        if (hasAudioPermission()) scanLocalAudio()
     }
 
     override fun onDestroy() {
+        libraryScanThread?.interrupt()
+        libraryScanThread = null
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
@@ -530,6 +556,94 @@ class MainActivity : ComponentActivity() {
             TrackEntry(uri = uri, title = title, artist = artist)
         }
         queueState.value = restored
+        if (libraryState.value.isEmpty()) libraryState.value = restored
+    }
+
+    private fun audioPermission(): String =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun hasAudioPermission(): Boolean =
+        checkSelfPermission(audioPermission()) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestLibraryScan() {
+        if (hasAudioPermission()) scanLocalAudio()
+        else requestAudioPermission.launch(audioPermission())
+    }
+
+    /**
+     * Reads the shared Android audio catalogue off the main thread.
+     * SAF imports remain available independently of this optional permission.
+     */
+    private fun scanLocalAudio() {
+        libraryScanThread?.interrupt()
+        libraryScanThread = Thread({
+            val scanned = runCatching {
+                val projection = arrayOf(
+                    MediaStore.Audio.Media._ID,
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.ALBUM,
+                    MediaStore.Audio.Media.ALBUM_ID
+                )
+                contentResolver.query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                    null,
+                    "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+                )?.use { cursor ->
+                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                    val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                    val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                    val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                    buildList {
+                        while (!Thread.currentThread().isInterrupted && cursor.moveToNext()) {
+                            val id = cursor.getLong(idColumn)
+                            val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                            val albumId = cursor.getLong(albumIdColumn)
+                            val art = if (albumId > 0L) {
+                                Uri.parse("content://media/external/audio/albumart/$albumId")
+                            } else null
+                            add(
+                                TrackEntry(
+                                    uri = uri,
+                                    title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: "Без названия",
+                                    artist = cursor.getString(artistColumn)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Неизвестный исполнитель",
+                                    album = cursor.getString(albumColumn)?.takeIf { it.isNotBlank() && it != "<unknown>" },
+                                    artworkUri = art
+                                )
+                            )
+                        }
+                    }
+                }.orEmpty()
+            }.getOrElse { emptyList() }
+
+            if (!Thread.currentThread().isInterrupted) {
+                runOnUiThread {
+                    libraryState.value = scanned
+                    Toast.makeText(
+                        this,
+                        if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }, "Glitchik-MediaStore-Scan").also {
+            it.isDaemon = true
+            it.start()
+        }
+    }
+
+    private fun playLibraryItem(index: Int) {
+        val controller = controllerState.value ?: return
+        val tracks = libraryState.value
+        if (index !in tracks.indices) return
+        queueState.value = tracks
+        controller.setMediaItems(tracks.map(TrackEntry::toMediaItem), index, 0L)
+        controller.prepare()
+        controller.play()
     }
 
     private fun trackFromUri(uri: Uri): TrackEntry {
@@ -561,6 +675,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addTracks(tracks: List<TrackEntry>) {
+        libraryState.value = (libraryState.value + tracks).distinctBy { it.uri.toString() }
         val controller = controllerState.value
         if (controller == null) {
             pendingTracks = pendingTracks + tracks
