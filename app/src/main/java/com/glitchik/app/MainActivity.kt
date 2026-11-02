@@ -1094,7 +1094,7 @@ private fun HomeScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                itemsIndexed(queue, key = { _, track -> track.uri.toString() }) { index, track ->
+                itemsIndexed(queue, key = { index, track -> "${track.uri}#$index" }) { index, track ->
                     Surface(
                         modifier = Modifier.fillMaxWidth()
                             .semantics {
