@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 — Expanded player styles and useful actions
+
+- Expanded Design Studio from 28 to 45 original profiles, adding Yuma Player, Kitchen Player, Convx, Namida Player, Simple Music, Music, Raazi Music Player, Note, ProNote, Clean ROM, Blazify, Stash, YMA, SPOTUI, Musify, MusicPS 26 and Lyra.
+- Renamed existing profiles so Koda, Square, MySpoti, SoundCloud, Spotify, PixelPlayer and Meld are visible by the names the user recognises.
+- Added a sleep timer with 15/30/45/60/90/120-minute presets and a disable action.
+- Added the native Android share sheet for the current track title and artist; it does not share the audio file or create proprietary Spotify Codes.
+- Kept app-inspired profiles independent: no copied logos, source, fonts, assets or exact screen layouts.
+
 ## 0.9.1 — Expanded Design Studio
 
 - Expanded the built-in theme library from 13 to 28 independent profiles.
