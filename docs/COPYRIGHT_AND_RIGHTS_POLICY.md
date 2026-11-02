@@ -9,7 +9,7 @@ The current Glitchik build is designed as a local media player:
 - Room stores local content URIs and basic metadata, not audio bytes;
 - Media3 handles playback and exposes Android's media session controls;
 - playback resumption stores a local playlist snapshot of content/file URIs and the current position;
-- the optional downloader passes a user-supplied direct HTTPS file URL to Android DownloadManager after an explicit rights confirmation;
+- users import local files through Android's document picker or optional MediaStore permission;
 - the app does not provide public uploads, public user profiles, file sharing, a cloud media library or an app-operated music-streaming backend.
 
 This boundary must remain accurate. If the product later adds server storage, user uploads, sharing, public playlists, user comments, public catalogues or creator uploads, this policy and the legal analysis must be redone before that feature is released.
@@ -25,21 +25,13 @@ A user must have a lawful basis for every use of a work. Depending on the use, s
 
 A service's permission to stream a track in its official app does not automatically grant permission to copy the stream, add the track to a different app, cache it, or distribute it. A Creative Commons or public-domain label must be checked against the exact work, version, attribution requirements, restrictions on commercial use and restrictions on adaptations. A search result or file URL is not proof that a licence is valid.
 
-## 3. Direct stream and download feature guardrails
+## 3. Direct stream playback guardrails
 
-Direct stream playback and file downloading are separate functions. A public audio URL does not prove that the uploader has licensed the work for third-party streaming. Users must use only sources whose rights holder or licence expressly permits independent player playback. The app must not market this field as a way to obtain commercial music for free or to bypass provider access restrictions.
+Direct stream playback is for an explicitly authorised source. A publicly reachable URL does not prove that its uploader has permission to provide the work for third-party playback. The user must have a lawful basis for listening through an independent player; provider subscription and access controls remain in force.
 
-For online playback, Glitchik sends the user-entered direct HTTPS audio URL to Media3. It does not save the URL to the local library or the resumption queue and does not create an offline copy. This does not itself make the stream lawful; the source must be authorised.
+Glitchik sends the user-entered direct HTTPS audio URL to Media3. It does not save the URL to the local library or resumption queue and does not create an offline copy. This does not itself make the stream lawful; the source must be authorised. The app does not provide a generic URL downloader.
 
-
-
-The direct-file downloader is not a streaming-service downloader. It must:
-- accept only direct HTTPS file URLs for supported media formats;
-- reject known streaming-service page hosts and must not resolve or extract streaming manifests;
-- require the user to confirm they have the right to save and retain the file;
-- clearly state that the app does not verify the source or licence and that the confirmation is not a licence;
-- never decrypt, rip, record, remove DRM, block ads or bypass access controls;
-- not be marketed as a way to obtain copyrighted music for free or to replace subscription/offline features in third-party services.
+The previous generic direct-file downloader has been removed from the current build. Do not reintroduce arbitrary URL downloading, stream ripping, DRM circumvention or provider-offline substitutes without a new legal, product and security review.
 
 Before public distribution, the publisher should decide whether the generic URL-download field is necessary. If it is retained, its warning and provider-host block list must be maintained and tested. A host block list is not a substitute for rights review, because links can redirect and new services can appear.
 
@@ -95,5 +87,5 @@ The following must be completed before distribution:
 - privacy contact and public privacy-policy URL;
 - public Terms of Use URL;
 - target-country and age-suitability review;
-- a qualified review of direct-download wording and provider adapters;
+- a qualified review of direct-stream wording and provider adapters;
 - dependency/asset licence inventory and release archive of notices.
