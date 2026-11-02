@@ -17,6 +17,14 @@ For general engineering context only, Spotify Development Mode currently require
 Spotify's policy also prohibits integrating Spotify streams/content with other music services and only permits platform music streaming for Premium subscribers. Spotify theme styling inside Glitchik is merely an independent color/layout profile, not an account integration.
 https://developer.spotify.com/policy
 
+## MySpoti / MySpotify — visual reference and official Spotify handoff only
+
+MySpoti/MySpotify is treated as a user-interface behavior reference, not as a supported Spotify API client. Glitchik does not embed a third-party Spotify web client, scrape account pages, copy cookies, proxy Spotify audio, block Spotify ads, extract or download Spotify streams, or bypass Spotify's subscription/DRM restrictions. The independent MySpoti-inspired palette only changes Glitchik's own local-player UI. Spotify access remains the official-app/site handoff described above.
+
+## Spotify Codes and track sharing
+
+Glitchik currently exposes the Android system share sheet for the current track's title and artist metadata. It does not generate, scan, or imitate proprietary Spotify Codes, does not forge Spotify links, and does not upload or send the underlying audio file. An independent QR/share-link feature would require its own source-rights and privacy design review before implementation.
+
 ## SoundCloud — not yet connected
 
 SoundCloud's current API guide describes OAuth 2.1 + PKCE, but it currently treats all clients as confidential and requires a client secret at token exchange. Its current app-registration guide also says Artist Pro is required to register an API application and obtain credentials. That secret must not be embedded in an Android APK; a secure server-side token exchange is needed. This is not a free client-only integration. Any future playback adapter must honor track access states such as playable, preview and blocked, and must not bypass paywalls or regional blocks.
