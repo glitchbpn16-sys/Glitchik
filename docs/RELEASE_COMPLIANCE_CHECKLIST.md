@@ -8,7 +8,10 @@ This checklist is a release gate, not a guarantee that no complaint or legal act
 - [ ] Files play offline after the relevant URI access remains valid.
 - [ ] Playback continues when the Activity is backgrounded or the screen locks.
 - [ ] Wired, Bluetooth and system media controls play/pause/skip correctly.
-- [ ] Playback resumption restores the local queue and position only after an explicit resume action.
+- [ ] Playback resumption restores the local queue, position, repeat/shuffle state and speed only after an explicit resume action.
+- [ ] A permitted direct HTTPS audio/radio stream plays through Media3, including with the screen locked.
+- [ ] Remote stream URLs are not written to Room or the playback-resumption snapshot, and no offline copy is created.
+- [ ] Invalid stream links, missing files and network errors produce a useful message and do not crash the player.
 - [ ] Audio focus and headphone-disconnect behaviour are tested.
 - [ ] Shuffle preview reflects Media3's actual next index.
 - [ ] Repeat Off / All / One and playback speed controls work.
@@ -23,7 +26,8 @@ This checklist is a release gate, not a guarantee that no complaint or legal act
 - [ ] Spotify Platform remains unavailable to known or suspected child users; users are never asked to misstate their age.
 - [ ] YouTube playback stays in the official YouTube experience where required by its developer policies.
 - [ ] Any third-party style profile is an original design, not a copied screen or branded impersonation.
-- [ ] Direct download wording says Glitchik does not verify rights and that a checkbox is not a licence.
+- [ ] Direct stream and download wording says Glitchik does not verify rights and that a checkbox is not a licence.
+- [ ] Direct stream endpoints are tested against service-page URLs, video URLs and unsupported manifests; no third-party restrictions are bypassed.
 
 ## Privacy and security
 - [ ] The final APK's permissions match the public privacy policy.
