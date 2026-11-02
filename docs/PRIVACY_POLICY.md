@@ -19,18 +19,18 @@ The music files themselves are not copied into the Room database. Clearing the G
 
 - **Audio/media access:** Android may ask for permission to scan shared audio files. The user can deny it and still import individual files using the system document picker.
 - **Document picker:** when a user chooses a document provider that supports persistable access, Glitchik asks Android to retain the read grant so the track can remain in the local library.
-- **Internet:** the app can play a user-submitted direct HTTPS audio file or internet-radio stream, pass a separately submitted direct HTTPS file URL to Android DownloadManager, and open third-party websites or apps. The remote host receives the normal network request and can see network information such as the user's IP address. Glitchik does not route these requests through an app-operated server.
+- **Internet:** the app can play a user-submitted direct HTTPS audio file or internet-radio stream and open third-party websites or apps. The remote host receives the normal network request and can see network information such as the user's IP address. Glitchik does not route these requests through an app-operated server. The arbitrary-URL downloader has been removed.
 - **Backups:** the Android manifest opts out of automatic app-data backup. The user can still export a theme JSON file explicitly using Android's document picker.
 - **Background playback:** Android Media3 MediaSessionService publishes the active local playback session to Android's media controls. It can persist a local queue snapshot to support playback resumption.
 - **Text to speech:** Blobby speech is requested from the Android TextToSpeech engine selected on the device. The selected engine and its provider may process the text under their own terms; Glitchik does not operate a speech server.
 
-## Direct stream playback and file downloads
+## Direct stream playback and local imports
 
 For stream playback, the user enters a direct HTTPS audio URL and confirms they have permission to listen to it through a third-party player. Glitchik passes that URL to Media3 for playback. The URL is not added to Room, is not placed in the local playback-resumption snapshot and is not offered for offline playback. Temporary playback buffering may occur as required to play audio; the app does not create a persistent offline copy.
 
-When the user explicitly submits a separate direct HTTPS URL and confirms they have permission to save the file, Glitchik passes that URL to Android DownloadManager. The destination host receives the normal network request, including the user's network address and any request metadata required by that host. The app does not receive or operate the destination server.
+For local playback, users select files using Android's document picker or grant the optional Android audio-library permission. The app retains only the URI grant and basic metadata in Room; the original media file remains in its existing location. The user is responsible for ensuring lawful access to each selected file.
 
-A checkbox is not a licence and Glitchik cannot independently establish whether a URL is authorised. Users must use only sources whose rights holders or terms expressly permit the download. Streaming-service pages, protected streams and DRM circumvention are not supported.
+Glitchik no longer provides a generic arbitrary-URL downloader. A direct HTTPS URL or a confirmation checkbox is not a licence to copy or redistribute a work.
 
 ## Third-party services
 
