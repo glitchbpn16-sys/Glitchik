@@ -11,7 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.glitchik.app.online.ArchiveMediaRepository
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 class ArchiveVideoActivity : ComponentActivity() {
     private var exoPlayer: ExoPlayer? = null
     private var playerView: PlayerView? = null
