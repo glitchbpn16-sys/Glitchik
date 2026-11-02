@@ -988,8 +988,15 @@ class MainActivity : ComponentActivity() {
                         MediaStore.Audio.Media.TITLE,
                         MediaStore.Audio.Media.ARTIST
                     )
+                    // VOLUME_EXTERNAL is a merged view of all shared external
+                    // volumes on Android 10+, including removable storage.
+                    val collectionUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                    } else {
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                    }
                     contentResolver.query(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        collectionUri,
                         projection,
                         "${MediaStore.Audio.Media.IS_MUSIC} != 0",
                         null,
@@ -1010,7 +1017,7 @@ class MainActivity : ComponentActivity() {
                                 add(
                                     TrackEntry(
                                         uri = ContentUris.withAppendedId(
-                                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                                            collectionUri,
                                             id
                                         ),
                                         title = title,
@@ -1093,27 +1100,28 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun trackFromUri(uri: Uri): TrackEntry {
-        try {
+        runCatching {
             contentResolver.takePersistableUriPermission(
                 uri,
                 android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
-        } catch (_: SecurityException) {
-            // Some document providers grant temporary access only.
         }
-
-        val displayName = contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (column >= 0) cursor.getString(column) else null
-            } else null
-        }
+        // Document providers are external code: a temporarily unavailable provider
+        // must not crash the Activity while importing a batch of otherwise valid URIs.
+        val displayName = runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0) cursor.getString(column) else null
+                } else null
+            }
+        }.getOrNull()
         val fallback = uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл"
         val rawName = displayName?.takeIf { it.isNotBlank() } ?: fallback
         val title = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
