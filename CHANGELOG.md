@@ -9,6 +9,13 @@
 
 ## Unreleased
 
+- Rebuilt the immersive now-playing screen as a conventional music player: clean album artwork without the mascot overlay, readable track metadata, seek bar, transport controls, and a visible upcoming-track preview.
+- Added direct queue access from the player; selecting a listed track starts it, and the queue action opens the full library/queue view.
+- Added Settings as a bottom-navigation destination so the screen is discoverable without relying only on the header gear.
+- Persisted the Wi-Fi-only download choice in Preferences DataStore; it now controls actual DownloadManager requests and survives restarts.
+- Added a persistent keep-screen-on option that applies Android's window flag only while Glitchik is in the foreground.
+- Kept Spotify Platform OAuth disabled for this teen build; service shortcuts are explicitly identified as external handoffs, not authenticated integrations.
+
 - Made the full player discoverable even with an empty library: the home screen always exposes an explicit full-player button, and the mini-player surface opens the player when tapped.
 - Added an immersive now-playing mode that hides the app header and bottom navigation, with a dedicated back control to return to the app.
 
