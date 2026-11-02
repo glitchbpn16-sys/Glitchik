@@ -55,7 +55,7 @@ Telegram user-account features require the official Telegram API/TDLib and an ap
 
 Local files are independent of provider accounts and work offline through Media3. The current player also accepts a user-submitted direct HTTPS audio URL for online-only playback, if the source permits a third-party player. This is not a service API adapter or a licence to the music. The URL is not saved to the Room library or playback-resumption snapshot and is not available for offline playback.
 
-DownloadManager separately accepts direct HTTPS URLs to supported media files when the user has the right to save them. It does not download from streaming-service pages, remove ads, extract protected streams or bypass DRM. Direct stream playback likewise does not extract or proxy content from a provider page and must not be used to replace a provider's own client or access controls.
+The generic direct-URL downloader has been removed. Glitchik must not download from streaming-service pages, remove ads, extract protected streams or bypass DRM. Direct stream playback must not extract or proxy content from a provider page or replace a provider's own client or access controls.
 
 ## Clean-room and security
 
