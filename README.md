@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.8.1
+# Глитчик (Glitchik) — 0.8.2
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -28,6 +28,7 @@ Native Android music player, package `com.glitchik.app`.
 - На Android 10+ аудио попадает в `Music/Glitchik`, видео — в `Movies/Glitchik`; на более старых версиях — в приватное хранилище приложения.
 - Для начала загрузки пользователь подтверждает право сохранять файл. Ссылки на страницы Spotify, YouTube, SoundCloud, Яндекс Музыки и VK не принимаются. DRM-потоки, HLS/DASH-манифесты, извлечение аудио/видео из страниц сервисов и обход ограничений не поддерживаются. Реклама и офлайн-режимы сторонних сервисов остаются под контролем самих сервисов.
 - В настройках есть переходы к официальным приложениям/сайтам YouTube Music, SoundCloud, VK, Discord, Steam, Telegram и Spotify. Это внешние переходы, а не фальшивые состояния подключённого аккаунта.
+- В настройках добавлен быстрый доступ к ChatGPT, Gmail, Google Calendar, Canva, Adobe Creative Cloud, AI Voice Generator documentation, OpenArt, Picsart, GitHub, Ramus, Adalo, Spotify, Figma и OpenAI Platform. Это ярлыки внешних сервисов, а не встроенные аккаунтные интеграции.
 - GitHub Actions workflow для сборки debug APK на облачном runner.
 
 ## Design Studio и оригинальность интерфейса
