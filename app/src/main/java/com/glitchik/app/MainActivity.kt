@@ -1503,9 +1503,14 @@ private fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(matches, key = { it.first }) { (index, track) ->
+                items(matches, key = { "${it.second.uri}#${it.first}" }) { (index, track) ->
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onPlay(index) },
+                        modifier = Modifier.fillMaxWidth()
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Воспроизвести ${track.title}, ${track.artist}"
+                            }
+                            .clickable { onPlay(index) },
                         shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(18.dp, 25.dp, 18.dp, 25.dp) else RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.border)
@@ -1635,7 +1640,7 @@ private fun QueueScreen(
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                itemsIndexed(queue) { index, track ->
+                itemsIndexed(queue, key = { index, track -> "${track.uri}#$index" }) { index, track ->
                     val isCurrent = index == currentIndex
                     Surface(
                         modifier = Modifier.fillMaxWidth()
