@@ -62,7 +62,7 @@ object ArchiveMediaRepository {
             val lucene = buildString {
                 append("mediatype:")
                 append(kind.mediaType)
-                append(" AND licenseurl:*")
+                append(" AND licenseurl:http*")
                 terms.forEach { term ->
                     append(" AND title:")
                     append(term)
