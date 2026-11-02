@@ -838,7 +838,7 @@ private fun GlitchikApp(
         syncPlayerDetails()
         while (isPlaying && !isScrubbing) {
             positionMs = activePlayer.currentPosition.coerceAtLeast(0L).toFloat()
-            delay(500)
+            delay(1_000)
         }
     }
 
