@@ -191,18 +191,18 @@ private enum class VisualPreset(val title: String, val description: String) {
  // They do not reproduce third-party layouts, logos, icons, text, or assets.
 private enum class DesignProfile(val title: String, val description: String) {
     GLITCHIK("Glitchik", "Оригинальная стеклянная тема"),
-    KODA("Calm Drift", "Спокойная минималистичная палитра"),
-    SQUARE("Mono Grid", "Геометрия и строгий монохром"),
-    MYSPOTI("Night Pulse", "Тёмная музыкальная тема с мягким зелёным акцентом"),
-    SOUNDCLOUD("Amber Wave", "Тёплый графит и оранжевый акцент"),
+    KODA("Koda · Calm Drift", "Спокойная минималистичная палитра"),
+    SQUARE("Square · Mono Grid", "Геометрия и строгий монохром"),
+    MYSPOTI("MySpoti · Night Pulse", "Тёмная музыкальная тема с мягким зелёным акцентом"),
+    SOUNDCLOUD("SoundCloud · Amber Wave", "Тёплый графит и оранжевый акцент"),
     YOUTUBE_MUSIC("Coral Stage", "Тёмная сцена с коралловыми акцентами"),
-    SPOTIFY("Pulse Green", "Глубокий графит и яркий зелёный"),
+    SPOTIFY("Spotify · Pulse Green", "Глубокий графит и яркий зелёный"),
     STEAM("Blue Forge", "Холодный сине-стальной интерфейс"),
     DISCORD("Violet Hub", "Сланцевый фон и лавандовые акценты"),
     VK("Ocean Blue", "Синий спектр и прохладные поверхности"),
     TELEGRAM("Skyline", "Воздушный голубой и тёмно-синий"),
-    PIXEL_PLAYER("Soft Pixel", "Мягкие Material You оттенки"),
-    MELD("Plum Mint", "Тёмная сливовая палитра с мятным свечением"),
+    PIXEL_PLAYER("PixelPlayer · Soft Pixel", "Мягкие Material You оттенки"),
+    MELD("Meld · Plum Mint", "Тёмная сливовая палитра с мятным свечением"),
     CHATGPT("ChatGPT", "Нейтральная тема диалога и помощника"),
     GMAIL("Gmail", "Светлая почтовая тема, чистые списки и синие акценты"),
     GOOGLE_CALENDAR("Google Calendar", "Сетка расписания, цветовые метки и события"),
@@ -227,7 +227,14 @@ private enum class DesignProfile(val title: String, val description: String) {
     RAAZI_MP("Raazi Music Player", "Компактная музыкальная тема с тёплыми акцентами"),
     NOTE("Note", "Минималистичные заметки и спокойные списки"),
     PRONOTE("ProNote", "Светлая рабочая панель с аккуратной иерархией"),
-    CLEAN_ROM("Clean ROM", "Нейтральная AOSP-палитра без привязки к бренду")
+    CLEAN_ROM("Clean ROM", "Нейтральная AOSP-палитра без привязки к бренду"),
+    BLAZIFY("Blazify", "Яркая синяя музыкальная сцена с контрастными акцентами"),
+    STASH("Stash", "Тёмная библиотека с фиолетовыми акцентами"),
+    YMA("YMA", "Лаконичная музыкальная тема с золотистыми деталями"),
+    SPOTUI("SPOTUI", "Компактный зелёный интерфейс музыкальной библиотеки"),
+    MUSIFY("Musify", "Мягкие градиенты и выразительные музыкальные обложки"),
+    MUSICPS26("MusicPS 26", "Плотная тёмная медиатека с ледяным синим акцентом"),
+    LYRA("Lyra", "Воздушные поверхности и спокойные лиловые акценты")
 }
 
 // These are independent design tokens, not copies of any third-party service interface.
@@ -250,7 +257,8 @@ private enum class ComponentLanguage {
     GLASS, MINIMAL, GEOMETRIC, WAVE, POSTER, PLAYLIST, DASHBOARD, CHAT, FLAT, BUBBLE, MATERIAL, PLUM,
     CHATGPT, MAIL, CALENDAR, CANVAS, EDITOR, VOICE, ARTWORK, REMIX, TERMINAL, TEST_LAB, BUILDER,
     DEVICE_LAB, REPOSITORY, FIGMA, AI_STUDIO,
-    YUMA, KITCHEN, CONVX, NAMIDA, SIMPLE_MUSIC, ANDROID_MUSIC, RAAZI, NOTE, PRONOTE, AOSP
+    YUMA, KITCHEN, CONVX, NAMIDA, SIMPLE_MUSIC, ANDROID_MUSIC, RAAZI, NOTE, PRONOTE, AOSP,
+    BLAZIFY, STASH, YMA, SPOTUI, MUSIFY, MUSICPS26, LYRA
 }
 
 private enum class PlayerLayout(val title: String) {
@@ -761,6 +769,90 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         coverEnd = Color(0xFF3D526D), nav = Color(0xF0171D24), cornerRadiusDp = 24,
         componentLanguage = ComponentLanguage.AOSP, playerLayout = PlayerLayout.CENTER_HERO,
         navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false
+    )
+    DesignProfile.BLAZIFY -> fallback.copy(
+        backgroundTop = Color(0xFF111D34), backgroundBottom = Color(0xFF080E1B),
+        surface = Color(0xFF1C2C49), surfaceStrong = Color(0xFF263D60),
+        primary = Color(0xFF73B4FF), onPrimary = Color(0xFF082747),
+        secondary = Color(0xFF8DE1E2), text = Color(0xFFF0F7FF),
+        muted = Color(0xFFB0C4DC), border = Color(0xFF3E5D83),
+        coverStart = Color(0xFF2878D0), coverMiddle = Color(0xFF3E9FAF),
+        coverEnd = Color(0xFF342C70), nav = Color(0xF00D1729), cornerRadiusDp = 20,
+        componentLanguage = ComponentLanguage.DASHBOARD, playerLayout = PlayerLayout.FULL_BLEED,
+        navigationStyle = NavigationStyle.FLOATING_PILL, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false
+    )
+    DesignProfile.STASH -> fallback.copy(
+        backgroundTop = Color(0xFF201B2B), backgroundBottom = Color(0xFF100D17),
+        surface = Color(0xFF2D263B), surfaceStrong = Color(0xFF3A3150),
+        primary = Color(0xFFC2A2FF), onPrimary = Color(0xFF2B1748),
+        secondary = Color(0xFF8BD8CC), text = Color(0xFFF7F2FC),
+        muted = Color(0xFFC3B9D0), border = Color(0xFF594B70),
+        coverStart = Color(0xFF8361B2), coverMiddle = Color(0xFF4F7D83),
+        coverEnd = Color(0xFF30223F), nav = Color(0xF0181222), cornerRadiusDp = 25,
+        componentLanguage = ComponentLanguage.PLUM, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.BUBBLE_BAR, artworkShape = ArtworkShape.ASYMMETRIC,
+        compactDensity = false
+    )
+    DesignProfile.YMA -> fallback.copy(
+        backgroundTop = Color(0xFF23231E), backgroundBottom = Color(0xFF11120F),
+        surface = Color(0xFF303128), surfaceStrong = Color(0xFF414231),
+        primary = Color(0xFFE6D27B), onPrimary = Color(0xFF332A08),
+        secondary = Color(0xFFAFC9A2), text = Color(0xFFF8F7ED),
+        muted = Color(0xFFC7C5B0), border = Color(0xFF5D6048),
+        coverStart = Color(0xFF9C8C45), coverMiddle = Color(0xFF697D5D),
+        coverEnd = Color(0xFF353C2A), nav = Color(0xF01B1C14), cornerRadiusDp = 17,
+        componentLanguage = ComponentLanguage.MATERIAL, playerLayout = PlayerLayout.CENTER_HERO,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = true
+    )
+    DesignProfile.SPOTUI -> fallback.copy(
+        backgroundTop = Color(0xFF12241A), backgroundBottom = Color(0xFF08110C),
+        surface = Color(0xFF1B3022), surfaceStrong = Color(0xFF27452F),
+        primary = Color(0xFF9DDC79), onPrimary = Color(0xFF14280B),
+        secondary = Color(0xFFB6D5A0), text = Color(0xFFF1F8EC),
+        muted = Color(0xFFB7C7AE), border = Color(0xFF405F43),
+        coverStart = Color(0xFF508C4B), coverMiddle = Color(0xFF577F6D),
+        coverEnd = Color(0xFF1E3828), nav = Color(0xF00F1C13), cornerRadiusDp = 18,
+        componentLanguage = ComponentLanguage.PLAYLIST, playerLayout = PlayerLayout.COMPACT_ART,
+        navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = true
+    )
+    DesignProfile.MUSIFY -> fallback.copy(
+        backgroundTop = Color(0xFF221A36), backgroundBottom = Color(0xFF100C1D),
+        surface = Color(0xFF302448), surfaceStrong = Color(0xFF40305E),
+        primary = Color(0xFFB49AFF), onPrimary = Color(0xFF2A174D),
+        secondary = Color(0xFF82D8E4), text = Color(0xFFF8F4FF),
+        muted = Color(0xFFC4B9D9), border = Color(0xFF5B4A7C),
+        coverStart = Color(0xFF805BD0), coverMiddle = Color(0xFF3C9AB0),
+        coverEnd = Color(0xFFB86AAB), nav = Color(0xF019122A), cornerRadiusDp = 26,
+        componentLanguage = ComponentLanguage.POSTER, playerLayout = PlayerLayout.FULL_BLEED,
+        navigationStyle = NavigationStyle.BUBBLE_BAR, artworkShape = ArtworkShape.ASYMMETRIC,
+        compactDensity = false
+    )
+    DesignProfile.MUSICPS26 -> fallback.copy(
+        backgroundTop = Color(0xFF151D29), backgroundBottom = Color(0xFF090F19),
+        surface = Color(0xFF202C3B), surfaceStrong = Color(0xFF2B3B50),
+        primary = Color(0xFF86BFFF), onPrimary = Color(0xFF102B48),
+        secondary = Color(0xFF9AD8DF), text = Color(0xFFF0F6FC),
+        muted = Color(0xFFB1C0D1), border = Color(0xFF415B78),
+        coverStart = Color(0xFF3F74AB), coverMiddle = Color(0xFF398E9B),
+        coverEnd = Color(0xFF202F50), nav = Color(0xF0111A27), cornerRadiusDp = 12,
+        componentLanguage = ComponentLanguage.GEOMETRIC, playerLayout = PlayerLayout.COMPACT_ART,
+        navigationStyle = NavigationStyle.SQUARE_TABS, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true
+    )
+    DesignProfile.LYRA -> fallback.copy(
+        backgroundTop = Color(0xFF252138), backgroundBottom = Color(0xFF100F20),
+        surface = Color(0xFF332E4A), surfaceStrong = Color(0xFF413B5E),
+        primary = Color(0xFFD0B8FF), onPrimary = Color(0xFF2C1B4C),
+        secondary = Color(0xFF9AD8E1), text = Color(0xFFF6F3FF),
+        muted = Color(0xFFC4BDD7), border = Color(0xFF5E557A),
+        coverStart = Color(0xFF896CC5), coverMiddle = Color(0xFF4D9BA7),
+        coverEnd = Color(0xFF39345A), nav = Color(0xF01B1830), cornerRadiusDp = 25,
+        componentLanguage = ComponentLanguage.VOICE, playerLayout = PlayerLayout.WIDE_ART,
+        navigationStyle = NavigationStyle.FLOATING_PILL, artworkShape = ArtworkShape.CIRCLE,
         compactDensity = false
     )
 }
