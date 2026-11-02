@@ -95,6 +95,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -198,7 +199,22 @@ private enum class DesignProfile(val title: String, val description: String) {
     VK("Ocean Blue", "Синий спектр и прохладные поверхности"),
     TELEGRAM("Skyline", "Воздушный голубой и тёмно-синий"),
     PIXEL_PLAYER("Soft Pixel", "Мягкие Material You оттенки"),
-    MELD("Plum Mint", "Тёмная сливовая палитра с мятным свечением")
+    MELD("Plum Mint", "Тёмная сливовая палитра с мятным свечением"),
+    CHATGPT("ChatGPT", "Нейтральная тема диалога и помощника"),
+    GMAIL("Gmail", "Светлая почтовая тема, чистые списки и синие акценты"),
+    GOOGLE_CALENDAR("Google Calendar", "Сетка расписания, цветовые метки и события"),
+    CANVA("Canva", "Творческий фиолетово-голубой холст и градиентные панели"),
+    ADOBE("Adobe", "Тёмная студия редактирования и графитовые панели"),
+    AI_VOICE_GENERATOR("AI Voice Generator", "Волновые формы и спокойные бирюзовые акценты"),
+    OPENART("OpenArt", "Тёмная арт-галерея с насыщенными градиентами"),
+    PICSART("Picsart", "Экспрессивная розово-фиолетовая тема редактора"),
+    CODE("Code", "Терминальная сетка и зелёные статусы"),
+    TEST_ANDROID("Test Android Apps", "Техническая панель тестирования устройств"),
+    MOBILE_APP_BUILDER("Mobile App Builder", "Светлая конструкторская тема с голубыми блоками"),
+    RAMUS("Ramus", "Тёмная лаборатория устройств и эмуляторов"),
+    GITHUB("GitHub", "Репозиторная тема с нейтральными панелями и синими ссылками"),
+    FIGMA("Figma", "Светлый редактор холста с цветными маркерами"),
+    OPENAI_PLATFORM("OpenAI Platform", "Тёмная консоль API и разработчика")
 }
 
 // These are independent design tokens, not copies of any third-party service interface.
@@ -218,7 +234,9 @@ private enum class SurfaceTreatment(val title: String) {
 }
 
 private enum class ComponentLanguage {
-    GLASS, MINIMAL, GEOMETRIC, WAVE, POSTER, PLAYLIST, DASHBOARD, CHAT, FLAT, BUBBLE, MATERIAL, PLUM
+    GLASS, MINIMAL, GEOMETRIC, WAVE, POSTER, PLAYLIST, DASHBOARD, CHAT, FLAT, BUBBLE, MATERIAL, PLUM,
+    CHATGPT, MAIL, CALENDAR, CANVAS, EDITOR, VOICE, ARTWORK, REMIX, TERMINAL, TEST_LAB, BUILDER,
+    DEVICE_LAB, REPOSITORY, FIGMA, AI_STUDIO
 }
 
 private enum class PlayerLayout(val title: String) {
@@ -270,7 +288,8 @@ private data class GlitchPalette(
     val playerLayout: PlayerLayout = PlayerLayout.CENTER_HERO,
     val navigationStyle: NavigationStyle = NavigationStyle.FLOATING_PILL,
     val artworkShape: ArtworkShape = ArtworkShape.ROUNDED,
-    val compactDensity: Boolean = false
+    val compactDensity: Boolean = false,
+    val isLightTheme: Boolean = false
 )
 
 private fun basePaletteFor(preset: VisualPreset) = when (preset) {
@@ -429,6 +448,186 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         coverStart = Color(0xFF80558B), coverMiddle = Color(0xFF477C73),
         coverEnd = Color(0xFF2B1C39), nav = Color(0xF0181020), cornerRadiusDp = 30,
         componentLanguage = ComponentLanguage.PLUM, playerLayout = PlayerLayout.SPLIT_DETAILS, navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.ASYMMETRIC, compactDensity = false
+    )
+    DesignProfile.CHATGPT -> fallback.copy(
+        backgroundTop = Color(0xFFF7F7F8), backgroundBottom = Color(0xFFEEEEF0),
+        surface = Color(0xFFF1F1F3), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF16866A), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF52645E), text = Color(0xFF202123),
+        muted = Color(0xFF66686D), border = Color(0xFFE0E1E4),
+        coverStart = Color(0xFF16866A), coverMiddle = Color(0xFF8AB9A8),
+        coverEnd = Color(0xFF354A43), nav = Color(0xF3FFFFFF), cornerRadiusDp = 24,
+        componentLanguage = ComponentLanguage.CHATGPT, playerLayout = PlayerLayout.CENTER_HERO,
+        navigationStyle = NavigationStyle.FLOATING_PILL, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false, isLightTheme = true
+    )
+    DesignProfile.GMAIL -> fallback.copy(
+        backgroundTop = Color(0xFFF4F6FA), backgroundBottom = Color(0xFFE9EDF5),
+        surface = Color(0xFFF9FAFC), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF1769D2), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF5B6A7E), text = Color(0xFF202B3C),
+        muted = Color(0xFF596579), border = Color(0xFFD7DFEA),
+        coverStart = Color(0xFF4285F4), coverMiddle = Color(0xFF34A853),
+        coverEnd = Color(0xFFEA4335), nav = Color(0xFFE3ECFA), cornerRadiusDp = 24,
+        componentLanguage = ComponentLanguage.MAIL, playerLayout = PlayerLayout.WIDE_ART,
+        navigationStyle = NavigationStyle.BUBBLE_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = true, isLightTheme = true
+    )
+    DesignProfile.GOOGLE_CALENDAR -> fallback.copy(
+        backgroundTop = Color(0xFFF6F8FC), backgroundBottom = Color(0xFFEAF0F8),
+        surface = Color(0xFFF9FBFF), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF1967D2), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF188038), text = Color(0xFF202B3C),
+        muted = Color(0xFF5E6877), border = Color(0xFFD5DFEC),
+        coverStart = Color(0xFF4285F4), coverMiddle = Color(0xFF34A853),
+        coverEnd = Color(0xFFF9AB00), nav = Color(0xFFE6EEF9), cornerRadiusDp = 16,
+        componentLanguage = ComponentLanguage.CALENDAR, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true, isLightTheme = true
+    )
+    DesignProfile.CANVA -> fallback.copy(
+        backgroundTop = Color(0xFF25144A), backgroundBottom = Color(0xFF100C2C),
+        surface = Color(0xFF30205D), surfaceStrong = Color(0xFF3E2C76),
+        primary = Color(0xFF9A75FF), onPrimary = Color(0xFF170C3C),
+        secondary = Color(0xFF79DDE7), text = Color(0xFFF8F5FF),
+        muted = Color(0xFFC6B9EA), border = Color(0xFF6855A0),
+        coverStart = Color(0xFF7B61FF), coverMiddle = Color(0xFF28B9D3),
+        coverEnd = Color(0xFFFF83C7), nav = Color(0xF0181037), cornerRadiusDp = 25,
+        componentLanguage = ComponentLanguage.CANVAS, playerLayout = PlayerLayout.FULL_BLEED,
+        navigationStyle = NavigationStyle.FLOATING_PILL, artworkShape = ArtworkShape.ASYMMETRIC,
+        compactDensity = false
+    )
+    DesignProfile.ADOBE -> fallback.copy(
+        backgroundTop = Color(0xFF252525), backgroundBottom = Color(0xFF111111),
+        surface = Color(0xFF2D2D2D), surfaceStrong = Color(0xFF393939),
+        primary = Color(0xFFFF4B42), onPrimary = Color(0xFF260A09),
+        secondary = Color(0xFFB6B6B6), text = Color(0xFFF4F4F4),
+        muted = Color(0xFFB7B7B7), border = Color(0xFF525252),
+        coverStart = Color(0xFFFF4B42), coverMiddle = Color(0xFF7C7C7C),
+        coverEnd = Color(0xFF292929), nav = Color(0xF0181818), cornerRadiusDp = 9,
+        componentLanguage = ComponentLanguage.EDITOR, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.SQUARE_TABS, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true
+    )
+    DesignProfile.AI_VOICE_GENERATOR -> fallback.copy(
+        backgroundTop = Color(0xFF10262B), backgroundBottom = Color(0xFF08171B),
+        surface = Color(0xFF18363C), surfaceStrong = Color(0xFF21464D),
+        primary = Color(0xFF5BE0C1), onPrimary = Color(0xFF073028),
+        secondary = Color(0xFF7DC8F0), text = Color(0xFFEFFFFB),
+        muted = Color(0xFFB1CFCC), border = Color(0xFF37636A),
+        coverStart = Color(0xFF4FD6BA), coverMiddle = Color(0xFF4CA8D5),
+        coverEnd = Color(0xFF254E67), nav = Color(0xF00D2025), cornerRadiusDp = 21,
+        componentLanguage = ComponentLanguage.VOICE, playerLayout = PlayerLayout.CENTER_HERO,
+        navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false
+    )
+    DesignProfile.OPENART -> fallback.copy(
+        backgroundTop = Color(0xFF211537), backgroundBottom = Color(0xFF0D0A1D),
+        surface = Color(0xFF2E2050), surfaceStrong = Color(0xFF3D2B66),
+        primary = Color(0xFFC18AFF), onPrimary = Color(0xFF260E45),
+        secondary = Color(0xFF73E5D9), text = Color(0xFFFAF6FF),
+        muted = Color(0xFFC5B7D8), border = Color(0xFF5F4A86),
+        coverStart = Color(0xFF9E67F4), coverMiddle = Color(0xFF24B8C8),
+        coverEnd = Color(0xFFEB70B8), nav = Color(0xF018102B), cornerRadiusDp = 23,
+        componentLanguage = ComponentLanguage.ARTWORK, playerLayout = PlayerLayout.FULL_BLEED,
+        navigationStyle = NavigationStyle.BUBBLE_BAR, artworkShape = ArtworkShape.ASYMMETRIC,
+        compactDensity = false
+    )
+    DesignProfile.PICSART -> fallback.copy(
+        backgroundTop = Color(0xFFFFF2F8), backgroundBottom = Color(0xFFF0E9FF),
+        surface = Color(0xFFFFF7FB), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFFE33D98), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF7654D6), text = Color(0xFF292039),
+        muted = Color(0xFF6E637E), border = Color(0xFFE8D7EF),
+        coverStart = Color(0xFFFF5EA8), coverMiddle = Color(0xFF8B68F4),
+        coverEnd = Color(0xFFFFB45E), nav = Color(0xF8FFFFFF), cornerRadiusDp = 27,
+        componentLanguage = ComponentLanguage.REMIX, playerLayout = PlayerLayout.FULL_BLEED,
+        navigationStyle = NavigationStyle.FLOATING_PILL, artworkShape = ArtworkShape.ASYMMETRIC,
+        compactDensity = false, isLightTheme = true
+    )
+    DesignProfile.CODE -> fallback.copy(
+        backgroundTop = Color(0xFF171A1F), backgroundBottom = Color(0xFF0D1014),
+        surface = Color(0xFF1C2229), surfaceStrong = Color(0xFF252D35),
+        primary = Color(0xFF75D69C), onPrimary = Color(0xFF10261A),
+        secondary = Color(0xFF7DB8F3), text = Color(0xFFE5EDF4),
+        muted = Color(0xFF9DAAB7), border = Color(0xFF37434F),
+        coverStart = Color(0xFF4F9E79), coverMiddle = Color(0xFF3F779F),
+        coverEnd = Color(0xFF1C2834), nav = Color(0xF012171D), cornerRadiusDp = 7,
+        componentLanguage = ComponentLanguage.TERMINAL, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.SQUARE_TABS, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true
+    )
+    DesignProfile.TEST_ANDROID -> fallback.copy(
+        backgroundTop = Color(0xFF1A2428), backgroundBottom = Color(0xFF0B1418),
+        surface = Color(0xFF233239), surfaceStrong = Color(0xFF2C414A),
+        primary = Color(0xFF80D9A8), onPrimary = Color(0xFF102C20),
+        secondary = Color(0xFF86C9F4), text = Color(0xFFEAF5F7),
+        muted = Color(0xFFADC3C9), border = Color(0xFF405B65),
+        coverStart = Color(0xFF4E9E77), coverMiddle = Color(0xFF4A90C1),
+        coverEnd = Color(0xFF263F4B), nav = Color(0xF0142329), cornerRadiusDp = 11,
+        componentLanguage = ComponentLanguage.TEST_LAB, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true
+    )
+    DesignProfile.MOBILE_APP_BUILDER -> fallback.copy(
+        backgroundTop = Color(0xFFF3F7FF), backgroundBottom = Color(0xFFE6EEFF),
+        surface = Color(0xFFF8FAFF), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF4468DB), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF8A65D8), text = Color(0xFF202A42),
+        muted = Color(0xFF64708B), border = Color(0xFFD5DFF2),
+        coverStart = Color(0xFF4D72E6), coverMiddle = Color(0xFF6AB8E9),
+        coverEnd = Color(0xFF9E7BE0), nav = Color(0xFFE4ECFB), cornerRadiusDp = 18,
+        componentLanguage = ComponentLanguage.BUILDER, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.BUBBLE_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false, isLightTheme = true
+    )
+    DesignProfile.RAMUS -> fallback.copy(
+        backgroundTop = Color(0xFF1B1D2A), backgroundBottom = Color(0xFF0B0E18),
+        surface = Color(0xFF252A3C), surfaceStrong = Color(0xFF303850),
+        primary = Color(0xFFB39AFF), onPrimary = Color(0xFF21143F),
+        secondary = Color(0xFF8AE0B7), text = Color(0xFFF2F2FC),
+        muted = Color(0xFFB2B7CC), border = Color(0xFF4B5574),
+        coverStart = Color(0xFF7664C7), coverMiddle = Color(0xFF3E8E90),
+        coverEnd = Color(0xFF29334D), nav = Color(0xF0111522), cornerRadiusDp = 12,
+        componentLanguage = ComponentLanguage.DEVICE_LAB, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true
+    )
+    DesignProfile.GITHUB -> fallback.copy(
+        backgroundTop = Color(0xFFF6F8FA), backgroundBottom = Color(0xFFEEF1F4),
+        surface = Color(0xFFF8FAFC), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF0969DA), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF1A7F37), text = Color(0xFF1F2328),
+        muted = Color(0xFF59636E), border = Color(0xFFD0D7DE),
+        coverStart = Color(0xFF0969DA), coverMiddle = Color(0xFF8250DF),
+        coverEnd = Color(0xFF1A7F37), nav = Color(0xFFEAEFF4), cornerRadiusDp = 14,
+        componentLanguage = ComponentLanguage.REPOSITORY, playerLayout = PlayerLayout.COMPACT_ART,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true, isLightTheme = true
+    )
+    DesignProfile.FIGMA -> fallback.copy(
+        backgroundTop = Color(0xFFF7F6F4), backgroundBottom = Color(0xFFEDEBE8),
+        surface = Color(0xFFFAF9F7), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF8A5CF6), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF0D9B8B), text = Color(0xFF24232A),
+        muted = Color(0xFF696772), border = Color(0xFFE1DEE7),
+        coverStart = Color(0xFFF24E1E), coverMiddle = Color(0xFF1ABCFE),
+        coverEnd = Color(0xFFA259FF), nav = Color(0xF8FFFFFF), cornerRadiusDp = 13,
+        componentLanguage = ComponentLanguage.FIGMA, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true, isLightTheme = true
+    )
+    DesignProfile.OPENAI_PLATFORM -> fallback.copy(
+        backgroundTop = Color(0xFF171A1D), backgroundBottom = Color(0xFF0B0E11),
+        surface = Color(0xFF20272B), surfaceStrong = Color(0xFF2A3338),
+        primary = Color(0xFF9AE6C7), onPrimary = Color(0xFF0E2B20),
+        secondary = Color(0xFF9DB7CE), text = Color(0xFFF1F5F4),
+        muted = Color(0xFFB4C0C1), border = Color(0xFF414E53),
+        coverStart = Color(0xFF5AC4A1), coverMiddle = Color(0xFF427B8D),
+        coverEnd = Color(0xFF273E48), nav = Color(0xF0131A1E), cornerRadiusDp = 14,
+        componentLanguage = ComponentLanguage.AI_STUDIO, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true
     )
 }
 
@@ -1692,15 +1891,27 @@ private fun GlitchikTheme(
     expressive: Boolean,
     content: @Composable () -> Unit
 ) {
-    val scheme = darkColorScheme(
-        primary = colors.primary,
-        onPrimary = colors.onPrimary,
-        secondary = colors.secondary,
-        background = colors.backgroundBottom,
-        surface = colors.surfaceStrong,
-        onSurface = colors.text,
-        onSurfaceVariant = colors.muted
-    )
+    val scheme = if (colors.isLightTheme) {
+        lightColorScheme(
+            primary = colors.primary,
+            onPrimary = colors.onPrimary,
+            secondary = colors.secondary,
+            background = colors.backgroundBottom,
+            surface = colors.surfaceStrong,
+            onSurface = colors.text,
+            onSurfaceVariant = colors.muted
+        )
+    } else {
+        darkColorScheme(
+            primary = colors.primary,
+            onPrimary = colors.onPrimary,
+            secondary = colors.secondary,
+            background = colors.backgroundBottom,
+            surface = colors.surfaceStrong,
+            onSurface = colors.text,
+            onSurfaceVariant = colors.muted
+        )
+    }
     if (expressive) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
@@ -1733,7 +1944,7 @@ private fun GlitchPanel(
     content: @Composable () -> Unit
 ) {
     val isGlass = preset == VisualPreset.LIQUID_GLASS &&
-        colors.componentLanguage in setOf(ComponentLanguage.GLASS, ComponentLanguage.PLUM)
+        colors.componentLanguage in setOf(ComponentLanguage.GLASS, ComponentLanguage.PLUM, ComponentLanguage.CANVAS, ComponentLanguage.ARTWORK)
     val effectiveShape = if (colors.cornerRadiusDp > 0) RoundedCornerShape(colors.cornerRadiusDp.dp) else shape
     val panelBrush = when (colors.componentLanguage) {
         ComponentLanguage.MINIMAL, ComponentLanguage.FLAT ->
@@ -1748,10 +1959,42 @@ private fun GlitchPanel(
             Brush.verticalGradient(listOf(colors.surface.copy(alpha = 0.76f), colors.surfaceStrong.copy(alpha = 0.92f)))
         ComponentLanguage.MATERIAL ->
             Brush.linearGradient(listOf(colors.surfaceStrong, colors.surface, colors.backgroundTop))
+        ComponentLanguage.CHATGPT ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
+        ComponentLanguage.MAIL ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface.copy(alpha = 0.94f)))
+        ComponentLanguage.CALENDAR ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surfaceStrong.copy(alpha = 0.94f)))
+        ComponentLanguage.CANVAS ->
+            Brush.linearGradient(listOf(colors.coverStart.copy(alpha = 0.34f), colors.coverMiddle.copy(alpha = 0.18f), colors.surfaceStrong))
+        ComponentLanguage.EDITOR ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surfaceStrong.copy(alpha = 0.96f)))
+        ComponentLanguage.VOICE ->
+            Brush.horizontalGradient(listOf(colors.surfaceStrong, colors.coverStart.copy(alpha = 0.22f), colors.surfaceStrong))
+        ComponentLanguage.ARTWORK ->
+            Brush.linearGradient(listOf(colors.coverStart.copy(alpha = 0.33f), colors.coverMiddle.copy(alpha = 0.20f), colors.coverEnd.copy(alpha = 0.12f)))
+        ComponentLanguage.REMIX ->
+            Brush.linearGradient(listOf(colors.coverStart.copy(alpha = 0.24f), colors.coverMiddle.copy(alpha = 0.20f), colors.surfaceStrong))
+        ComponentLanguage.TERMINAL ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.backgroundBottom))
+        ComponentLanguage.TEST_LAB ->
+            Brush.horizontalGradient(listOf(colors.surfaceStrong, colors.coverMiddle.copy(alpha = 0.12f), colors.surfaceStrong))
+        ComponentLanguage.BUILDER ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
+        ComponentLanguage.DEVICE_LAB ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.backgroundBottom))
+        ComponentLanguage.REPOSITORY ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
+        ComponentLanguage.FIGMA ->
+            Brush.linearGradient(listOf(colors.surfaceStrong, colors.coverMiddle.copy(alpha = 0.08f), colors.surface))
+        ComponentLanguage.AI_STUDIO ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.backgroundBottom))
         ComponentLanguage.PLAYLIST, ComponentLanguage.GLASS, ComponentLanguage.PLUM ->
             Brush.linearGradient(listOf(Color.White.copy(alpha = 0.13f), colors.surface.copy(alpha = 0.78f), colors.surfaceStrong))
     }
-    val borderWidth = if (colors.componentLanguage == ComponentLanguage.GEOMETRIC) 1.5.dp else 1.dp
+    val borderWidth = if (colors.componentLanguage in setOf(
+            ComponentLanguage.GEOMETRIC, ComponentLanguage.TERMINAL, ComponentLanguage.TEST_LAB
+        )) 1.5.dp else 1.dp
     Box(
         modifier = modifier
             .clip(effectiveShape)
@@ -3311,9 +3554,17 @@ private fun DesignProfileCard(
 ) {
     val colors = remember(profile) { profilePalette(profile, basePaletteFor(VisualPreset.LIQUID_GLASS)) }
     val cardShape = when (colors.componentLanguage) {
-        ComponentLanguage.GEOMETRIC, ComponentLanguage.DASHBOARD -> RoundedCornerShape(8.dp)
+        ComponentLanguage.GEOMETRIC, ComponentLanguage.DASHBOARD, ComponentLanguage.TERMINAL,
+        ComponentLanguage.EDITOR, ComponentLanguage.TEST_LAB, ComponentLanguage.DEVICE_LAB,
+        ComponentLanguage.REPOSITORY, ComponentLanguage.AI_STUDIO -> RoundedCornerShape(8.dp)
         ComponentLanguage.CHAT, ComponentLanguage.BUBBLE -> RoundedCornerShape(22.dp, 22.dp, 7.dp, 22.dp)
-        ComponentLanguage.MINIMAL, ComponentLanguage.FLAT -> RoundedCornerShape(13.dp)
+        ComponentLanguage.MINIMAL, ComponentLanguage.FLAT, ComponentLanguage.MAIL,
+        ComponentLanguage.CALENDAR -> RoundedCornerShape(13.dp)
+        ComponentLanguage.CANVAS, ComponentLanguage.REMIX, ComponentLanguage.ARTWORK ->
+            RoundedCornerShape(24.dp, 12.dp, 24.dp, 12.dp)
+        ComponentLanguage.VOICE -> RoundedCornerShape(18.dp, 26.dp, 18.dp, 26.dp)
+        ComponentLanguage.BUILDER, ComponentLanguage.FIGMA, ComponentLanguage.CHATGPT ->
+            RoundedCornerShape(18.dp)
         else -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 19.dp)
     }
     val artShape = when (colors.artworkShape) {
