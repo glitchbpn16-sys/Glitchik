@@ -38,6 +38,7 @@ data class AppearancePreferences(
     val miniPlayerEngineOverride: String = "AUTO",
     val navigationEngineOverride: String = "AUTO",
     val panelsEngineOverride: String = "AUTO",
+    val miniPlayerPosition: String = "BOTTOM",
     val energySaver: Boolean = true,
     val keepScreenOn: Boolean = false,
 )
@@ -67,6 +68,7 @@ class GlitchikPreferences(context: Context) {
             miniPlayerEngineOverride = values[MINI_PLAYER_ENGINE_OVERRIDE] ?: "AUTO",
             navigationEngineOverride = values[NAVIGATION_ENGINE_OVERRIDE] ?: "AUTO",
             panelsEngineOverride = values[PANELS_ENGINE_OVERRIDE] ?: "AUTO",
+            miniPlayerPosition = values[MINI_PLAYER_POSITION] ?: "BOTTOM",
             energySaver = values[ENERGY_SAVER] ?: true,
             keepScreenOn = values[KEEP_SCREEN_ON] ?: false,
         )
@@ -122,6 +124,10 @@ class GlitchikPreferences(context: Context) {
         }
     }
 
+    suspend fun setMiniPlayerPosition(position: String) {
+        store.edit { it[MINI_PLAYER_POSITION] = position }
+    }
+
     suspend fun setEnergySaver(enabled: Boolean) {
         store.edit { it[ENERGY_SAVER] = enabled }
     }
@@ -170,6 +176,7 @@ class GlitchikPreferences(context: Context) {
         val MINI_PLAYER_ENGINE_OVERRIDE = stringPreferencesKey("mini_player_engine_override")
         val NAVIGATION_ENGINE_OVERRIDE = stringPreferencesKey("navigation_engine_override")
         val PANELS_ENGINE_OVERRIDE = stringPreferencesKey("panels_engine_override")
+        val MINI_PLAYER_POSITION = stringPreferencesKey("mini_player_position")
         val ENERGY_SAVER = booleanPreferencesKey("energy_saver")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
     }

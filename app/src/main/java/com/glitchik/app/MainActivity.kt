@@ -200,6 +200,13 @@ private fun ComponentEngineOverride.resolve(base: VisualPreset): VisualPreset = 
     ComponentEngineOverride.MATERIAL3_EXPRESSIVE -> VisualPreset.MATERIAL3_EXPRESSIVE
 }
 
+private enum class MiniPlayerPosition(val title: String) {
+    BOTTOM("Снизу"),
+    TOP("Сверху"),
+    LEFT("Слева"),
+    RIGHT("Справа")
+}
+
 // Style kits are independent Glitchik palettes inspired by broad visual moods.
  // They do not reproduce third-party layouts, logos, icons, text, or assets.
 private enum class DesignProfile(val title: String, val description: String) {
@@ -1003,6 +1010,7 @@ class MainActivity : ComponentActivity() {
     private val miniPlayerEngineOverrideState = mutableStateOf(ComponentEngineOverride.AUTO)
     private val navigationEngineOverrideState = mutableStateOf(ComponentEngineOverride.AUTO)
     private val panelsEngineOverrideState = mutableStateOf(ComponentEngineOverride.AUTO)
+    private val miniPlayerPositionState = mutableStateOf(MiniPlayerPosition.BOTTOM)
     private val energySaverState = mutableStateOf(true)
     private val keepScreenOnState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -1061,6 +1069,7 @@ class MainActivity : ComponentActivity() {
                 miniPlayerEngineOverrideState.value = ComponentEngineOverride.entries.firstOrNull { it.name == saved.miniPlayerEngineOverride } ?: ComponentEngineOverride.AUTO
                 navigationEngineOverrideState.value = ComponentEngineOverride.entries.firstOrNull { it.name == saved.navigationEngineOverride } ?: ComponentEngineOverride.AUTO
                 panelsEngineOverrideState.value = ComponentEngineOverride.entries.firstOrNull { it.name == saved.panelsEngineOverride } ?: ComponentEngineOverride.AUTO
+                miniPlayerPositionState.value = MiniPlayerPosition.entries.firstOrNull { it.name == saved.miniPlayerPosition } ?: MiniPlayerPosition.BOTTOM
                 energySaverState.value = saved.energySaver
                 keepScreenOnState.value = saved.keepScreenOn
                 applyKeepScreenOn(saved.keepScreenOn)
@@ -1089,11 +1098,13 @@ class MainActivity : ComponentActivity() {
                 miniPlayerEngineOverride = miniPlayerEngineOverrideState.value,
                 navigationEngineOverride = navigationEngineOverrideState.value,
                 panelsEngineOverride = panelsEngineOverrideState.value,
+                miniPlayerPosition = miniPlayerPositionState.value,
                 energySaver = energySaverState.value,
                 keepScreenOn = keepScreenOnState.value,
                 onKeepScreenOnChange = ::saveKeepScreenOn,
                 onLayoutOverridesChange = ::saveLayoutOverrides,
                 onComponentEngineOverridesChange = ::saveComponentEngineOverrides,
+                onMiniPlayerPositionChange = ::saveMiniPlayerPosition,
                 onEnergySaverChange = ::saveEnergySaver,
                 onOpenSpotify = ::openSpotifyOfficial,
                 onShareTrack = ::shareTrack,
@@ -1155,6 +1166,7 @@ class MainActivity : ComponentActivity() {
             .put("miniPlayerEngineOverride", miniPlayerEngineOverrideState.value.name)
             .put("navigationEngineOverride", navigationEngineOverrideState.value.name)
             .put("panelsEngineOverride", panelsEngineOverrideState.value.name)
+            .put("miniPlayerPosition", miniPlayerPositionState.value.name)
             .put("energySaver", energySaverState.value)
 
         runCatching {
@@ -1199,6 +1211,7 @@ class MainActivity : ComponentActivity() {
             val miniPlayerEngineOverride = ComponentEngineOverride.entries.firstOrNull { it.name == json.optString("miniPlayerEngineOverride", "AUTO") } ?: error("Неизвестный движок мини-плеера")
             val navigationEngineOverride = ComponentEngineOverride.entries.firstOrNull { it.name == json.optString("navigationEngineOverride", "AUTO") } ?: error("Неизвестный движок навигации")
             val panelsEngineOverride = ComponentEngineOverride.entries.firstOrNull { it.name == json.optString("panelsEngineOverride", "AUTO") } ?: error("Неизвестный движок панелей")
+            val miniPlayerPosition = MiniPlayerPosition.entries.firstOrNull { it.name == json.optString("miniPlayerPosition", "BOTTOM") } ?: error("Неизвестная позиция мини-плеера")
             val energySaver = json.optBoolean("energySaver", true)
             require(primary.isBlank() || parseHexColor(primary) != null) { "Некорректный HEX акцента" }
             require(background.isBlank() || parseHexColor(background) != null) { "Некорректный HEX фона" }
@@ -1220,6 +1233,7 @@ class MainActivity : ComponentActivity() {
             miniPlayerEngineOverrideState.value = miniPlayerEngineOverride
             navigationEngineOverrideState.value = navigationEngineOverride
             panelsEngineOverrideState.value = panelsEngineOverride
+            miniPlayerPositionState.value = miniPlayerPosition
             energySaverState.value = energySaver
             activityScope.launch {
                 preferencesStore.setAppearance(
@@ -1243,6 +1257,7 @@ class MainActivity : ComponentActivity() {
                     navigationEngineOverride.name,
                     panelsEngineOverride.name
                 )
+                preferencesStore.setMiniPlayerPosition(miniPlayerPosition.name)
             }
         }.onSuccess {
             Toast.makeText(this, "Тема импортирована и применена", Toast.LENGTH_LONG).show()
@@ -1359,6 +1374,11 @@ class MainActivity : ComponentActivity() {
         activityScope.launch {
             preferencesStore.setComponentEngineOverrides(player.name, miniPlayer.name, navigation.name, panels.name)
         }
+    }
+
+    private fun saveMiniPlayerPosition(position: MiniPlayerPosition) {
+        miniPlayerPositionState.value = position
+        activityScope.launch { preferencesStore.setMiniPlayerPosition(position.name) }
     }
 
     private fun saveEnergySaver(enabled: Boolean) {
@@ -1866,6 +1886,7 @@ private fun GlitchikApp(
     miniPlayerEngineOverride: ComponentEngineOverride,
     navigationEngineOverride: ComponentEngineOverride,
     panelsEngineOverride: ComponentEngineOverride,
+    miniPlayerPosition: MiniPlayerPosition,
     energySaver: Boolean,
     keepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -1881,6 +1902,7 @@ private fun GlitchikApp(
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
     onLayoutOverridesChange: (NavigationStyle, PlayerLayout, ArtworkShape, DensityChoice) -> Unit,
     onComponentEngineOverridesChange: (ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride) -> Unit,
+    onMiniPlayerPositionChange: (MiniPlayerPosition) -> Unit,
     onEnergySaverChange: (Boolean) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
@@ -2122,8 +2144,13 @@ private fun GlitchikApp(
                             .fillMaxSize()
                             .padding(innerPadding)
                             .padding(horizontal = if (selectedTab == AppTab.NOW_PLAYING) 12.dp else 20.dp)
-                            // Keep the fixed mini-player dock out of scrollable screen content.
-                            .padding(bottom = if (selectedTab == AppTab.NOW_PLAYING) 0.dp else 82.dp)
+                            // Reserve only the edge occupied by the dock; keep the selected screen scrollable.
+                            .padding(
+                                top = if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPosition == MiniPlayerPosition.TOP) 82.dp else 0.dp,
+                                bottom = if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPosition == MiniPlayerPosition.BOTTOM) 82.dp else 0.dp,
+                                start = if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPosition == MiniPlayerPosition.LEFT) 82.dp else 0.dp,
+                                end = if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPosition == MiniPlayerPosition.RIGHT) 82.dp else 0.dp
+                            )
                             .nestedScroll(scrollConnection)
                     ) {
                     if (selectedTab != AppTab.NOW_PLAYING) {
@@ -2232,6 +2259,8 @@ private fun GlitchikApp(
                             navigationEngineOverride = navigationEngineOverride,
                             panelsEngineOverride = panelsEngineOverride,
                             onComponentEngineOverridesChange = onComponentEngineOverridesChange,
+                            miniPlayerPosition = miniPlayerPosition,
+                            onMiniPlayerPositionChange = onMiniPlayerPositionChange,
                             energySaver = energySaver,
                             keepScreenOn = keepScreenOn,
                             onKeepScreenOnChange = onKeepScreenOnChange,
@@ -2248,24 +2277,64 @@ private fun GlitchikApp(
                     }
                     }
                     if (selectedTab != AppTab.NOW_PLAYING) {
-                        MiniPlayerBar(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = innerPadding.calculateBottomPadding() + 9.dp)
-                                .fillMaxWidth(0.94f),
-                            title = trackTitle,
-                            artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
-                            isPlaying = isPlaying,
-                            hasTrack = hasTrack,
-                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
-                            collapseProgress = collapseProgress,
-                            colors = colors,
-                            preset = miniPlayerPreset,
-                            onOpen = { selectedTab = AppTab.NOW_PLAYING; collapseScrollPx = 0f },
-                            onOpenSearch = { selectedTab = AppTab.SEARCH; collapseScrollPx = 0f },
-                            onMascotSpeak = onMascotSpeak,
-                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
-                        )
+                        val openFullPlayer = { selectedTab = AppTab.NOW_PLAYING; collapseScrollPx = 0f }
+                        val openMiniSearch = { selectedTab = AppTab.SEARCH; collapseScrollPx = 0f }
+                        val togglePlayback = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
+                        when (miniPlayerPosition) {
+                            MiniPlayerPosition.BOTTOM -> MiniPlayerBar(
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                                    .padding(bottom = innerPadding.calculateBottomPadding() + 9.dp)
+                                    .fillMaxWidth(0.94f)
+                                    .testTag("mini-player-bottom"),
+                                title = trackTitle,
+                                artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
+                                isPlaying = isPlaying,
+                                hasTrack = hasTrack,
+                                progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                                collapseProgress = collapseProgress,
+                                colors = colors,
+                                preset = miniPlayerPreset,
+                                onOpen = openFullPlayer,
+                                onOpenSearch = openMiniSearch,
+                                onMascotSpeak = onMascotSpeak,
+                                onTogglePlay = togglePlayback
+                            )
+                            MiniPlayerPosition.TOP -> MiniPlayerBar(
+                                modifier = Modifier.align(Alignment.TopCenter)
+                                    .padding(top = innerPadding.calculateTopPadding() + 9.dp)
+                                    .fillMaxWidth(0.94f)
+                                    .testTag("mini-player-top"),
+                                title = trackTitle,
+                                artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
+                                isPlaying = isPlaying,
+                                hasTrack = hasTrack,
+                                progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                                collapseProgress = collapseProgress,
+                                colors = colors,
+                                preset = miniPlayerPreset,
+                                onOpen = openFullPlayer,
+                                onOpenSearch = openMiniSearch,
+                                onMascotSpeak = onMascotSpeak,
+                                onTogglePlay = togglePlayback
+                            )
+                            MiniPlayerPosition.LEFT, MiniPlayerPosition.RIGHT -> MiniPlayerSideDock(
+                                modifier = Modifier
+                                    .align(if (miniPlayerPosition == MiniPlayerPosition.LEFT) Alignment.CenterStart else Alignment.CenterEnd)
+                                    .padding(horizontal = 7.dp),
+                                title = trackTitle,
+                                artist = if (hasTrack) trackArtist else "Выбери музыку",
+                                isPlaying = isPlaying,
+                                hasTrack = hasTrack,
+                                progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                                colors = colors,
+                                preset = miniPlayerPreset,
+                                testTag = "mini-player-" + miniPlayerPosition.name.lowercase(Locale.ROOT),
+                                onOpen = openFullPlayer,
+                                onOpenSearch = openMiniSearch,
+                                onMascotSpeak = onMascotSpeak,
+                                onTogglePlay = togglePlayback
+                            )
+                        }
                     }
                 }
             }
@@ -2924,6 +2993,89 @@ private fun PlayerScreen(
             Text("Добавить музыку")
         }
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun MiniPlayerSideDock(
+    modifier: Modifier = Modifier,
+    title: String,
+    artist: String,
+    isPlaying: Boolean,
+    hasTrack: Boolean,
+    progressFraction: Float,
+    colors: GlitchPalette,
+    preset: VisualPreset,
+    testTag: String,
+    onOpen: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onMascotSpeak: () -> Unit,
+    onTogglePlay: () -> Unit
+) {
+    val dockShape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+        RoundedCornerShape(24.dp, 30.dp, 24.dp, 30.dp)
+    } else {
+        RoundedCornerShape(25.dp)
+    }
+    GlitchPanel(
+        modifier = modifier
+            .width(76.dp)
+            .height(224.dp)
+            .testTag(testTag)
+            .clickable(onClick = onOpen),
+        colors = colors,
+        preset = preset,
+        shape = dockShape,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(7.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            BlobbyMascot(size = 38.dp, onTap = onMascotSpeak)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                title,
+                color = colors.text,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                artist,
+                color = colors.muted,
+                fontSize = 8.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
+            IconButton(onClick = onTogglePlay, enabled = hasTrack, modifier = Modifier.size(38.dp)) {
+                Icon(
+                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Пауза" else "Продолжить",
+                    tint = colors.primary,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+            IconButton(onClick = onOpenSearch, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Search, contentDescription = "Поиск", tint = colors.secondary, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(7.dp))
+            Box(
+                Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
+                    .background(colors.border.copy(alpha = 0.55f))
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(progressFraction.coerceIn(0f, 1f))
+                        .fillMaxSize().clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(colors.secondary, colors.primary)))
+                )
+            }
+        }
     }
 }
 
@@ -3615,6 +3767,8 @@ private fun SettingsScreen(
     navigationEngineOverride: ComponentEngineOverride,
     panelsEngineOverride: ComponentEngineOverride,
     onComponentEngineOverridesChange: (ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride, ComponentEngineOverride) -> Unit,
+    miniPlayerPosition: MiniPlayerPosition,
+    onMiniPlayerPositionChange: (MiniPlayerPosition) -> Unit,
     energySaver: Boolean,
     keepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -3802,6 +3956,14 @@ private fun SettingsScreen(
             titleOf = { it.title },
             colors = colors,
             onSelected = { onComponentEngineOverridesChange(playerEngineOverride, miniPlayerEngineOverride, navigationEngineOverride, it) }
+        )
+        ThemeOptionPicker(
+            title = "Расположение мини-плеера",
+            selected = miniPlayerPosition,
+            options = MiniPlayerPosition.entries,
+            titleOf = { it.title },
+            colors = colors,
+            onSelected = onMiniPlayerPositionChange
         )
         Spacer(Modifier.height(12.dp))
         Text("Геометрия и композиция", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
