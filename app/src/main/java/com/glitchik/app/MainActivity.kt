@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -179,6 +180,13 @@ private enum class SurfaceTreatment(val title: String) {
     SOLID("Плотная")
 }
 
+private enum class MiniPlayerPlacement(val title: String, val description: String) {
+    TOP("Сверху", "Под шапкой приложения"),
+    BOTTOM("Снизу", "Над нижней навигацией"),
+    LEFT("Слева", "Узкая боковая панель"),
+    RIGHT("Справа", "Узкая боковая панель")
+}
+
 private data class GlitchPalette(
     val backgroundTop: Color,
     val backgroundBottom: Color,
@@ -281,6 +289,7 @@ class MainActivity : ComponentActivity() {
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
+    private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -317,6 +326,9 @@ class MainActivity : ComponentActivity() {
         surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull {
             it.name == prefs.getString("surface_treatment", SurfaceTreatment.SOFT.name)
         } ?: SurfaceTreatment.SOFT
+        miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
+            it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
+        } ?: MiniPlayerPlacement.BOTTOM
 
         setContent {
             GlitchikApp(
@@ -326,9 +338,11 @@ class MainActivity : ComponentActivity() {
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
+                miniPlayerPlacement = miniPlayerPlacementState.value,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
+                onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
@@ -407,6 +421,12 @@ class MainActivity : ComponentActivity() {
         surfaceTreatmentState.value = treatment
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .edit().putString("surface_treatment", treatment.name).apply()
+    }
+
+    private fun saveMiniPlayerPlacement(placement: MiniPlayerPlacement) {
+        miniPlayerPlacementState.value = placement
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putString("mini_player_placement", placement.name).apply()
     }
 
     /**
@@ -718,9 +738,11 @@ private fun GlitchikApp(
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
+    miniPlayerPlacement: MiniPlayerPlacement,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
+    onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
@@ -846,7 +868,7 @@ private fun GlitchikApp(
                 containerColor = Color.Transparent,
                 bottomBar = {
                     Column {
-                        if (selectedTab != AppTab.NOW_PLAYING) MiniPlayerBar(
+                        if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
                             artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
                             isPlaying = isPlaying,
@@ -891,12 +913,22 @@ private fun GlitchikApp(
                     }
                 }
             ) { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(horizontal = 18.dp)
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
+                        MiniPlayerRail(
+                            title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
+                            isPlaying = isPlaying, hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp)
+                    ) {
                     Header(
                         colors = colors,
                         preset = visualPreset,
@@ -908,6 +940,21 @@ private fun GlitchikApp(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
+                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
+                        MiniPlayerBar(
+                            title = trackTitle,
+                            artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
+                            isPlaying = isPlaying,
+                            hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                            artworkUri = artworkUri,
+                            colors = colors,
+                            preset = visualPreset,
+                            onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     when (selectedTab) {
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), queue = library,
@@ -960,7 +1007,19 @@ private fun GlitchikApp(
                             selectedPreset = visualPreset, onPresetSelected = onVisualPresetChange,
                             accentChoice = accentChoice, onAccentChoiceSelected = onAccentChoiceChange,
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
+                            miniPlayerPlacement = miniPlayerPlacement,
+                            onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             onDownloadUrl = onDownloadUrl
+                        )
+                    }
+                    }
+                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.RIGHT) {
+                        MiniPlayerRail(
+                            title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
+                            isPlaying = isPlaying, hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                     }
                 }
@@ -1707,6 +1766,74 @@ private fun MiniPlayerBar(
 }
 
 @Composable
+private fun MiniPlayerRail(
+    title: String,
+    artist: String,
+    artworkUri: Uri?,
+    isPlaying: Boolean,
+    hasTrack: Boolean,
+    progressFraction: Float,
+    colors: GlitchPalette,
+    onOpen: () -> Unit,
+    onTogglePlay: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.width(72.dp).fillMaxHeight().padding(vertical = 8.dp, horizontal = 5.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surfaceStrong,
+        border = BorderStroke(1.dp, colors.border),
+        tonalElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxHeight().padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("NOW", color = colors.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Box(
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)))
+                    .clickable(onClick = onOpen),
+                contentAlignment = Alignment.Center
+            ) {
+                if (artworkUri != null) {
+                    AsyncImage(
+                        model = artworkUri,
+                        contentDescription = "Обложка текущего трека",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(top = 10.dp)) {
+                Text(title, color = colors.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(3.dp))
+                Text(artist, color = colors.muted, fontSize = 8.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
+            Box(
+                Modifier.width(3.dp).height(64.dp).clip(CircleShape).background(colors.border.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().fillMaxHeight(progressFraction.coerceIn(0f, 1f)).clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(colors.secondary, colors.primary)))
+                )
+            }
+            IconButton(onClick = onTogglePlay, enabled = hasTrack, modifier = Modifier.size(42.dp)) {
+                Icon(
+                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Пауза" else "Продолжить",
+                    tint = colors.primary,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SearchScreen(
     modifier: Modifier,
     queue: List<TrackEntry>,
@@ -1922,6 +2049,8 @@ private fun SettingsScreen(
     onAccentChoiceSelected: (AccentChoice) -> Unit,
     surfaceTreatment: SurfaceTreatment,
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
+    miniPlayerPlacement: MiniPlayerPlacement,
+    onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
@@ -1978,6 +2107,33 @@ private fun SettingsScreen(
             ) {
                 Text(treatment.title, color = colors.text, modifier = Modifier.weight(1f), fontSize = 14.sp)
                 if (treatment == surfaceTreatment) Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("Положение мини-плеера", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Выбери, где панель управления будет находиться на главных экранах.", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+        Spacer(Modifier.height(8.dp))
+        MiniPlayerPlacement.entries.forEach { placement ->
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
+                    .clickable { onMiniPlayerPlacementSelected(placement) },
+                shape = RoundedCornerShape(17.dp),
+                color = if (placement == miniPlayerPlacement) colors.primary.copy(alpha = 0.13f) else colors.surface,
+                border = BorderStroke(1.dp, if (placement == miniPlayerPlacement) colors.primary.copy(alpha = 0.55f) else colors.border)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(placement.title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(placement.description, color = colors.muted, fontSize = 10.sp)
+                    }
+                    if (placement == miniPlayerPlacement) {
+                        Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+                    }
+                }
             }
         }
 
