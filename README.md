@@ -6,7 +6,7 @@ Native Android music player, package `com.glitchik.app`.
 
 - Kotlin, Jetpack Compose, Material 3, AndroidX Media3 ExoPlayer и Coil 3.4.0 (Apache-2.0) для отображения встроенных обложек аудиофайлов.
 - Два визуальных движка: Liquid Glass и Material 3 Expressive.
-- 13 самостоятельных наборов оформления: Glitchik, Koda, Square, MySpoti, SoundCloud, YouTube Music, Spotify, Steam, Discord, VK, Telegram, Pixel Player и Meld.
+- 13 самостоятельных наборов оформления с оригинальными нейтральными названиями: Glitchik, Calm Drift, Mono Grid, Night Pulse, Amber Wave, Coral Stage, Pulse Green, Blue Forge, Violet Hub, Ocean Blue, Skyline, Soft Pixel и Plum Mint.
 - Профили меняют не только палитру: у каждого свой тип поверхностей, геометрия карточек, форма/размер обложки, композиция экрана плеера, плотность медиатеки и вид нижней навигации.
 - В Design Studio можно отдельно переопределить навигацию, композицию плеера, форму обложек и плотность списка. Есть Liquid Glass и Material 3 Expressive, акцентные цвета, стеклянные/матовые/плотные поверхности, HEX-палитра и радиус углов.
 - Пользовательские профили, переопределения компонентов и настройки энергосбережения сохраняются через Preferences DataStore. JSON импорт/экспорт переносит весь текущий набор параметров темы.
