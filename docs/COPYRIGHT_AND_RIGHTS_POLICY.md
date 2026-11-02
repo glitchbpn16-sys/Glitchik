@@ -25,7 +25,13 @@ A user must have a lawful basis for every use of a work. Depending on the use, s
 
 A service's permission to stream a track in its official app does not automatically grant permission to copy the stream, add the track to a different app, cache it, or distribute it. A Creative Commons or public-domain label must be checked against the exact work, version, attribution requirements, restrictions on commercial use and restrictions on adaptations. A search result or file URL is not proof that a licence is valid.
 
-## 3. Download feature guardrails
+## 3. Direct stream and download feature guardrails
+
+Direct stream playback and file downloading are separate functions. A public audio URL does not prove that the uploader has licensed the work for third-party streaming. Users must use only sources whose rights holder or licence expressly permits independent player playback. The app must not market this field as a way to obtain commercial music for free or to bypass provider access restrictions.
+
+For online playback, Glitchik sends the user-entered direct HTTPS audio URL to Media3. It does not save the URL to the local library or the resumption queue and does not create an offline copy. This does not itself make the stream lawful; the source must be authorised.
+
+
 
 The direct-file downloader is not a streaming-service downloader. It must:
 - accept only direct HTTPS file URLs for supported media formats;
