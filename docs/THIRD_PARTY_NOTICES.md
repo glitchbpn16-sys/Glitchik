@@ -29,3 +29,10 @@ Before distributing an APK:
 5. Re-run this inventory whenever dependency versions change.
 
 Do not describe this preliminary list as a complete licence audit. No third-party music catalogue, artwork collection or streaming-service content is bundled with the current source tree.
+
+
+## Online catalogue and SponsorBlock data
+
+- Internet Archive: Glitchik uses the public Advanced Search and item metadata endpoints for discovery and file-manifest lookup. Search results are filtered by recognised Creative Commons / Public Domain identifiers. The rights metadata is supplied by the archive item uploader and is not an independent guarantee that a specific file is authorised for copying or redistribution. Users are directed to the item rights page before downloading.
+- SponsorBlock API/database: SponsorBlock contributors, CC BY-NC-SA 4.0. Glitchik makes read-only segment lookups, displays contributor attribution and does not automate segment submissions or votes. The non-commercial and share-alike requirements must be respected in distribution and use. API documentation: https://wiki.sponsor.ajay.app/w/API_Docs ; licence: https://github.com/ajayyy/SponsorBlock/blob/master/LICENSE.
+- AndroidX Media3 UI: Google/AndroidX, Apache License 2.0; used by the archive video player.
