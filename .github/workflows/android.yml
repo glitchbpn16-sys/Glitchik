@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, master, build/glitchik-0.7.0 ]
+    branches: [ main, master, build/glitchik-0.7.0, feature/persistent-settings-datastore ]
   pull_request:
   workflow_dispatch:
 
@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build debug APK and run Android Lint
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -44,9 +44,36 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        if: always() && hashFiles('app/build/outputs/apk/debug/app-debug.apk') != ''
         with:
           name: Glitchik-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
+      - name: Run Android Lint
+        run: gradle --no-daemon --stacktrace :app:lintDebug
+      - name: Run Compose coordinate-tap UI test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # API 30 has a smaller userdata image; API 35 exhausted the hosted runner disk before boot.
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          # Keep userdata below the available ephemeral disk space on hosted Linux runners.
+          disk-size: 2048M
+          ram-size: 2048M
+          heap-size: 512M
+          disable-animations: true
+          script: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Glitchik-lint-report
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+          if-no-files-found: ignore
           retention-days: 14
