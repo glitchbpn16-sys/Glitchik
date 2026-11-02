@@ -7,18 +7,20 @@ Glitchik offers a selection of original theme kits for users who prefer differen
 ## Included style kits
 
 - Glitchik: original translucent-glass identity.
-- Koda mood: calm, muted, minimal palette.
-- Square mood: geometric, high-contrast monochrome.
-- MySpoti mood: dark musical palette with a soft green accent.
-- SoundCloud mood: warm graphite with an orange accent.
-- YouTube Music mood: dark stage with coral accents.
-- Spotify mood: deep graphite with a fresh green accent.
-- Steam mood: cool blue-steel palette.
-- Discord mood: slate tones with lavender accents.
-- VK mood: cool blue surfaces.
-- Telegram mood: airy cyan and deep blue.
-- Pixel Player mood: softened Material You-inspired colors.
-- Meld mood: dark plum with mint accents.
+- Calm Drift: calm, muted, minimal palette.
+- Mono Grid: geometric, high-contrast monochrome.
+- Night Pulse: dark musical palette with a soft green accent.
+- Amber Wave: warm graphite with an orange accent.
+- Coral Stage: dark stage with coral accents.
+- Pulse Green: deep graphite with a fresh green accent.
+- Blue Forge: cool blue-steel palette.
+- Violet Hub: slate tones with lavender accents.
+- Ocean Blue: cool blue surfaces.
+- Skyline: airy cyan and deep blue.
+- Soft Pixel: softened Material You-inspired colors.
+- Plum Mint: dark plum with mint accents.
+
+The neutral names are the labels shown in the app. They are original Glitchik theme names and do not suggest affiliation with the services whose general visual moods informed the requirements.
 
 These are independent design systems. Each profile changes more than colors: panel treatment, card geometry, player artwork size and shape, player composition, navigation silhouette, and library density. The profile cards show a compact original preview. No source, logo, proprietary layout, artwork, or assets are copied.
 
