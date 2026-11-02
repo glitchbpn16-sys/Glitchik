@@ -10,7 +10,7 @@ The app stores these items locally in its Android app data:
 
 - Music-library references: content URIs selected by the user or found through Android MediaStore, plus basic title and artist labels.
 - Playback state: the local playlist snapshot, current item, playback position, shuffle mode, repeat mode and playback speed, for playback resumption. Only local content/file URIs are stored for resumption; user-entered remote stream URLs are excluded.
-- Preferences: visual profile, theme and component overrides, energy-saving mode, Wi-Fi-only downloads and keep-screen-on setting.
+- Preferences: visual profile, theme and component overrides, energy-saving mode and keep-screen-on setting.
 - Theme JSON files only when the user explicitly exports or imports them through Android's document picker.
 
 The music files themselves are not copied into the Room database. Clearing the Glitchik library removes the app's references and playback queue; it does not delete the original songs from the user's storage.
@@ -40,7 +40,7 @@ The current build does not collect third-party account passwords or store provid
 
 ## Data sharing, retention and deletion
 
-Glitchik has no app-operated account system or server to which its local library or listening history is uploaded. Local preferences and library records remain in app storage until the user clears them or uninstalls the app. Android may independently manage system-level media metadata, download notifications, document-provider grants and TextToSpeech processing.
+Glitchik has no app-operated account system or server to which its local library or listening history is uploaded. Local preferences and library records remain in app storage until the user clears them or uninstalls the app. Android may independently manage system-level media metadata, document-provider grants and TextToSpeech processing.
 
 The user can clear the Glitchik library from the app. This removes the app's local library references and playback queue, not original music files. The Android manifest sets `allowBackup=false` to opt out of automatic app-data backup. Uninstalling Glitchik removes its private app data under Android's normal uninstall behaviour.
 
