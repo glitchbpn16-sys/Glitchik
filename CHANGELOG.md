@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+- Added a quick-access launcher section for ChatGPT, Gmail, Google Calendar, Canva, Adobe Creative Cloud, AI voice documentation, OpenArt, Picsart, GitHub, Ramus, Adalo, Spotify, Figma and OpenAI Platform.
+- Clearly labels these as external launch links, not account connections or embedded ChatGPT capabilities.
+- Added Android Lint to the CI verification pipeline and retained its HTML/XML report artifacts.
+- Improved external-volume music scanning and made individual document-provider metadata errors non-fatal during batch import.
+
+
 ## Unreleased
 
 - Made the full player discoverable even with an empty library: the home screen always exposes an explicit full-player button, and the mini-player surface opens the player when tapped.
