@@ -3660,6 +3660,13 @@ private fun DesignProfileCard(
                     fontSize = 9.sp,
                     lineHeight = 12.sp
                 )
+                Text(
+                    if (colors.isLightTheme) "Светлая палитра · отдельная типографическая иерархия"
+                    else "Тёмная палитра · контрастные панели и акценты",
+                    color = colors.muted,
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp
+                )
                 if (selected) {
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
