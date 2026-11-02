@@ -134,7 +134,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
 import com.glitchik.app.player.ArchiveVideoActivity
-import com.glitchik.app.online.ArchiveMediaFile
 import com.glitchik.app.online.ArchiveMediaItem
 import com.glitchik.app.online.ArchiveMediaKind
 import com.glitchik.app.online.ArchiveMediaRepository
@@ -1618,6 +1617,7 @@ private fun GlitchikApp(
                         AppTab.ONLINE -> OnlineScreen(
                             modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
                             onSearchYoutube = onOpenYoutubeSearch,
+                            onPlayDirectStream = onPlayStreamUrl,
                             onOpenYoutubeTimestamp = onOpenYoutubeTimestamp,
                             onPlayAudio = onPlayArchiveAudio,
                             onOpenVideo = onOpenArchiveVideo,
@@ -2465,6 +2465,7 @@ private fun OnlineScreen(
     colors: GlitchPalette,
     preset: VisualPreset,
     onSearchYoutube: (String) -> Unit,
+    onPlayDirectStream: (String) -> Unit,
     onOpenYoutubeTimestamp: (String) -> Unit,
     onPlayAudio: (String, String, String, Boolean) -> Unit,
     onOpenVideo: (String, String) -> Unit,
@@ -2480,6 +2481,8 @@ private fun OnlineScreen(
     var error by remember { mutableStateOf("") }
     var wifiOnly by remember { mutableStateOf(true) }
     var pendingDownload by remember { mutableStateOf<ArchiveMediaItem?>(null) }
+    var directAudioUrl by remember { mutableStateOf("") }
+    var confirmsDirectRights by remember { mutableStateOf(false) }
 
     var sponsorInput by remember { mutableStateOf("") }
     var sponsorLoading by remember { mutableStateOf(false) }
@@ -2598,6 +2601,45 @@ private fun OnlineScreen(
                 Text("Загрузки идут через системный менеджер Android", color = colors.muted, fontSize = 10.sp)
             }
         }
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
+            shape = RoundedCornerShape(24.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
+        ) {
+            Text("Прямой онлайн-поток", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Добавь прямую HTTPS-ссылку на аудиофайл или интернет-радио. Поток использует тот же плеер и те же системные кнопки, но не сохраняется в офлайн-библиотеку.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = directAudioUrl,
+                onValueChange = { directAudioUrl = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Прямая HTTPS-ссылка на аудио") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text, unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary, unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.primary, unfocusedLabelColor = colors.muted
+                )
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = confirmsDirectRights, onCheckedChange = { confirmsDirectRights = it })
+                Text("Источник разрешает стороннее воспроизведение", color = colors.muted, fontSize = 11.sp)
+            }
+            Button(
+                onClick = { onPlayDirectStream(directAudioUrl.trim()) },
+                enabled = confirmsDirectRights && directAudioUrl.startsWith("https://", ignoreCase = true),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text("Воспроизвести онлайн")
+            }
+        }
+
         if (error.isNotBlank()) Text(error, color = colors.secondary, fontSize = 12.sp)
 
         if (results.isNotEmpty()) {
@@ -2753,8 +2795,11 @@ private fun OnlineScreen(
             )
         }
 
+        TextButton(onClick = { onSearchYoutube(query) }) {
+            Text("Искать этот запрос на официальном YouTube")
+        }
         Text(
-            "Онлайн-аудио и видео берутся только с прямых файлов Internet Archive, помеченных распознаваемой открытой лицензией. Эти метаданные не заменяют проверку прав: перед сохранением проверь лицензию на странице оригинала. YouTube, Spotify и другие закрытые сервисы не скачиваются.",
+            "Каталог загружает только прямые файлы Internet Archive с распознаваемой лицензией. Произвольные HTTPS-потоки воспроизводятся без загрузки и без обхода прав доступа. Страницы YouTube, Spotify, SoundCloud, DRM и закрытых сервисов не извлекаются и не скачиваются.",
             color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
         )
         Spacer(Modifier.height(14.dp))
