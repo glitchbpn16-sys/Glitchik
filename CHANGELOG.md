@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- Renamed the visible design profiles with original, neutral names to reduce the risk of brand confusion; the palette and layout behaviour remain independent Glitchik work.
 - Added user-authorised direct HTTPS audio-stream playback for standalone audio files and internet-radio endpoints. The app does not download, cache for offline listening, or persist these remote URLs.
 - Added playback-speed persistence and Media3 playback resumption for local queues, including current position, repeat and shuffle. Resumption is an explicit user action; playback is not auto-started on app launch.
 - Added repeat-one mode and a speed control from 0.75× to 2×.
