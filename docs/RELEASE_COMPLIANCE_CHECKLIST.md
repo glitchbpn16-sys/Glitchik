@@ -26,8 +26,9 @@ This checklist is a release gate, not a guarantee that no complaint or legal act
 - [ ] Spotify Platform remains unavailable to known or suspected child users; users are never asked to misstate their age.
 - [ ] YouTube playback stays in the official YouTube experience where required by its developer policies.
 - [ ] Any third-party style profile is an original design, not a copied screen or branded impersonation.
-- [ ] Direct stream and download wording says Glitchik does not verify rights and that a checkbox is not a licence.
+- [ ] Direct-stream wording says Glitchik does not verify rights or grant a licence.
 - [ ] Direct stream endpoints are tested against service-page URLs, video URLs and unsupported manifests; no third-party restrictions are bypassed.
+- [ ] The removed arbitrary-URL downloader is not present in the release build or store description.
 
 ## Privacy and security
 - [ ] The final APK's permissions match the public privacy policy.
