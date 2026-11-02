@@ -33,7 +33,7 @@ Glitchik sends the user-entered direct HTTPS audio URL to Media3. It does not sa
 
 The previous generic direct-file downloader has been removed from the current build. Do not reintroduce arbitrary URL downloading, stream ripping, DRM circumvention or provider-offline substitutes without a new legal, product and security review.
 
-Before public distribution, the publisher should decide whether the generic URL-download field is necessary. If it is retained, its warning and provider-host block list must be maintained and tested. A host block list is not a substitute for rights review, because links can redirect and new services can appear.
+The generic URL-download field has been removed from the current build. If a later version proposes to reintroduce downloads, it requires a new product and legal review, an exact rights-eligibility design, verified provider permissions, redirect handling, and abuse-reporting process. A host block list alone is never a substitute for rights review.
 
 ## 4. Provider adapters
 
