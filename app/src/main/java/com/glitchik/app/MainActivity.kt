@@ -498,6 +498,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     val controller = future.get()
                     controllerState.value = controller
+                    syncQueueFromController(controller)
                     if (pendingTracks.isNotEmpty()) {
                         val waiting = pendingTracks
                         pendingTracks = emptyList()
@@ -509,6 +510,26 @@ class MainActivity : ComponentActivity() {
             },
             Executor { command -> this@MainActivity.runOnUiThread(command) }
         )
+    }
+
+    /**
+     * Mirrors the service-owned queue into Compose after the MediaController connects.
+     * This also repopulates the UI after an Activity/process recreation.
+     */
+    private fun syncQueueFromController(controller: MediaController) {
+        val restored = (0 until controller.mediaItemCount).mapNotNull { index ->
+            val item = controller.getMediaItemAt(index)
+            val uri = item.localConfiguration?.uri ?: return@mapNotNull null
+            val title = item.mediaMetadata.title?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')
+                ?: "Аудиофайл"
+            val artist = item.mediaMetadata.artist?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: "Локальный файл"
+            TrackEntry(uri = uri, title = title, artist = artist)
+        }
+        queueState.value = restored
     }
 
     private fun trackFromUri(uri: Uri): TrackEntry {
