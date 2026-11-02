@@ -179,6 +179,13 @@ private enum class SurfaceTreatment(val title: String) {
     SOLID("Плотная")
 }
 
+private enum class MiniPlayerPlacement(val title: String, val description: String) {
+    TOP("Сверху", "Под шапкой приложения"),
+    BOTTOM("Снизу", "Над нижней навигацией"),
+    LEFT("Слева", "Узкая боковая панель"),
+    RIGHT("Справа", "Узкая боковая панель")
+}
+
 private data class GlitchPalette(
     val backgroundTop: Color,
     val backgroundBottom: Color,
@@ -281,6 +288,7 @@ class MainActivity : ComponentActivity() {
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
+    private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -317,6 +325,9 @@ class MainActivity : ComponentActivity() {
         surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull {
             it.name == prefs.getString("surface_treatment", SurfaceTreatment.SOFT.name)
         } ?: SurfaceTreatment.SOFT
+        miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
+            it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
+        } ?: MiniPlayerPlacement.BOTTOM
 
         setContent {
             GlitchikApp(
@@ -326,9 +337,11 @@ class MainActivity : ComponentActivity() {
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
+                miniPlayerPlacement = miniPlayerPlacementState.value,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
+                onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
@@ -407,6 +420,12 @@ class MainActivity : ComponentActivity() {
         surfaceTreatmentState.value = treatment
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .edit().putString("surface_treatment", treatment.name).apply()
+    }
+
+    private fun saveMiniPlayerPlacement(placement: MiniPlayerPlacement) {
+        miniPlayerPlacementState.value = placement
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putString("mini_player_placement", placement.name).apply()
     }
 
     /**
@@ -718,9 +737,11 @@ private fun GlitchikApp(
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
+    miniPlayerPlacement: MiniPlayerPlacement,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
+    onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
@@ -846,7 +867,7 @@ private fun GlitchikApp(
                 containerColor = Color.Transparent,
                 bottomBar = {
                     Column {
-                        if (selectedTab != AppTab.NOW_PLAYING) MiniPlayerBar(
+                        if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
                             artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
                             isPlaying = isPlaying,
@@ -891,12 +912,21 @@ private fun GlitchikApp(
                     }
                 }
             ) { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(horizontal = 18.dp)
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
+                        MiniPlayerRail(
+                            title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
+                            isPlaying = isPlaying, hasTrack = hasTrack,
+                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp)
+                    ) {
                     Header(
                         colors = colors,
                         preset = visualPreset,
@@ -908,6 +938,21 @@ private fun GlitchikApp(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
+                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
+                        MiniPlayerBar(
+                            title = trackTitle,
+                            artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
+                            isPlaying = isPlaying,
+                            hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                            artworkUri = artworkUri,
+                            colors = colors,
+                            preset = visualPreset,
+                            onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     when (selectedTab) {
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), queue = library,
@@ -960,7 +1005,18 @@ private fun GlitchikApp(
                             selectedPreset = visualPreset, onPresetSelected = onVisualPresetChange,
                             accentChoice = accentChoice, onAccentChoiceSelected = onAccentChoiceChange,
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
+                            miniPlayerPlacement = miniPlayerPlacement,
+                            onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             onDownloadUrl = onDownloadUrl
+                        )
+                    }
+                    }
+                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.RIGHT) {
+                        MiniPlayerRail(
+                            title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
+                            isPlaying = isPlaying, hasTrack = hasTrack,
+                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                     }
                 }
