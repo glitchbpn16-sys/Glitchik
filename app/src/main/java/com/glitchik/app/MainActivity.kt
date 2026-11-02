@@ -941,7 +941,7 @@ class MainActivity : ComponentActivity() {
         controller.setMediaItem(stream.toMediaItem())
         controller.prepare()
         controller.play()
-        queueState.value = emptyList()
+        queueState.value = listOf(stream)
         Toast.makeText(this, "Воспроизведение прямого потока: $host", Toast.LENGTH_LONG).show()
     }
 
@@ -1076,8 +1076,8 @@ class MainActivity : ComponentActivity() {
                         MediaStore.Audio.Media.TITLE,
                         MediaStore.Audio.Media.ARTIST
                     )
-                    // VOLUME_EXTERNAL is a merged view of all shared external
-                    // volumes on Android 10+, including removable storage.
+                    // VOLUME_EXTERNAL is a merged view of shared external volumes,
+                    // including removable storage on Android 10 and later.
                     val collectionUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
                     } else {
@@ -1104,10 +1104,7 @@ class MainActivity : ComponentActivity() {
                                     ?: "Неизвестный исполнитель"
                                 add(
                                     TrackEntry(
-                                        uri = ContentUris.withAppendedId(
-                                            collectionUri,
-                                            id
-                                        ),
+                                        uri = ContentUris.withAppendedId(collectionUri, id),
                                         title = title,
                                         artist = artist
                                     )
@@ -1125,26 +1122,37 @@ class MainActivity : ComponentActivity() {
                     )
                 })
 
-                val restoredTracks = trackDao.getAll().map { row ->
+                val libraryTracks = trackDao.getAll().map { row ->
                     TrackEntry(Uri.parse(row.uri), row.title, row.artist)
                 }
-                queueState.value = restoredTracks
-
-                // A scan discovers local files; it must not replace an active queue
-                // or interrupt the song currently playing.
-                controllerState.value?.let { controller ->
-                    val knownUris = (0 until controller.mediaItemCount)
-                        .map { controller.getMediaItemAt(it).mediaId }
-                        .toSet()
-                    val newTracks = restoredTracks.filterNot { it.uri.toString() in knownUris }
-                    if (controller.mediaItemCount == 0 && restoredTracks.isNotEmpty()) {
-                        controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
-                        controller.prepare()
-                        queueState.value = restoredTracks
-                    } else if (newTracks.isNotEmpty()) {
-                        controller.addMediaItems(newTracks.map(TrackEntry::toMediaItem))
-                        queueState.value = queueState.value + newTracks
+                val controller = controllerState.value
+                when {
+                    controller == null -> {
+                        queueState.value = libraryTracks
                     }
+                    controller.mediaItemCount == 0 -> {
+                        queueState.value = libraryTracks
+                        if (libraryTracks.isNotEmpty()) {
+                            controller.setMediaItems(libraryTracks.map(TrackEntry::toMediaItem))
+                            controller.prepare()
+                        }
+                    }
+                    else -> {
+                        // Keep Compose's queue aligned with the actual Media3 playlist.
+                        // This preserves an active, authorised audio stream while the scan
+                        // appends any newly discovered local tracks.
+                        val currentQueue = (0 until controller.mediaItemCount)
+                            .mapNotNull { index ->
+                                trackEntryFromMediaItem(controller.getMediaItemAt(index))
+                            }
+                        val knownUris = currentQueue.map { it.uri.toString() }.toSet()
+                        val newTracks = libraryTracks.filterNot { it.uri.toString() in knownUris }
+                        if (newTracks.isNotEmpty()) {
+                            controller.addMediaItems(newTracks.map(TrackEntry::toMediaItem))
+                        }
+                        queueState.value = currentQueue + newTracks
+                    }
+                }
 
                 scanStatusState.value = if (scannedTracks.isEmpty()) {
                     "Музыкальные файлы не найдены"
@@ -1171,28 +1179,29 @@ class MainActivity : ComponentActivity() {
                     val controller = future.get()
                     controllerState.value = controller
                     activityScope.launch {
-                        val persistedTracks = runCatching { trackDao.getAll() }.getOrDefault(emptyList())
-                        val savedPlayback = PlaybackService.readSavedPlaybackState(this@MainActivity)
-                        val restoredTracks = if (savedPlayback.mediaItems.isNotEmpty()) {
-                            savedPlayback.mediaItems.mapNotNull { item ->
-                                val uri = item.localConfiguration?.uri ?: return@mapNotNull null
-                                TrackEntry(
-                                    uri = uri,
-                                    title = item.mediaMetadata.title?.toString()?.ifBlank { "Аудиофайл" } ?: "Аудиофайл",
-                                    artist = item.mediaMetadata.artist?.toString()?.ifBlank { "Локальный файл" } ?: "Локальный файл"
-                                )
-                            }
+                        if (controller.mediaItemCount > 0) {
+                            // An already-running queue takes priority over saved Room
+                            // state so reconnecting the Activity never interrupts playback.
+                            queueState.value = (0 until controller.mediaItemCount)
+                                .mapNotNull { index ->
+                                    trackEntryFromMediaItem(controller.getMediaItemAt(index))
+                                }
                         } else {
-                            persistedTracks.map { row ->
-                                TrackEntry(Uri.parse(row.uri), row.title, row.artist)
+                            val persistedTracks = runCatching { trackDao.getAll() }
+                                .getOrDefault(emptyList())
+                            val savedPlayback = PlaybackService.readSavedPlaybackState(this@MainActivity)
+                            val restoredTracks = if (savedPlayback.mediaItems.isNotEmpty()) {
+                                savedPlayback.mediaItems.mapNotNull(::trackEntryFromMediaItem)
+                            } else {
+                                persistedTracks.map { row ->
+                                    TrackEntry(Uri.parse(row.uri), row.title, row.artist)
+                                }
                             }
-                        }
-                        queueState.value = restoredTracks
+                            queueState.value = restoredTracks
 
-                        // Restore the last local queue and seek position, but never
-                        // start audio automatically when the Activity is opened.
-                        if (controller.mediaItemCount == 0 && restoredTracks.isNotEmpty()) {
-                            if (savedPlayback.mediaItems.isNotEmpty()) {
+                            // Restore a saved local queue, its position, repeat/shuffle
+                            // and speed, but never start audio automatically on app launch.
+                            if (savedPlayback.mediaItems.isNotEmpty() && restoredTracks.isNotEmpty()) {
                                 controller.shuffleModeEnabled = savedPlayback.shuffleEnabled
                                 controller.repeatMode = savedPlayback.repeatMode
                                 controller.setPlaybackSpeed(savedPlayback.playbackSpeed)
@@ -1201,10 +1210,11 @@ class MainActivity : ComponentActivity() {
                                     savedPlayback.startIndex.coerceIn(savedPlayback.mediaItems.indices),
                                     savedPlayback.startPositionMs
                                 )
-                            } else {
+                                controller.prepare()
+                            } else if (restoredTracks.isNotEmpty()) {
                                 controller.setMediaItems(restoredTracks.map(TrackEntry::toMediaItem))
+                                controller.prepare()
                             }
-                            controller.prepare()
                         }
 
                         if (pendingTracks.isNotEmpty()) {
@@ -1248,6 +1258,18 @@ class MainActivity : ComponentActivity() {
         val rawName = displayName?.takeIf { it.isNotBlank() } ?: fallback
         val title = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
         return TrackEntry(uri = uri, title = title)
+    }
+
+    private fun trackEntryFromMediaItem(item: MediaItem): TrackEntry? {
+        val uri = item.localConfiguration?.uri ?: return null
+        val title = item.mediaMetadata.title?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+            ?: "Аудиофайл"
+        val artist = item.mediaMetadata.artist?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: if (uri.scheme == "https") "Интернет-поток" else "Локальный файл"
+        return TrackEntry(uri = uri, title = title, artist = artist)
     }
 
     private fun addTracks(tracks: List<TrackEntry>) {
