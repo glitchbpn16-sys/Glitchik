@@ -282,7 +282,7 @@ class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val libraryState = mutableStateOf<List<TrackEntry>>(emptyList())
-    private val visualPresetState = mutableStateOf(VisualPreset.LIQUID_GLASS)
+    private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.GLASS)
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -311,9 +311,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .getString("visual_preset", VisualPreset.LIQUID_GLASS.name)
+            .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
-            ?: VisualPreset.LIQUID_GLASS
+            ?: VisualPreset.MATERIAL3_EXPRESSIVE
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
         accentChoiceState.value = AccentChoice.entries.firstOrNull {
             it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
@@ -753,21 +753,6 @@ private fun GlitchikApp(
     }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
-    var collapseScrollPx by remember { mutableFloatStateOf(0f) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val maxCollapsePx = with(density) { 72.dp.toPx() }
-    val scrollConnection = remember(maxCollapsePx) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput) {
-                    // Upward list motion compresses the dock; downward motion restores it.
-                    collapseScrollPx = (collapseScrollPx - available.y).coerceIn(0f, maxCollapsePx)
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    val collapseProgress = (collapseScrollPx / maxCollapsePx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
     var isShuffle by remember(player) { mutableStateOf(player?.shuffleModeEnabled == true) }
@@ -865,11 +850,10 @@ private fun GlitchikApp(
                             isPlaying = isPlaying,
                             hasTrack = hasTrack,
                             progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
-                            collapseProgress = collapseProgress,
                             colors = colors,
                             preset = visualPreset,
                             artworkUri = artworkUri,
-                            onOpen = { selectedTab = AppTab.NOW_PLAYING; collapseScrollPx = 0f },
+                            onOpen = { selectedTab = AppTab.NOW_PLAYING },
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                         NavigationBar(
@@ -882,7 +866,7 @@ private fun GlitchikApp(
                                     selected = selectedTab == tab ||
                                         (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
                                         (selectedTab == AppTab.QUEUE && tab == AppTab.LIBRARY),
-                                    onClick = { selectedTab = tab; collapseScrollPx = 0f },
+                                    onClick = { selectedTab = tab },
                                     icon = {
                                         Icon(
                                             when (tab) {
@@ -909,14 +893,13 @@ private fun GlitchikApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(horizontal = 20.dp)
-                        .nestedScroll(scrollConnection)
+                        .padding(horizontal = 18.dp)
                 ) {
                     Header(
                         colors = colors,
                         preset = visualPreset,
                         queueCount = queue.size,
-                        onQueueClick = { selectedTab = AppTab.QUEUE; collapseScrollPx = 0f },
+                        onQueueClick = { selectedTab = AppTab.QUEUE },
                         isSettings = selectedTab == AppTab.SETTINGS,
                         onSettingsClick = {
                             selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
@@ -1512,7 +1495,7 @@ private fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isExpressive) 262.dp else 250.dp)
+                        .height((LocalConfiguration.current.screenHeightDp.dp * 0.30f).coerceIn(185.dp, 278.dp))
                         .clip(if (isExpressive) RoundedCornerShape(32.dp, 22.dp, 32.dp, 22.dp) else RoundedCornerShape(27.dp))
                         .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
                     contentAlignment = Alignment.Center
@@ -1525,14 +1508,16 @@ private fun PlayerScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    BlobbyMascot(size = if (isExpressive) 72.dp else 66.dp, onTap = onMascotSpeak)
+                    if (artworkUri == null) {
+                        BlobbyMascot(size = if (isExpressive) 78.dp else 70.dp, onTap = onMascotSpeak)
+                    }
                     Surface(
                         modifier = Modifier.align(if (isExpressive) Alignment.TopStart else Alignment.TopEnd).padding(13.dp),
                         shape = RoundedCornerShape(50),
                         color = Color.Black.copy(alpha = 0.18f),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
                     ) {
-                        Text(if (isExpressive) "BLOBBY · NOW PLAYING" else "BLOBBY · OFFLINE", color = Color.White.copy(alpha = 0.86f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+                        Text("NOW PLAYING", color = Color.White.copy(alpha = 0.86f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
                     }
                     Text(
                         "GLITCHIK",
