@@ -1,3 +1,8 @@
+## 0.10.0
+- Added four persisted mini-player placement modes: top, bottom, left and right.
+- Added compact vertical side docks with artwork, track metadata, playback progress and Play/Pause.
+- Hid the mini-player on the full player screen to preserve usable space.
+
 ## 0.9.0
 - Added an Android MediaStore-backed local music library with metadata and album-art lookup.
 - Separated the library catalogue from the active playback queue.
