@@ -95,6 +95,7 @@ class PlaybackService : MediaSessionService() {
 
                 exoPlayer.shuffleModeEnabled = saved.shuffleEnabled
                 exoPlayer.repeatMode = saved.repeatMode
+                exoPlayer.setPlaybackSpeed(saved.playbackSpeed)
 
                 // The System UI may first ask only for the item to display after
                 // boot. When the user explicitly presses Resume, restore the queue.
@@ -153,6 +154,7 @@ class PlaybackService : MediaSessionService() {
             .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT, activePlayer.repeatMode)
+            .putFloat(KEY_PLAYBACK_SPEED, activePlayer.playbackParameters.speed)
             .apply()
     }
 
@@ -171,7 +173,8 @@ class PlaybackService : MediaSessionService() {
         val startIndex: Int,
         val startPositionMs: Long,
         val shuffleEnabled: Boolean,
-        val repeatMode: Int
+        val repeatMode: Int,
+        val playbackSpeed: Float
     )
 
     companion object {
@@ -181,6 +184,7 @@ class PlaybackService : MediaSessionService() {
         const val KEY_POSITION_MS = "position_ms"
         const val KEY_SHUFFLE = "shuffle_enabled"
         const val KEY_REPEAT = "repeat_mode"
+        const val KEY_PLAYBACK_SPEED = "playback_speed"
 
         private const val CHECKPOINT_INTERVAL_MS = 5_000L
         private const val MAX_RESTORED_ITEMS = 2_000
@@ -227,7 +231,9 @@ class PlaybackService : MediaSessionService() {
                 startIndex = safeIndex,
                 startPositionMs = prefs.getLong(KEY_POSITION_MS, 0L).coerceAtLeast(0L),
                 shuffleEnabled = prefs.getBoolean(KEY_SHUFFLE, false),
-                repeatMode = repeat
+                repeatMode = repeat,
+                playbackSpeed = prefs.getFloat(KEY_PLAYBACK_SPEED, 1f)
+                    .takeIf { it in 0.5f..2f && it.isFinite() } ?: 1f
             )
         }
     }
