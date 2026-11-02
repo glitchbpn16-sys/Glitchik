@@ -11,7 +11,7 @@ The following is an initial manual inventory based on the declarations in `app/b
 | Material 3 | 1.5.0-beta02 | Apache-2.0 | Material 3 / Expressive components |
 | Material Icons Extended | Compose BOM-managed | Apache-2.0 | UI icons |
 | Coil Compose | 3.4.0 | Apache-2.0 | Artwork loading |
-| AndroidX Media3 ExoPlayer | 1.11.1 | Apache-2.0 | Local audio playback |
+| AndroidX Media3 ExoPlayer | 1.11.1 | Apache-2.0 | Local audio and user-authorised direct HTTPS stream playback |
 | AndroidX Media3 Session | 1.11.1 | Apache-2.0 | MediaSessionService and system controls |
 | Google Guava Android | 33.4.8-android | Apache-2.0 | ListenableFuture support |
 | kotlinx-coroutines-android | 1.10.2 | Apache-2.0 | Asynchronous tasks |
