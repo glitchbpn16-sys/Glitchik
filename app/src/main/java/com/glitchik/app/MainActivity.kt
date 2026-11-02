@@ -108,6 +108,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -1090,9 +1094,14 @@ private fun HomeScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                itemsIndexed(queue) { index, track ->
+                itemsIndexed(queue, key = { index, track -> "${track.uri}#$index" }) { index, track ->
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onPlay(index) },
+                        modifier = Modifier.fillMaxWidth()
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Воспроизвести ${track.title}, ${track.artist}"
+                            }
+                            .clickable { onPlay(index) },
                         shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(17.dp, 24.dp, 17.dp, 24.dp) else RoundedCornerShape(18.dp),
                         color = if (index == currentIndex) colors.primary.copy(alpha = 0.15f) else colors.surface,
                         border = BorderStroke(1.dp, if (index == currentIndex) colors.primary.copy(alpha = 0.52f) else colors.border)
@@ -1494,9 +1503,14 @@ private fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(matches, key = { it.first }) { (index, track) ->
+                items(matches, key = { "${it.second.uri}#${it.first}" }) { (index, track) ->
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onPlay(index) },
+                        modifier = Modifier.fillMaxWidth()
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Воспроизвести ${track.title}, ${track.artist}"
+                            }
+                            .clickable { onPlay(index) },
                         shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(18.dp, 25.dp, 18.dp, 25.dp) else RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.border)
@@ -1626,10 +1640,16 @@ private fun QueueScreen(
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                itemsIndexed(queue) { index, track ->
+                itemsIndexed(queue, key = { index, track -> "${track.uri}#$index" }) { index, track ->
                     val isCurrent = index == currentIndex
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onPlay(index) }.animateContentSize(),
+                        modifier = Modifier.fillMaxWidth()
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Воспроизвести ${track.title}, ${track.artist}, позиция ${index + 1}"
+                            }
+                            .clickable { onPlay(index) }
+                            .animateContentSize(),
                         shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(18.dp, 26.dp, 18.dp, 26.dp) else RoundedCornerShape(19.dp),
                         color = if (isCurrent) colors.primary.copy(alpha = 0.16f) else colors.surface,
                         border = BorderStroke(1.dp, if (isCurrent) colors.primary.copy(alpha = 0.55f) else colors.border)

@@ -1,3 +1,8 @@
+## 0.7.1
+- Stabilized track row identity in home, search and queue lists using source URI keys.
+- Added button semantics and meaningful accessibility descriptions to clickable track cards.
+- Kept the entire card surface as the playback hit target.
+
 # Changelog
 
 ## 0.7.0 — YouTube entry point and Blobby mascot
