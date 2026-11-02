@@ -178,18 +178,18 @@ private enum class VisualPreset(val title: String, val description: String) {
  // They do not reproduce third-party layouts, logos, icons, text, or assets.
 private enum class DesignProfile(val title: String, val description: String) {
     GLITCHIK("Glitchik", "Оригинальная стеклянная тема"),
-    KODA("Koda mood", "Спокойная минималистичная палитра"),
-    SQUARE("Square mood", "Геометрия и строгий монохром"),
-    MYSPOTI("MySpoti mood", "Тёмная музыкальная тема с мягким зелёным акцентом"),
-    SOUNDCLOUD("SoundCloud mood", "Тёплый графит и оранжевый акцент"),
-    YOUTUBE_MUSIC("YouTube Music mood", "Тёмная сцена с коралловыми акцентами"),
-    SPOTIFY("Spotify mood", "Глубокий графит и яркий зелёный"),
-    STEAM("Steam mood", "Холодный сине-стальной интерфейс"),
-    DISCORD("Discord mood", "Сланцевый фон и лавандовые акценты"),
-    VK("VK mood", "Синий спектр и прохладные поверхности"),
-    TELEGRAM("Telegram mood", "Воздушный голубой и тёмно-синий"),
-    PIXEL_PLAYER("Pixel Player mood", "Мягкие Material You оттенки"),
-    MELD("Meld mood", "Тёмная сливовая палитра с мятным свечением")
+    KODA("Calm Drift", "Спокойная минималистичная палитра"),
+    SQUARE("Mono Grid", "Геометрия и строгий монохром"),
+    MYSPOTI("Night Pulse", "Тёмная музыкальная тема с мягким зелёным акцентом"),
+    SOUNDCLOUD("Amber Wave", "Тёплый графит и оранжевый акцент"),
+    YOUTUBE_MUSIC("Coral Stage", "Тёмная сцена с коралловыми акцентами"),
+    SPOTIFY("Pulse Green", "Глубокий графит и яркий зелёный"),
+    STEAM("Blue Forge", "Холодный сине-стальной интерфейс"),
+    DISCORD("Violet Hub", "Сланцевый фон и лавандовые акценты"),
+    VK("Ocean Blue", "Синий спектр и прохладные поверхности"),
+    TELEGRAM("Skyline", "Воздушный голубой и тёмно-синий"),
+    PIXEL_PLAYER("Soft Pixel", "Мягкие Material You оттенки"),
+    MELD("Plum Mint", "Тёмная сливовая палитра с мятным свечением")
 }
 
 // These are independent design tokens, not copies of any third-party service interface.
