@@ -993,7 +993,7 @@ class MainActivity : ComponentActivity() {
         activityScope.launch {
             runCatching {
                 val details = ArchiveMediaRepository.details(item)
-                val file = if (item.kind == ArchiveMediaKind.AUDIO) details.audioFile else details.videoFile
+                val file = (if (item.kind == ArchiveMediaKind.AUDIO) details.audioFile else details.videoFile)
                     ?: throw IllegalStateException("Подходящий файл в архиве не найден")
                 val uri = Uri.parse(file.downloadUrl)
                 check(ArchiveMediaRepository.isTrustedDownload(uri)) { "Недопустимый адрес загрузки" }
