@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.9.1
+# Глитчик (Glitchik) — 0.9.2
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -6,7 +6,7 @@ Native Android music player, package `com.glitchik.app`.
 
 - Kotlin, Jetpack Compose, Material 3, AndroidX Media3 ExoPlayer и Coil 3.4.0 (Apache-2.0) для отображения встроенных обложек аудиофайлов.
 - Два визуальных движка: Liquid Glass и Material 3 Expressive.
-- 28 самостоятельных профилей оформления: Glitchik, Calm Drift, Mono Grid, Night Pulse, Amber Wave, Coral Stage, Pulse Green, Blue Forge, Violet Hub, Ocean Blue, Skyline, Soft Pixel, Plum Mint, ChatGPT, Gmail, Google Calendar, Canva, Adobe, AI Voice Generator, OpenArt, Picsart, Code, Test Android Apps, Mobile App Builder, Ramus, GitHub, Figma и OpenAI Platform.
+- 45 самостоятельных профилей оформления: Glitchik; Koda; Square; MySpoti; SoundCloud; YouTube Music; Spotify; PixelPlayer; Meld; ChatGPT; Gmail; Google Calendar; Canva; Adobe; AI Voice Generator; OpenArt; Picsart; Code; Test Android Apps; Mobile App Builder; Ramus; GitHub; Figma; OpenAI Platform; Yuma Player; Kitchen Player; Convx; Namida Player; Simple Music; Music; Raazi Music Player; Note; ProNote; Clean ROM; Blazify; Stash; YMA; SPOTUI; Musify; MusicPS 26; Lyra; плюс независимые палитры Blue Forge, Violet Hub, Ocean Blue и Skyline.
 - Профили меняют не только палитру: у каждого свой тип поверхностей, геометрия карточек, форма/размер обложки, композиция экрана плеера, плотность медиатеки и вид нижней навигации.
 - Design Studio содержит поиск по стилям, светлые и тёмные схемы, разные типы панелей и геометрии для каждого профиля. Можно отдельно менять движок Liquid Glass / Material 3 Expressive, навигацию, композицию плеера, форму обложек, плотность списка, поверхности, HEX-палитру и радиус углов.
 - Пользовательские профили, переопределения компонентов и настройки энергосбережения сохраняются через Preferences DataStore. JSON импорт/экспорт переносит весь текущий набор параметров темы.
@@ -19,6 +19,8 @@ Native Android music player, package `com.glitchik.app`.
 - Режим энергосбережения: снижает частоту обновления прогресса, отключает анимационные реакции Blobby и смягчает анимации мини-плеера/кнопки Play.
 - В Glitchik нет встроенных рекламных блоков и рекламных SDK в плеере; локальное воспроизведение не требует подписки и интернет-соединения. Это не блокирует рекламу внутри сторонних приложений/сервисов.
 - Play/Pause, предыдущий/следующий трек, перемотка, shuffle, repeat Off/All/One и скорость 0.75×–2×.
+- Таймер сна с вариантами 15/30/45/60/90/120 минут и отключением таймера.
+- Системное меню Android для отправки названия и исполнителя текущего трека; аудиофайл при этом не передаётся автоматически.
 - Воспроизведение прямой HTTPS-ссылки на аудиофайл или интернет-радиопоток, если владелец источника разрешает стороннее воспроизведение. Ссылка не скачивается, не попадает в локальную медиатеку и не используется для офлайн-возобновления.
 - Нижняя навигация: «Главная», «Поиск», «Онлайн», «Медиатека», «Настройки»; онлайн-каталог и локальные файлы представлены как два равноправных источника.
 - Сворачиваемый мини-плеер с отдельным управлением воспроизведением; нажатие на панель открывает полноэкранный режим.
@@ -37,7 +39,7 @@ Native Android music player, package `com.glitchik.app`.
 
 ## Design Studio и оригинальность интерфейса
 
-Профили ChatGPT, Gmail, Google Calendar, Canva, Adobe, AI Voice Generator, OpenArt, Picsart, Code, Test Android Apps, Mobile App Builder, Ramus, Spotify, GitHub, Figma и OpenAI Platform выполнены как самостоятельные Glitchik-темы по общему визуальному настроению приложений. У профилей разные палитры, светлый/тёмный режим, поверхности, форма панелей, геометрия карточек, оформление обложки, композиция плеера и навигация. Это не копии чужих экранов: логотипы, фирменные шрифты, изображения и исходные UI-компоненты сторонних продуктов не используются.
+Профили MySpoti, Spotify, SoundCloud, Yuma Player, Kitchen Player, Convx, Namida, Simple Music, Music, Raazi Music Player, Note, ProNote, Clean ROM, Blazify, Stash, YMA, SPOTUI, Musify, MusicPS 26, Lyra, ChatGPT, Gmail, Google Calendar, Canva, Adobe, AI Voice Generator, OpenArt, Picsart, Code, Test Android Apps, Mobile App Builder, Ramus, GitHub, Figma и OpenAI Platform выполнены как самостоятельные Glitchik-темы по общему визуальному настроению приложений. У профилей разные палитры, светлый/тёмный режим, поверхности, форма панелей, геометрия карточек, оформление обложки, композиция плеера и навигация. Это не копии чужих экранов: логотипы, фирменные шрифты, изображения и исходные UI-компоненты сторонних продуктов не используются.
 
 Упоминание музыкального сервиса в списке подключений означает только название источника. Это не означает партнёрство, одобрение или право использовать его фирменный стиль. Соблюдение этих правил снижает риск, но не является юридической гарантией; перед публикацией приложения требуется отдельная проверка брендинга, лицензий и условий API.
 
@@ -66,7 +68,7 @@ Native Android music player, package `com.glitchik.app`.
 
 ## Источники и ограничения онлайн-каталога\n\nОнлайн-каталог использует Internet Archive Advanced Search и публичные item metadata endpoints. Фильтр Creative Commons / Public Domain основан на поле `licenseurl` и не является самостоятельным подтверждением прав. Перед сохранением или распространением проверь страницу прав конкретного элемента и лицензию самого файла. Загрузка выполняется только с `archive.org/download/`; страницы Spotify, YouTube, SoundCloud, DRM и произвольные сайты не разбираются.\n\n## Что ещё не реализовано
 
-Профили оформления и отдельные переопределения компонентов реализованы, но свободное перетаскивание каждого элемента и редактор типографики пока не готовы. Также предстоят расширенное чтение тегов/обложек, пользовательские плейлисты с отдельным сохранением, история прослушивания, эквалайзер, таймер сна, тесты энергопотребления и проверка на разных физических устройствах.
+Профили оформления и отдельные переопределения компонентов реализованы, но свободное перетаскивание каждого элемента и редактор типографики пока не готовы. Также предстоят расширенное чтение тегов/обложек, пользовательские плейлисты с отдельным сохранением, история прослушивания, встроенный параметрический эквалайзер, синхронизированные тексты, анализ звуковой волны, crossfade/automix, тесты энергопотребления и проверка на разных физических устройствах.
 
 Встроенные OAuth-подключения SoundCloud, VK, Discord, Steam и Telegram пока не реализованы. SoundCloud API credentials сейчас требуют Artist Pro, а серверный secret-exchange не должен попадать в APK. Spotify Platform выключен в этой сборке из-за правил допуска пользователей несовершеннолетнего возраста; доступен только официальный переход в Spotify. YouTube Music также пока открывается отдельно. В проекте нет backend-сервера и секреты провайдеров не встраиваются. YouTube сейчас открывается в официальном приложении или браузере; это не встроенный YT Music клиент. Glitchik не обходит рекламу/DRM и не извлекает защищённые потоки. Для сторонних источников будут добавляться только те функции, которые разрешены их официальными API.
 
@@ -91,7 +93,7 @@ Native Android music player, package `com.glitchik.app`.
 ## Версия
 
 - `versionCode`: 13
-- `versionName`: `0.9.1`
+- `versionName`: `0.9.2`
 
 
 ## YouTube and mascot
