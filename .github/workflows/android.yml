@@ -57,7 +57,8 @@ jobs:
       - name: Run Compose coordinate-tap UI test
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          # API 30 has a smaller userdata image; API 35 exhausted the hosted runner disk before boot.
+          api-level: 30
           target: google_apis
           arch: x86_64
           profile: pixel_2
