@@ -20,7 +20,7 @@ The user is responsible for ensuring that they have the necessary rights to acce
 - DRM, technical protection measures, geographic restrictions and account requirements;
 - restrictions on public performance, broadcasting, commercial use and redistribution.
 
-A file being publicly reachable, having a direct HTTPS URL, or being available without a paywall does not by itself grant permission to download or redistribute it. A confirmation checkbox in the app is only an acknowledgement by the user; it is not proof of a licence and does not transfer responsibility for rights clearance to the app.
+A file being publicly reachable, having a direct HTTPS URL, or being available without a paywall does not by itself grant permission to play, copy or redistribute it. A user's confirmation that they may listen through a third-party player is only an acknowledgement; it is not proof of a licence and does not transfer responsibility for rights clearance to the app.
 
 A direct stream URL is not a provider integration or a licence. Users may submit only an endpoint that they are authorised to listen to in an independent third-party player. Glitchik passes that URL to Media3 for online playback only; it does not add the stream to the local library, retain it for offline use, extract it from a web page, or promise that the source will remain available.
 
