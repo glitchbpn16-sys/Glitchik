@@ -535,6 +535,8 @@ class MainActivity : ComponentActivity() {
     private val artworkOverrideState = mutableStateOf(ArtworkShape.AUTO)
     private val densityOverrideState = mutableStateOf(DensityChoice.AUTO)
     private val energySaverState = mutableStateOf(true)
+    private val downloadWifiOnlyState = mutableStateOf(true)
+    private val keepScreenOnState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -588,6 +590,9 @@ class MainActivity : ComponentActivity() {
                 artworkOverrideState.value = ArtworkShape.entries.firstOrNull { it.name == saved.artworkShapeOverride } ?: ArtworkShape.AUTO
                 densityOverrideState.value = DensityChoice.entries.firstOrNull { it.name == saved.densityOverride } ?: DensityChoice.AUTO
                 energySaverState.value = saved.energySaver
+                downloadWifiOnlyState.value = saved.downloadWifiOnly
+                keepScreenOnState.value = saved.keepScreenOn
+                applyKeepScreenOn(saved.keepScreenOn)
             }
         }
 
@@ -610,6 +615,10 @@ class MainActivity : ComponentActivity() {
                 artworkOverride = artworkOverrideState.value,
                 densityOverride = densityOverrideState.value,
                 energySaver = energySaverState.value,
+                downloadWifiOnly = downloadWifiOnlyState.value,
+                keepScreenOn = keepScreenOnState.value,
+                onDownloadWifiOnlyChange = ::saveDownloadWifiOnly,
+                onKeepScreenOnChange = ::saveKeepScreenOn,
                 onLayoutOverridesChange = ::saveLayoutOverrides,
                 onEnergySaverChange = ::saveEnergySaver,
                 onOpenSpotify = ::openSpotifyOfficial,
@@ -842,6 +851,19 @@ class MainActivity : ComponentActivity() {
     private fun saveEnergySaver(enabled: Boolean) {
         energySaverState.value = enabled
         activityScope.launch { preferencesStore.setEnergySaver(enabled) }
+    }
+    private fun saveDownloadWifiOnly(enabled: Boolean) {
+        downloadWifiOnlyState.value = enabled
+        activityScope.launch { preferencesStore.setDownloadWifiOnly(enabled) }
+    }
+    private fun saveKeepScreenOn(enabled: Boolean) {
+        keepScreenOnState.value = enabled
+        activityScope.launch { preferencesStore.setKeepScreenOn(enabled) }
+        applyKeepScreenOn(enabled)
+    }
+    private fun applyKeepScreenOn(enabled: Boolean) {
+        if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun openSpotifyOfficial() = openExternalService("https://open.spotify.com/")
@@ -1191,6 +1213,10 @@ private fun GlitchikApp(
     artworkOverride: ArtworkShape,
     densityOverride: DensityChoice,
     energySaver: Boolean,
+    downloadWifiOnly: Boolean,
+    keepScreenOn: Boolean,
+    onDownloadWifiOnlyChange: (Boolean) -> Unit,
+    onKeepScreenOnChange: (Boolean) -> Unit,
     onOpenSpotify: () -> Unit,
     onOpenExternalService: (String) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
@@ -1365,7 +1391,7 @@ private fun GlitchikApp(
                         contentColor = colors.text,
                         tonalElevation = 0.dp
                     ) {
-                        listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
+                        listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.SETTINGS).forEach { tab ->
                             NavigationBarItem(
                                 selected = selectedTab == tab || (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME),
                                 onClick = { selectedTab = tab; collapseScrollPx = 0f },
@@ -1375,6 +1401,7 @@ private fun GlitchikApp(
                                             AppTab.HOME -> Icons.Filled.MusicNote
                                             AppTab.SEARCH -> Icons.Filled.Search
                                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
+                                            AppTab.SETTINGS -> Icons.Filled.Settings
                                             else -> Icons.Filled.MusicNote
                                         },
                                         contentDescription = tab.title
@@ -1424,6 +1451,7 @@ private fun GlitchikApp(
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
+                            queue = queue, currentIndex = currentIndex,
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri, isPlaying = isPlaying,
                             isShuffle = isShuffle, repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
@@ -1439,7 +1467,8 @@ private fun GlitchikApp(
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
                             onBack = { selectedTab = AppTab.HOME; collapseScrollPx = 0f },
-                            onMascotSpeak = onMascotSpeak
+                            onOpenQueue = { selectedTab = AppTab.LIBRARY; collapseScrollPx = 0f },
+                            onPlayQueueItem = onPlayQueueItem
                         )
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1473,6 +1502,10 @@ private fun GlitchikApp(
                             artworkOverride = artworkOverride,
                             densityOverride = densityOverride,
                             energySaver = energySaver,
+                            downloadWifiOnly = downloadWifiOnly,
+                            keepScreenOn = keepScreenOn,
+                            onDownloadWifiOnlyChange = onDownloadWifiOnlyChange,
+                            onKeepScreenOnChange = onKeepScreenOnChange,
                             onOpenSpotify = onOpenSpotify,
                             onOpenExternalService = onOpenExternalService,
                             onCustomPaletteChange = onCustomPaletteChange,
@@ -1853,6 +1886,8 @@ private fun HomeScreen(
 private fun PlayerScreen(
     modifier: Modifier,
     player: Player?,
+    queue: List<TrackEntry>,
+    currentIndex: Int,
     title: String,
     artist: String,
     artworkUri: Uri?,
@@ -1876,206 +1911,151 @@ private fun PlayerScreen(
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
     onBack: () -> Unit,
-    onMascotSpeak: () -> Unit
+    onOpenQueue: () -> Unit,
+    onPlayQueueItem: (Int) -> Unit
 ) {
-    val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
-    val artworkHeight = when (colors.playerLayout) {
-        PlayerLayout.AUTO -> 250.dp
-        PlayerLayout.CENTER_HERO -> if (isExpressive) 262.dp else 250.dp
-        PlayerLayout.WIDE_ART -> 206.dp
-        PlayerLayout.COMPACT_ART -> 174.dp
-        PlayerLayout.FULL_BLEED -> 286.dp
-        PlayerLayout.SPLIT_DETAILS -> 220.dp
+    val expressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
+    val coverHeight = when (colors.playerLayout) {
+        PlayerLayout.COMPACT_ART -> 156.dp
+        PlayerLayout.WIDE_ART -> 188.dp
+        PlayerLayout.FULL_BLEED -> 264.dp
+        PlayerLayout.SPLIT_DETAILS -> 202.dp
+        else -> if (expressive) 246.dp else 232.dp
     }
-    val artworkWidthFraction = when (colors.playerLayout) {
-        PlayerLayout.COMPACT_ART -> 0.76f
-        PlayerLayout.SPLIT_DETAILS -> 0.88f
-        else -> 1f
+    val coverWidth = when (colors.playerLayout) {
+        PlayerLayout.COMPACT_ART -> 0.70f
+        PlayerLayout.SPLIT_DETAILS -> 0.82f
+        else -> 0.88f
     }
-    val artworkShape = when (colors.artworkShape) {
-        ArtworkShape.AUTO -> RoundedCornerShape(28.dp)
-        ArtworkShape.ROUNDED -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 28.dp)
-        ArtworkShape.SQUARE -> RoundedCornerShape(7.dp)
+    val coverShape = when (colors.artworkShape) {
+        ArtworkShape.SQUARE -> RoundedCornerShape(4.dp)
         ArtworkShape.CIRCLE -> CircleShape
-        ArtworkShape.ASYMMETRIC -> RoundedCornerShape(34.dp, 14.dp, 34.dp, 14.dp)
-    }
-    val metadataAlignment = if (colors.playerLayout == PlayerLayout.WIDE_ART || colors.playerLayout == PlayerLayout.SPLIT_DETAILS) Alignment.Start else Alignment.CenterHorizontally
-    val playMotion = if (isExpressive) {
-        MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    } else {
-        spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
+        ArtworkShape.ASYMMETRIC -> RoundedCornerShape(30.dp, 12.dp, 30.dp, 12.dp)
+        ArtworkShape.ROUNDED -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 22.dp)
+        else -> RoundedCornerShape(22.dp)
     }
     val reduceMotion = LocalEnergySaver.current
     val playScale = if (reduceMotion) 1f else animateFloatAsState(
-        targetValue = if (isPlaying) 1.04f else 1f,
-        animationSpec = playMotion,
-        label = "play-button-spring"
+        targetValue = if (isPlaying) 1.035f else 1f,
+        animationSpec = if (expressive) MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        else spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "now-playing-scale"
     ).value
+    val upcoming = queue.indices.filter { it > currentIndex }.take(4)
 
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Свернуть полноэкранный плеер", tint = colors.text)
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = colors.text)
             }
-            Column {
-                Text("СЕЙЧАС ИГРАЕТ", color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Column(Modifier.weight(1f)) {
+                Text("СЕЙЧАС ИГРАЕТ", color = colors.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text(if (hasTrack) "Полноэкранный плеер" else "Добавь музыку, чтобы начать", color = colors.muted, fontSize = 10.sp)
             }
-        }
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            colors = colors,
-            preset = preset,
-            shape = if (isExpressive) RoundedCornerShape(38.dp, 28.dp, 38.dp, 28.dp) else RoundedCornerShape(34.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(if (isExpressive) 17.dp else 20.dp)
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(artworkWidthFraction)
-                        .height(artworkHeight)
-                        .clip(artworkShape)
-                        .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (artworkUri != null) {
-                        AsyncImage(
-                            model = artworkUri,
-                            contentDescription = "Обложка альбома",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    BlobbyMascot(size = if (isExpressive) 72.dp else 66.dp, onTap = onMascotSpeak)
-                    Surface(
-                        modifier = Modifier.align(if (isExpressive) Alignment.TopStart else Alignment.TopEnd).padding(13.dp),
-                        shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-                    ) {
-                        Text(if (isExpressive) "BLOBBY · NOW PLAYING" else "BLOBBY · OFFLINE", color = Color.White.copy(alpha = 0.86f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
-                    }
-                    Text(
-                        "GLITCHIK",
-                        modifier = Modifier.align(Alignment.BottomStart).padding(17.dp),
-                        color = Color.White.copy(alpha = 0.70f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.4.sp
-                    )
-                }
-
-                Spacer(Modifier.height(20.dp))
-                Column(
-                    modifier = Modifier.fillMaxWidth(if (metadataAlignment == Alignment.Start) 0.96f else 1f),
-                    horizontalAlignment = metadataAlignment
-                ) {
-                    Text(
-                    title,
-                    color = colors.text,
-                    fontSize = if (isExpressive) 23.sp else 21.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = if (metadataAlignment == Alignment.Start) TextAlign.Start else TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                    Spacer(Modifier.height(5.dp))
-                    Text(artist, color = colors.muted, fontSize = 13.sp, textAlign = if (metadataAlignment == Alignment.Start) TextAlign.Start else TextAlign.Center)
-                }
-                Spacer(Modifier.height(18.dp))
-
-                Slider(
-                    value = (if (isScrubbing) scrubPosition else positionMs).coerceIn(0f, durationMs.coerceAtLeast(1f)),
-                    onValueChange = {
-                        if (!isScrubbing) onScrubStart()
-                        onScrub(it)
-                    },
-                    onValueChangeFinished = onScrubEnd,
-                    valueRange = 0f..durationMs.coerceAtLeast(1f),
-                    enabled = hasTrack && player != null && durationMs > 0f
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(if (isScrubbing) scrubPosition else positionMs), color = colors.muted, fontSize = 11.sp)
-                    Text(formatTime(durationMs), color = colors.muted, fontSize = 11.sp)
-                }
-                Spacer(Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
-                        Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать", tint = if (isShuffle) colors.primary else colors.muted)
-                    }
-                    IconButton(onClick = onPrevious, enabled = hasTrack) {
-                        Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = colors.text, modifier = Modifier.size(31.dp))
-                    }
-                    Surface(
-                        shape = if (isExpressive) RoundedCornerShape(24.dp, 35.dp, 24.dp, 35.dp) else CircleShape,
-                        color = colors.primary,
-                        modifier = Modifier
-                            .size(if (isExpressive) 76.dp else 70.dp)
-                            .graphicsLayer { scaleX = playScale; scaleY = playScale }
-                            .clickable(enabled = hasTrack, onClick = onTogglePlay)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (isPlaying) "Пауза" else "Воспроизвести",
-                                tint = colors.onPrimary,
-                                modifier = Modifier.size(39.dp)
-                            )
-                        }
-                    }
-                    IconButton(onClick = onNext, enabled = hasTrack) {
-                        Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = colors.text, modifier = Modifier.size(31.dp))
-                    }
-                    IconButton(onClick = onToggleRepeat, enabled = hasTrack) {
-                        Icon(Icons.Filled.Repeat, contentDescription = "Повторять очередь", tint = if (repeatMode == Player.REPEAT_MODE_ALL) colors.primary else colors.muted)
-                    }
-                }
-                Text(
-                    when {
-                        !hasTrack -> "Выбери трек"
-                        isPlaying -> "Нажми, чтобы поставить на паузу"
-                        else -> "Нажми, чтобы продолжить"
-                    },
-                    color = colors.muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 3.dp)
-                )
+            IconButton(onClick = onOpenQueue, enabled = queue.isNotEmpty()) {
+                Icon(Icons.Filled.QueueMusic, contentDescription = "Открыть очередь", tint = colors.primary)
             }
         }
 
-        Spacer(Modifier.height(15.dp))
-        Button(
-            onClick = onPickAudio,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text),
-            border = BorderStroke(1.dp, colors.border),
-            shape = if (isExpressive) RoundedCornerShape(22.dp, 30.dp, 22.dp, 30.dp) else RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth().height(58.dp)
-        ) {
-            Icon(Icons.Filled.FolderOpen, contentDescription = null)
-            Spacer(Modifier.width(10.dp))
-            Text("Добавить аудиофайлы", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth(coverWidth).height(coverHeight).clip(coverShape)
+            .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
+            contentAlignment = Alignment.Center) {
+            if (artworkUri != null) AsyncImage(
+                model = artworkUri, contentDescription = "Обложка альбома",
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+            ) else Icon(Icons.Filled.Album, contentDescription = null,
+                tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(66.dp))
         }
-        Spacer(Modifier.height(13.dp))
-        Text(
-            if (hasTrack) "Локальное воспроизведение · интернет не нужен" else "Выбирай музыку с устройства — без регистрации и подписки",
-            color = colors.muted,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center
+
+        Spacer(Modifier.height(22.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalAlignment = Alignment.Start) {
+            Text(title, color = colors.text, fontSize = 23.sp, lineHeight = 28.sp,
+                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(artist, color = colors.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(14.dp))
+        Slider(
+            value = (if (isScrubbing) scrubPosition else positionMs).coerceIn(0f, durationMs.coerceAtLeast(1f)),
+            onValueChange = { if (!isScrubbing) onScrubStart(); onScrub(it) },
+            onValueChangeFinished = onScrubEnd,
+            valueRange = 0f..durationMs.coerceAtLeast(1f),
+            enabled = hasTrack && player != null && durationMs > 0f
         )
-        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(if (isScrubbing) scrubPosition else positionMs), color = colors.muted, fontSize = 11.sp)
+            Text(formatTime(durationMs), color = colors.muted, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
+                Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать", tint = if (isShuffle) colors.primary else colors.muted)
+            }
+            IconButton(onClick = onPrevious, enabled = hasTrack) {
+                Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = colors.text, modifier = Modifier.size(30.dp))
+            }
+            Surface(
+                shape = if (expressive) RoundedCornerShape(20.dp, 30.dp, 20.dp, 30.dp) else CircleShape,
+                color = colors.primary,
+                modifier = Modifier.size(68.dp).graphicsLayer { scaleX = playScale; scaleY = playScale }
+                    .clickable(enabled = hasTrack, onClick = onTogglePlay)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Пауза" else "Воспроизвести",
+                        tint = colors.onPrimary, modifier = Modifier.size(36.dp))
+                }
+            }
+            IconButton(onClick = onNext, enabled = hasTrack) {
+                Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = colors.text, modifier = Modifier.size(30.dp))
+            }
+            IconButton(onClick = onToggleRepeat, enabled = hasTrack) {
+                Icon(Icons.Filled.Repeat, contentDescription = "Повторять очередь", tint = if (repeatMode == Player.REPEAT_MODE_ALL) colors.primary else colors.muted)
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Далее", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("${upcoming.size} следующих трека", color = colors.muted, fontSize = 10.sp)
+            }
+            Text("Вся очередь", color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenQueue).padding(horizontal = 8.dp, vertical = 7.dp))
+        }
+        if (upcoming.isEmpty()) {
+            Text(if (queue.isEmpty()) "Очередь пуста. Добавь музыку с устройства." else "Это последний трек в очереди.",
+                color = colors.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 14.dp))
+        } else {
+            upcoming.forEachIndexed { order, index ->
+                val track = queue[index]
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { onPlayQueueItem(index) }
+                    .padding(horizontal = 5.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${order + 1}", color = colors.muted, fontSize = 11.sp, modifier = Modifier.width(23.dp))
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceStrong), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.muted)
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.45f)))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onPickAudio, modifier = Modifier.fillMaxWidth().height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text),
+            border = BorderStroke(1.dp, colors.border), shape = RoundedCornerShape(16.dp)) {
+            Icon(Icons.Filled.FolderOpen, contentDescription = null)
+            Spacer(Modifier.width(9.dp))
+            Text("Добавить музыку")
+        }
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -2464,6 +2444,10 @@ private fun SettingsScreen(
     artworkOverride: ArtworkShape,
     densityOverride: DensityChoice,
     energySaver: Boolean,
+    downloadWifiOnly: Boolean,
+    keepScreenOn: Boolean,
+    onDownloadWifiOnlyChange: (Boolean) -> Unit,
+    onKeepScreenOnChange: (Boolean) -> Unit,
     onOpenSpotify: () -> Unit,
     onOpenExternalService: (String) -> Unit,
     onCustomPaletteChange: (String, String, String, Int) -> Unit,
@@ -2479,7 +2463,6 @@ private fun SettingsScreen(
     var customCornerRadiusInput by remember(customCornerRadiusDp) { mutableFloatStateOf(customCornerRadiusDp.toFloat()) }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
-    var wifiOnly by remember { mutableStateOf(true) }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
@@ -2620,6 +2603,26 @@ private fun SettingsScreen(
         )
 
         Spacer(Modifier.height(17.dp))
+        Text("Поведение приложения", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
+            Column(Modifier.padding(horizontal = 13.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Не выключать экран", color = colors.text, fontWeight = FontWeight.SemiBold)
+                        Text("Пока Glitchik открыт на переднем плане", color = colors.muted, fontSize = 10.sp)
+                    }
+                    Switch(checked = keepScreenOn, onCheckedChange = onKeepScreenOnChange)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Загружать только по Wi-Fi", color = colors.text, fontWeight = FontWeight.SemiBold)
+                        Text("Настройка влияет на следующие загрузки файлов", color = colors.muted, fontSize = 10.sp)
+                    }
+                    Switch(checked = downloadWifiOnly, onCheckedChange = onDownloadWifiOnlyChange)
+                }
+            }
+        }
+        Spacer(Modifier.height(17.dp))
         Text("Экономия энергии", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -2678,7 +2681,7 @@ private fun SettingsScreen(
         Spacer(Modifier.height(20.dp))
         Text("Spotify", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Spotify открывается в официальном приложении. Его каталоги, реклама, подписка, фоновое воспроизведение и офлайн-функции остаются под контролем Spotify. Встроенная привязка Spotify Platform в этой сборке отключена.",
+            "Spotify открывается в официальном приложении. Это не вход в аккаунт Glitchik и не подключение Spotify API. Встроенная привязка Spotify Platform в этой сборке отключена по правилам допуска Spotify для несовершеннолетних пользователей.",
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(8.dp))
@@ -2752,7 +2755,7 @@ private fun SettingsScreen(
             )
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = wifiOnly, onCheckedChange = { wifiOnly = it })
+            Checkbox(checked = downloadWifiOnly, onCheckedChange = onDownloadWifiOnlyChange)
             Column(modifier = Modifier.weight(1f)) {
                 Text("Только Wi-Fi", color = colors.text, fontSize = 12.sp)
                 Text("Рекомендуется для больших файлов", color = colors.muted, fontSize = 10.sp)
@@ -2763,7 +2766,7 @@ private fun SettingsScreen(
             Text("У меня есть право скачать и хранить этот файл", color = colors.muted, fontSize = 11.sp)
         }
         Button(
-            onClick = { onDownloadUrl(directMediaUrl.trim(), wifiOnly) },
+            onClick = { onDownloadUrl(directMediaUrl.trim(), downloadWifiOnly) },
             enabled = confirmsRights && directMediaUrl.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
