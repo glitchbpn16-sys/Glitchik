@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4 — Configurable mini-player dock
+
+- Added top, bottom, left and right mini-player positions.
+- Added a dedicated vertical side dock for left/right placement with Blobby, play/pause, search and progress.
+- Reserved the selected dock edge so screen content remains readable and scrollable.
+- Persisted the selected position in Preferences DataStore and theme JSON import/export; older themes continue to default to bottom.
+- Added an Android instrumentation test for side-dock placement.
+- Bumped app version to 0.9.4 (versionCode 16).
+
 ## 0.9.3 — Component-level UI builder
 
 - Added independent Liquid Glass / Material 3 Expressive overrides for the full-screen player, mini-player, bottom navigation, and content cards/panels.

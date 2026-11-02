@@ -1,6 +1,7 @@
 package com.glitchik.app
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,5 +41,17 @@ class DesignProfileCardTapTest {
         }
         composeRule.waitForIdle()
         kodaCard.assertTextContains("Активен целиком")
+    }
+
+    @Test
+    fun miniPlayerDockMovesToSideWhenSelected() {
+        composeRule.onNodeWithText("Настройки").performClick()
+
+        val positionSection = composeRule.onNodeWithText("Расположение мини-плеера")
+        positionSection.performScrollTo()
+        composeRule.onNodeWithText("Слева").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mini-player-left").assertExists()
     }
 }
