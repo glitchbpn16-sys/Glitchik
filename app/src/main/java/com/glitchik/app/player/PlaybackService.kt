@@ -18,13 +18,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Owns the one playback engine for the app.
- *
- * The service stores only a local playlist snapshot (content:// or file:// URIs),
- * the current index/position, and repeat/shuffle settings. It never stores audio
- * bytes or remote streaming-service URLs.
- */
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -34,19 +28,14 @@ class PlaybackService : MediaSessionService() {
         override fun run() {
             val activePlayer = player ?: return
             persistPlaybackState(activePlayer)
-            if (activePlayer.isPlaying) {
-                checkpointHandler.postDelayed(this, CHECKPOINT_INTERVAL_MS)
-            }
+            if (activePlayer.isPlaying) checkpointHandler.postDelayed(this, CHECKPOINT_INTERVAL_MS)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
-            // ExoPlayer acquires the local playback wake lock only while needed.
-            // Audio focus is handled by ExoPlayer through setAudioAttributes below.
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
             .apply {
@@ -75,7 +64,6 @@ class PlaybackService : MediaSessionService() {
 
         player = exoPlayer
         val callback = object : MediaSession.Callback {
-            @OptIn(UnstableApi::class)
             override fun onPlaybackResumption(
                 mediaSession: MediaSession,
                 controller: MediaSession.ControllerInfo,
@@ -85,20 +73,12 @@ class PlaybackService : MediaSessionService() {
                 val items = saved.mediaItems
                 if (items.isEmpty()) {
                     return Futures.immediateFuture(
-                        MediaSession.MediaItemsWithStartPosition(
-                            emptyList(),
-                            C.INDEX_UNSET,
-                            C.TIME_UNSET
-                        )
+                        MediaSession.MediaItemsWithStartPosition(emptyList(), C.INDEX_UNSET, C.TIME_UNSET)
                     )
                 }
-
                 exoPlayer.shuffleModeEnabled = saved.shuffleEnabled
                 exoPlayer.repeatMode = saved.repeatMode
                 exoPlayer.setPlaybackSpeed(saved.playbackSpeed)
-
-                // The System UI may first ask only for the item to display after
-                // boot. When the user explicitly presses Resume, restore the queue.
                 val result = if (isForPlayback) {
                     MediaSession.MediaItemsWithStartPosition(
                         items,
@@ -107,19 +87,13 @@ class PlaybackService : MediaSessionService() {
                     )
                 } else {
                     val current = items[saved.startIndex.coerceIn(items.indices)]
-                    MediaSession.MediaItemsWithStartPosition(
-                        listOf(current),
-                        0,
-                        C.TIME_UNSET
-                    )
+                    MediaSession.MediaItemsWithStartPosition(listOf(current), 0, C.TIME_UNSET)
                 }
                 return Futures.immediateFuture(result)
             }
         }
 
-        mediaSession = MediaSession.Builder(this, exoPlayer)
-            .setCallback(callback)
-            .build()
+        mediaSession = MediaSession.Builder(this, exoPlayer).setCallback(callback).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -127,7 +101,6 @@ class PlaybackService : MediaSessionService() {
     private fun persistPlaybackState(activePlayer: Player) {
         val queue = JSONArray()
         var allItemsAreLocal = true
-
         for (index in 0 until activePlayer.mediaItemCount) {
             val item = activePlayer.getMediaItemAt(index)
             val uri = item.localConfiguration?.uri
@@ -145,7 +118,6 @@ class PlaybackService : MediaSessionService() {
             )
         }
 
-        // Never persist a mixed or remote-service queue for playback resumption.
         val safeQueue = if (allItemsAreLocal) queue.toString() else "[]"
         getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -185,7 +157,6 @@ class PlaybackService : MediaSessionService() {
         const val KEY_SHUFFLE = "shuffle_enabled"
         const val KEY_REPEAT = "repeat_mode"
         const val KEY_PLAYBACK_SPEED = "playback_speed"
-
         private const val CHECKPOINT_INTERVAL_MS = 5_000L
         private const val MAX_RESTORED_ITEMS = 2_000
 
@@ -201,7 +172,6 @@ class PlaybackService : MediaSessionService() {
                         val uri = runCatching { Uri.parse(entry.optString("uri")) }.getOrNull() ?: continue
                         val scheme = uri.scheme?.lowercase()
                         if (scheme != "content" && scheme != "file") continue
-
                         val title = entry.optString("title").ifBlank { "Аудиофайл" }
                         val artist = entry.optString("artist").ifBlank { "Локальный файл" }
                         add(
@@ -209,23 +179,18 @@ class PlaybackService : MediaSessionService() {
                                 .setMediaId(uri.toString())
                                 .setUri(uri)
                                 .setMediaMetadata(
-                                    MediaMetadata.Builder()
-                                        .setTitle(title)
-                                        .setArtist(artist)
-                                        .build()
+                                    MediaMetadata.Builder().setTitle(title).setArtist(artist).build()
                                 )
                                 .build()
                         )
                     }
                 }
             }.getOrDefault(emptyList())
-
             val requestedIndex = prefs.getInt(KEY_CURRENT_INDEX, 0)
             val safeIndex = if (restoredItems.isEmpty()) 0 else requestedIndex.coerceIn(restoredItems.indices)
             val repeat = prefs.getInt(KEY_REPEAT, Player.REPEAT_MODE_OFF)
                 .takeIf { it in Player.REPEAT_MODE_OFF..Player.REPEAT_MODE_ALL }
                 ?: Player.REPEAT_MODE_OFF
-
             return SavedPlaybackState(
                 mediaItems = restoredItems,
                 startIndex = safeIndex,
