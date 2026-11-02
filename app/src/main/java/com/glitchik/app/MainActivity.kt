@@ -1857,6 +1857,10 @@ private fun GlitchikApp(
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var collapseScrollPx by remember { mutableFloatStateOf(0f) }
+    androidx.activity.compose.BackHandler(enabled = selectedTab != AppTab.HOME) {
+        selectedTab = AppTab.HOME
+        collapseScrollPx = 0f
+    }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val maxCollapsePx = with(density) { 72.dp.toPx() }
     val scrollConnection = remember(maxCollapsePx) {
