@@ -149,7 +149,7 @@ object ArchiveMediaRepository {
     fun isSupportedLicense(raw: String): Boolean {
         val value = raw.trim().lowercase(Locale.ROOT)
         val cc = Regex(
-            """https?://creativecommons\\.org/licenses/(by|by-sa|by-nc|by-nc-sa|by-nd|by-nc-nd)/[0-9]+(\\.[0-9]+)?/?"""
+            """https?://creativecommons\.org/licenses/(by|by-sa|by-nc|by-nc-sa|by-nd|by-nc-nd)/[0-9]+(\.[0-9]+)?/?"""
         )
         return cc.matches(value) ||
             value.startsWith("https://creativecommons.org/publicdomain/zero/1.0") ||
@@ -246,7 +246,7 @@ data class SponsorBlockSegment(
 /** Read-only SponsorBlock companion. It never submits segments or votes. */
 object SponsorBlockRepository {
     private val idPatterns = listOf(
-        Regex("""(?:youtu\\.be/)([A-Za-z0-9_-]{11})"""),
+        Regex("""(?:youtu\.be/)([A-Za-z0-9_-]{11})"""),
         Regex("""[?&]v=([A-Za-z0-9_-]{11})"""),
         Regex("""/shorts/([A-Za-z0-9_-]{11})"""),
         Regex("""/embed/([A-Za-z0-9_-]{11})""")
