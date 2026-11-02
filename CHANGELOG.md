@@ -9,10 +9,17 @@
 
 ## Unreleased
 
+- Added user-authorised direct HTTPS audio-stream playback for standalone audio files and internet-radio endpoints. The app does not download, cache for offline listening, or persist these remote URLs.
+- Added playback-speed persistence and Media3 playback resumption for local queues, including current position, repeat and shuffle. Resumption is an explicit user action; playback is not auto-started on app launch.
+- Added repeat-one mode and a speed control from 0.75× to 2×.
+- Disabled Android automatic app-data backup because the local library contains device-specific content URIs; themes remain transferable by explicit JSON export/import.
+- Added draft privacy, terms, copyright/complaint-handling, dependency-notice and release-compliance documents. They must be completed and reviewed before public distribution.
+
 - Rebuilt the immersive now-playing screen as a conventional music player: clean album artwork without the mascot overlay, readable track metadata, seek bar, transport controls, and a visible upcoming-track preview.
 - Added direct queue access from the player; selecting a listed track starts it, and the queue action opens the full library/queue view.
 - Added Settings as a bottom-navigation destination so the screen is discoverable without relying only on the header gear.
 - Persisted the Wi-Fi-only download choice in Preferences DataStore; it now controls actual DownloadManager requests and survives restarts.
+- Added an online-only direct HTTPS audio-stream input for sources that permit third-party playback; those URLs are not written to the local Room library or playback-resume snapshot.
 - Added a persistent keep-screen-on option that applies Android's window flag only while Glitchik is in the foreground.
 - Kept Spotify Platform OAuth disabled for this teen build; service shortcuts are explicitly identified as external handoffs, not authenticated integrations.
 
