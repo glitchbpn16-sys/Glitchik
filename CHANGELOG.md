@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1 — Expanded Design Studio
+
+- Expanded the built-in theme library from 13 to 28 independent profiles.
+- Added app-inspired styles for ChatGPT, Gmail, Google Calendar, Canva, Adobe, AI Voice Generator, OpenArt, Picsart, Code, Test Android Apps, Mobile App Builder, Ramus, GitHub, Figma and OpenAI Platform; the existing Spotify-inspired profile remains available.
+- Added distinct light and dark Material color schemes with correct surface contrast for light themes.
+- Added dedicated panel treatments, geometry, border language, navigation shape, artwork composition and player layout tokens to the new profiles.
+- Added search/filter to Design Studio so the larger profile collection remains usable on a phone.
+- Made ambient Liquid Glass / Expressive colour glows follow the selected profile's own accent palette.
+- Added the original Glitchik launcher icon and explicit Android data-extraction rules.
+- Replaced Kotlin's opt-in marker with AndroidX @OptIn for Media3 unstable APIs after the previous Android Lint report identified 10 opt-in errors.
+- Bumped app version to 0.9.1 (versionCode 13).
+
 ## 0.9.0 — Online + local playback
 
 - Added a dedicated Online destination with an open-media catalogue based on Internet Archive search and item metadata.
@@ -9,9 +21,9 @@
 - Added a read-only SponsorBlock companion with SHA-256-prefix lookup, segment categories/timestamps/votes and official YouTube timestamp handoff.
 - Added attribution for SponsorBlock contributors and documented CC BY-NC-SA 4.0 requirements.
 - Improved the Home screen to expose online and local-library playback as first-class destinations.
-- Bumped app version to 0.9.0 (versionCode 12).
 
 ## 0.8.2
+
 - Added a quick-access launcher section for external services; shortcuts are not account connections.
 - Added Android Lint to the CI verification pipeline.
 - Improved external-volume music scanning and import error handling.
@@ -19,6 +31,7 @@
 - Removed the generic arbitrary-URL downloader; 0.9.0 adds only a narrow open-licence archive download flow.
 
 ## Earlier development
+
 - Rebuilt the full-screen player, queue, repeat and speed controls.
 - Added Room-backed local library, MediaStore scan and document picker.
 - Added Preferences DataStore, Energy Saver, Material 3 Expressive and Liquid Glass design presets.
