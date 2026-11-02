@@ -18,6 +18,17 @@ This checklist is a release gate, not a guarantee that no complaint or legal act
 - [ ] Clearing the Glitchik library does not delete original audio files.
 - [ ] A moved, deleted or revoked file is handled gracefully.
 
+## Online catalogue, video and downloads
+- [ ] Search results show the archive source and the detected CC/PD licence metadata.
+- [ ] Check the archive item's rights page and the exact file's terms before every download or redistribution.
+- [ ] Download URLs are restricted to direct HTTPS archive.org download endpoints and supported media extensions.
+- [ ] Wi-Fi-only mode, size limits, DownloadManager notifications, failure paths and existing-file behaviour are tested.
+- [ ] Online audio joins the Media3 queue without being written to Room or offline playback-resumption storage.
+- [ ] Local files and online tracks both support seek, next/previous, shuffle, repeat, speed and background audio where supported.
+- [ ] Video playback, orientation, controls, lifecycle release and screen-on handling are tested.
+- [ ] SponsorBlock only makes read-only lookups, uses hash-prefix privacy, displays attribution, and does not submit segments/votes or claim to remove YouTube ads.
+- [ ] SponsorBlock CC BY-NC-SA 4.0 terms are reviewed for the actual distribution model.
+
 ## Copyright, provider and branding
 - [ ] Every bundled audio/image/font/icon asset has a licence or documented permission.
 - [ ] Album art comes from user files or a source with appropriate rights; no third-party app artwork is copied.
