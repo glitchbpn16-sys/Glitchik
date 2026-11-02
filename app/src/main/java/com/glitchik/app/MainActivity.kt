@@ -2701,6 +2701,28 @@ private fun SettingsScreen(
         ServiceLinkTile("Steam", "Профиль и игровые функции · не источник аудио", "https://steamcommunity.com/", colors, onOpenExternalService)
         ServiceLinkTile("Telegram", "Официальный Telegram · TDLib/аккаунтная интеграция не подключена", "https://web.telegram.org/", colors, onOpenExternalService)
 
+        Spacer(Modifier.height(20.dp))
+        Text("Быстрый доступ к инструментам", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Это ярлыки для открытия официальных приложений и сайтов. Они не подключают аккаунты и не передают данные Glitchik в эти сервисы. Для настоящей синхронизации нужны отдельные официальные API и OAuth-разрешения.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(9.dp))
+        ServiceLinkTile("ChatGPT · Рассуждение / Deep Research / Учёба", "Открывает ChatGPT; режимы доступны внутри самого ChatGPT и не встраиваются в плеер", "https://chatgpt.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Gmail", "Официальная почта Google · пока только переход, без чтения писем из Glitchik", "https://mail.google.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Google Calendar", "Официальный календарь Google · без доступа к событиям из Glitchik", "https://calendar.google.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Canva", "Открыть редактор Canva", "https://www.canva.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Adobe Creative Cloud", "Открыть веб-сервисы Adobe", "https://www.adobe.com/creativecloud.html", colors, onOpenExternalService)
+        ServiceLinkTile("AI Voice Generator", "Справка по официальному API синтеза речи OpenAI; генератор не встроен в приложение", "https://platform.openai.com/docs/guides/text-to-speech", colors, onOpenExternalService)
+        ServiceLinkTile("OpenArt", "Открыть инструменты OpenArt", "https://openart.ai/", colors, onOpenExternalService)
+        ServiceLinkTile("Picsart", "Открыть инструменты Picsart", "https://picsart.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Code · GitHub", "Репозиторий, код и совместная разработка", "https://github.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Test Android Apps · Ramus", "Открыть Android-эмулятор и сервис тестирования", "https://ramus.dev/", colors, onOpenExternalService)
+        ServiceLinkTile("Mobile App Builder · Adalo", "Открыть веб-конструктор приложений; это внешний сервис, не встроенный конструктор", "https://www.adalo.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Spotify", "Официальный Spotify; воспроизведение и аккаунт остаются под контролем Spotify", "https://open.spotify.com/", colors, onOpenExternalService)
+        ServiceLinkTile("Figma", "Открыть редактор интерфейсов Figma", "https://www.figma.com/", colors, onOpenExternalService)
+        ServiceLinkTile("OpenAI Platform", "Документация и настройки разработчика; API-ключ нужно создавать отдельно", "https://platform.openai.com/", colors, onOpenExternalService)
+
         Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
