@@ -921,6 +921,7 @@ private fun GlitchikApp(
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
                             colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
@@ -1770,6 +1771,7 @@ private fun MiniPlayerRail(
     artworkUri: Uri?,
     isPlaying: Boolean,
     hasTrack: Boolean,
+    progressFraction: Float,
     colors: GlitchPalette,
     onOpen: () -> Unit,
     onTogglePlay: () -> Unit
@@ -1814,7 +1816,7 @@ private fun MiniPlayerRail(
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Box(
-                    Modifier.fillMaxWidth().fillMaxHeight(0.6f).clip(CircleShape)
+                    Modifier.fillMaxWidth().fillMaxHeight(progressFraction.coerceIn(0f, 1f)).clip(CircleShape)
                         .background(Brush.verticalGradient(listOf(colors.secondary, colors.primary)))
                 )
             }
