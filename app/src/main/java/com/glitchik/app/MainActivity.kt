@@ -1017,6 +1017,7 @@ private fun GlitchikApp(
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
                             colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
