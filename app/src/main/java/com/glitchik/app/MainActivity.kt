@@ -123,6 +123,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -931,8 +932,7 @@ class MainActivity : ComponentActivity() {
         )
         val controller = controllerState.value
         if (controller == null) {
-            pendingTracks = pendingTracks + stream
-            Toast.makeText(this, "Плеер ещё запускается. Поток добавлен в ожидание.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Плеер ещё запускается. Попробуй воспроизвести поток ещё раз.", Toast.LENGTH_LONG).show()
             return
         }
 
@@ -1431,6 +1431,13 @@ private fun GlitchikApp(
                 override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
                 override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
                     playbackSpeed = playbackParameters.speed
+                }
+                override fun onPlayerError(error: PlaybackException) {
+                    Toast.makeText(
+                        context,
+                        "Не удалось воспроизвести аудио. Проверь прямую ссылку, доступность и разрешение источника.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
             activePlayer.addListener(listener)
