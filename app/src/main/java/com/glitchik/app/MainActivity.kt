@@ -685,16 +685,32 @@ private fun applyDesignTokens(
     customCornerRadiusDp: Int
 ): GlitchPalette {
     val surfaces = when (surfaceTreatment) {
-        SurfaceTreatment.GLASS -> Triple(
-            Color.White.copy(alpha = 0.075f),
-            Color.White.copy(alpha = 0.15f),
-            Color.White.copy(alpha = 0.23f)
-        )
-        SurfaceTreatment.SOFT -> Triple(
-            base.surfaceStrong.copy(alpha = 0.62f),
-            base.surfaceStrong.copy(alpha = 0.84f),
-            base.border.copy(alpha = 0.65f)
-        )
+        SurfaceTreatment.GLASS -> if (base.isLightTheme) {
+            Triple(
+                Color.White.copy(alpha = 0.72f),
+                Color.White.copy(alpha = 0.94f),
+                Color.Black.copy(alpha = 0.09f)
+            )
+        } else {
+            Triple(
+                Color.White.copy(alpha = 0.075f),
+                Color.White.copy(alpha = 0.15f),
+                Color.White.copy(alpha = 0.23f)
+            )
+        }
+        SurfaceTreatment.SOFT -> if (base.isLightTheme) {
+            Triple(
+                base.surface.copy(alpha = 0.90f),
+                base.surfaceStrong.copy(alpha = 0.98f),
+                base.border.copy(alpha = 0.90f)
+            )
+        } else {
+            Triple(
+                base.surfaceStrong.copy(alpha = 0.62f),
+                base.surfaceStrong.copy(alpha = 0.84f),
+                base.border.copy(alpha = 0.65f)
+            )
+        }
         SurfaceTreatment.SOLID -> Triple(
             base.surfaceStrong.copy(alpha = 0.96f),
             base.surfaceStrong,
@@ -1671,16 +1687,27 @@ private fun GlitchikApp(
             if (visualPreset == VisualPreset.LIQUID_GLASS) {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(colors.primary.copy(alpha = 0.24f), colors.secondary.copy(alpha = 0.10f), Color.Transparent)
+                            ),
+                            CircleShape
+                        )
                 )
                 Box(
                     Modifier.align(Alignment.BottomStart).offset(x = (-115).dp, y = 65.dp).size(280.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x4463458F), Color.Transparent)), CircleShape)
+                        .background(
+                            Brush.radialGradient(listOf(colors.secondary.copy(alpha = 0.17f), Color.Transparent)),
+                            CircleShape
+                        )
                 )
             } else {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 105.dp, y = (-105).dp).size(260.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x557653B4), Color.Transparent)), CircleShape)
+                        .background(
+                            Brush.radialGradient(listOf(colors.primary.copy(alpha = 0.18f), colors.secondary.copy(alpha = 0.07f), Color.Transparent)),
+                            CircleShape
+                        )
                 )
             }
 
@@ -3188,6 +3215,11 @@ private fun SettingsScreen(
     var customCornerRadiusInput by remember(customCornerRadiusDp) { mutableFloatStateOf(customCornerRadiusDp.toFloat()) }
     var directStreamUrl by remember { mutableStateOf("") }
     var confirmsStreamRights by remember { mutableStateOf(false) }
+    var profileSearch by remember { mutableStateOf("") }
+    val visibleProfiles = DesignProfile.entries.filter { profile ->
+        profile.title.contains(profileSearch.trim(), ignoreCase = true) ||
+            profile.description.contains(profileSearch.trim(), ignoreCase = true)
+    }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
@@ -3205,11 +3237,37 @@ private fun SettingsScreen(
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(11.dp))
-        DesignProfile.entries.forEach { profile ->
-            DesignProfileCard(profile = profile, selected = designProfile == profile) {
-                onDesignProfileSelected(profile)
+        OutlinedTextField(
+            value = profileSearch,
+            onValueChange = { profileSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Найти стиль или приложение") },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            shape = RoundedCornerShape(18.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = colors.text,
+                unfocusedTextColor = colors.text,
+                focusedBorderColor = colors.primary,
+                unfocusedBorderColor = colors.border,
+                focusedLabelColor = colors.primary,
+                unfocusedLabelColor = colors.muted
+            )
+        )
+        Text(
+            "${visibleProfiles.size} из ${DesignProfile.entries.size} стилей",
+            color = colors.muted,
+            fontSize = 10.sp
+        )
+        if (visibleProfiles.isEmpty()) {
+            Text("Подходящего стиля не найдено.", color = colors.muted, fontSize = 12.sp)
+        } else {
+            visibleProfiles.forEach { profile ->
+                DesignProfileCard(profile = profile, selected = designProfile == profile) {
+                    onDesignProfileSelected(profile)
+                }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
 
         Spacer(Modifier.height(10.dp))
