@@ -1719,7 +1719,7 @@ private fun SearchScreen(
 ) {
     val matches = remember(queue, query) {
         queue.mapIndexed { index, track -> index to track }.filter { (_, track) ->
-            query.isBlank() || track.title.contains(query.trim(), ignoreCase = true) || track.artist.contains(query.trim(), ignoreCase = true)
+            query.isBlank() || track.title.contains(query.trim(), ignoreCase = true) || track.artist.contains(query.trim(), ignoreCase = true) || track.album.orEmpty().contains(query.trim(), ignoreCase = true)
         }
     }
 
