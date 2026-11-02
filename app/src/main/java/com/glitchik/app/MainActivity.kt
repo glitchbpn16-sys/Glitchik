@@ -712,6 +712,7 @@ class MainActivity : ComponentActivity() {
 private fun GlitchikApp(
     player: Player?,
     queue: List<TrackEntry>,
+    library: List<TrackEntry>,
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
@@ -721,6 +722,8 @@ private fun GlitchikApp(
     onDownloadUrl: (String, Boolean) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
+    onPlayLibraryItem: (Int) -> Unit,
+    onScanLibrary: () -> Unit,
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
@@ -782,6 +785,7 @@ private fun GlitchikApp(
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPosition by remember { mutableFloatStateOf(0f) }
     val hasTrack = (player?.mediaItemCount ?: 0) > 0
+    val libraryCurrentIndex = library.indexOfFirst { it.uri == player?.currentMediaItem?.localConfiguration?.uri }
 
     fun syncPlayerDetails() {
         val activePlayer = player ?: return
@@ -864,9 +868,8 @@ private fun GlitchikApp(
                             collapseProgress = collapseProgress,
                             colors = colors,
                             preset = visualPreset,
+                            artworkUri = artworkUri,
                             onOpen = { selectedTab = AppTab.NOW_PLAYING; collapseScrollPx = 0f },
-                            onOpenSearch = { selectedTab = AppTab.SEARCH; collapseScrollPx = 0f },
-                            onMascotSpeak = onMascotSpeak,
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                         NavigationBar(
@@ -874,9 +877,11 @@ private fun GlitchikApp(
                             contentColor = colors.text,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.YOUTUBE).forEach { tab ->
+                            listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.SEARCH, AppTab.YOUTUBE).forEach { tab ->
                                 NavigationBarItem(
-                                    selected = selectedTab == tab || (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME),
+                                    selected = selectedTab == tab ||
+                                        (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
+                                        (selectedTab == AppTab.QUEUE && tab == AppTab.LIBRARY),
                                     onClick = { selectedTab = tab; collapseScrollPx = 0f },
                                     icon = {
                                         Icon(
@@ -885,6 +890,7 @@ private fun GlitchikApp(
                                                 AppTab.NOW_PLAYING -> Icons.Filled.Album
                                                 AppTab.SEARCH -> Icons.Filled.Search
                                                 AppTab.LIBRARY -> Icons.Filled.LibraryMusic
+                                                AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
                                                 AppTab.YOUTUBE -> Icons.Filled.PlayCircle
                                             },
@@ -909,18 +915,20 @@ private fun GlitchikApp(
                     Header(
                         colors = colors,
                         preset = visualPreset,
+                        queueCount = queue.size,
+                        onQueueClick = { selectedTab = AppTab.QUEUE; collapseScrollPx = 0f },
                         isSettings = selectedTab == AppTab.SETTINGS,
                         onSettingsClick = {
                             selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
                             collapseScrollPx = 0f
                         }
                     )
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(10.dp))
                     when (selectedTab) {
                         AppTab.HOME -> HomeScreen(
-                            modifier = Modifier.weight(1f), queue = queue,
-                            currentIndex = currentIndex, colors = colors, preset = visualPreset,
-                            onPlay = onPlayQueueItem, onAdd = onAddAudio,
+                            modifier = Modifier.weight(1f), queue = library,
+                            currentIndex = libraryCurrentIndex, colors = colors, preset = visualPreset,
+                            onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary,
                             onOpenPlayer = { selectedTab = AppTab.NOW_PLAYING },
                             onMascotSpeak = onMascotSpeak
                         )
@@ -943,19 +951,25 @@ private fun GlitchikApp(
                             onMascotSpeak = onMascotSpeak
                         )
                         AppTab.SEARCH -> SearchScreen(
-                            modifier = Modifier.weight(1f), queue = queue,
+                            modifier = Modifier.weight(1f), queue = library,
                             query = searchQuery, onQueryChange = { searchQuery = it },
-                            colors = colors, preset = visualPreset, onPlay = onPlayQueueItem, onAdd = onAddAudio
+                            colors = colors, preset = visualPreset, onPlay = onPlayLibraryItem, onAdd = onAddAudio
                         )
                         AppTab.YOUTUBE -> YoutubeScreen(
                             modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
                             onSearch = onOpenYoutubeSearch, onMascotSpeak = onMascotSpeak
                         )
-                        AppTab.LIBRARY -> QueueScreen(
+                        AppTab.LIBRARY -> LibraryScreen(
+                            modifier = Modifier.weight(1f), tracks = library,
+                            currentUri = player?.currentMediaItem?.localConfiguration?.uri,
+                            colors = colors, preset = visualPreset,
+                            onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary
+                        )
+                        AppTab.QUEUE -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
                             currentIndex = currentIndex, colors = colors, preset = visualPreset,
                             onPlay = onPlayQueueItem, onAdd = onAddAudio, onClear = onClearQueue,
-                            title = "Медиатека"
+                            title = "Очередь воспроизведения"
                         )
                         AppTab.SETTINGS -> SettingsScreen(
                             modifier = Modifier.weight(1f), colors = colors,
