@@ -1333,6 +1333,7 @@ private fun GlitchikApp(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
+                    if (selectedTab != AppTab.NOW_PLAYING) {
                     val navHorizontalInset = when (colors.navigationStyle) {
                         NavigationStyle.AUTO -> 12.dp
                         NavigationStyle.FLOATING_PILL -> 12.dp
@@ -1376,6 +1377,7 @@ private fun GlitchikApp(
                             )
                         }
                     }
+                    }
                 }
             ) { innerPadding ->
                 Box(Modifier.fillMaxSize()) {
@@ -1383,24 +1385,26 @@ private fun GlitchikApp(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
-                            .padding(horizontal = 20.dp)
+                            .padding(horizontal = if (selectedTab == AppTab.NOW_PLAYING) 12.dp else 20.dp)
                             .nestedScroll(scrollConnection)
                     ) {
-                    Header(
-                        colors = colors,
-                        preset = visualPreset,
-                        isSettings = selectedTab == AppTab.SETTINGS,
-                        isYoutube = selectedTab == AppTab.YOUTUBE,
-                        onYoutubeClick = {
-                            selectedTab = if (selectedTab == AppTab.YOUTUBE) AppTab.HOME else AppTab.YOUTUBE
-                            collapseScrollPx = 0f
-                        },
-                        onSettingsClick = {
-                            selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
-                            collapseScrollPx = 0f
-                        }
-                    )
-                    Spacer(Modifier.height(18.dp))
+                    if (selectedTab != AppTab.NOW_PLAYING) {
+                        Header(
+                            colors = colors,
+                            preset = visualPreset,
+                            isSettings = selectedTab == AppTab.SETTINGS,
+                            isYoutube = selectedTab == AppTab.YOUTUBE,
+                            onYoutubeClick = {
+                                selectedTab = if (selectedTab == AppTab.YOUTUBE) AppTab.HOME else AppTab.YOUTUBE
+                                collapseScrollPx = 0f
+                            },
+                            onSettingsClick = {
+                                selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
+                                collapseScrollPx = 0f
+                            }
+                        )
+                        Spacer(Modifier.height(18.dp))
+                    }
                     when (selectedTab) {
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1426,6 +1430,7 @@ private fun GlitchikApp(
                             onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
+                            onBack = { selectedTab = AppTab.HOME; collapseScrollPx = 0f },
                             onMascotSpeak = onMascotSpeak
                         )
                         AppTab.SEARCH -> SearchScreen(
@@ -1752,17 +1757,15 @@ private fun HomeScreen(
                     Text("Офлайн-плеер без лишних ограничений", color = colors.muted, fontSize = 11.sp)
                 }
             }
-            if (queue.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = onOpenPlayer,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(19.dp, 28.dp, 19.dp, 28.dp) else RoundedCornerShape(18.dp)
-                ) {
-                    Icon(Icons.Filled.GraphicEq, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Открыть плеер")
-                }
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onOpenPlayer,
+                modifier = Modifier.fillMaxWidth(),
+                shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(19.dp, 28.dp, 19.dp, 28.dp) else RoundedCornerShape(18.dp)
+            ) {
+                Icon(Icons.Filled.GraphicEq, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (queue.isNotEmpty()) "Открыть плеер" else "Открыть полноэкранный плеер")
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -1864,6 +1867,7 @@ private fun PlayerScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
+    onBack: () -> Unit,
     onMascotSpeak: () -> Unit
 ) {
     val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
@@ -1904,6 +1908,18 @@ private fun PlayerScreen(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Свернуть полноэкранный плеер", tint = colors.text)
+            }
+            Column {
+                Text("СЕЙЧАС ИГРАЕТ", color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text(if (hasTrack) "Полноэкранный плеер" else "Добавь музыку, чтобы начать", color = colors.muted, fontSize = 10.sp)
+            }
+        }
         GlitchPanel(
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             colors = colors,
@@ -2095,6 +2111,7 @@ private fun MiniPlayerBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
+            .clickable(onClick = onOpen)
             .graphicsLayer {
                 scaleX = fluidScaleX
                 scaleY = fluidScaleY
