@@ -117,6 +117,8 @@ class PlaybackService : MediaSessionService() {
                     val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: continue
                     val title = entry.optString(FIELD_TITLE).ifBlank { uri.lastPathSegment ?: "Аудиофайл" }
                     val artist = entry.optString(FIELD_ARTIST).ifBlank { "Локальный файл" }
+                    val album = entry.optString(FIELD_ALBUM).takeIf { it.isNotBlank() }
+                    val artwork = entry.optString(FIELD_ARTWORK).takeIf { it.isNotBlank() }?.let(Uri::parse)
                     add(
                         MediaItem.Builder()
                             .setMediaId(uri.toString())
@@ -125,6 +127,8 @@ class PlaybackService : MediaSessionService() {
                                 MediaMetadata.Builder()
                                     .setTitle(title)
                                     .setArtist(artist)
+                                    .setAlbumTitle(album)
+                                    .setArtworkUri(artwork)
                                     .build()
                             )
                             .build()
@@ -167,6 +171,8 @@ class PlaybackService : MediaSessionService() {
                     .put(FIELD_URI, uri.toString())
                     .put(FIELD_TITLE, item.mediaMetadata.title?.toString().orEmpty())
                     .put(FIELD_ARTIST, item.mediaMetadata.artist?.toString().orEmpty())
+                    .put(FIELD_ALBUM, item.mediaMetadata.albumTitle?.toString().orEmpty())
+                    .put(FIELD_ARTWORK, item.mediaMetadata.artworkUri?.toString().orEmpty())
             )
         }
 
@@ -194,6 +200,8 @@ class PlaybackService : MediaSessionService() {
         const val FIELD_URI = "uri"
         const val FIELD_TITLE = "title"
         const val FIELD_ARTIST = "artist"
+        const val FIELD_ALBUM = "album"
+        const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 5_000L
     }
 }
