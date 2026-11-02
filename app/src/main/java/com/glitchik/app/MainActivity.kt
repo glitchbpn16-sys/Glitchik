@@ -2630,6 +2630,7 @@ private fun PlayerScreen(
     onShareTrack: (String, String) -> Unit,
     onSetSleepTimer: (Int) -> Unit
 ) {
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
     val expressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
     val coverHeight = when (colors.playerLayout) {
         PlayerLayout.COMPACT_ART -> 156.dp
