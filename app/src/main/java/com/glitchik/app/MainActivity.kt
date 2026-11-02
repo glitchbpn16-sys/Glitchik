@@ -2041,6 +2041,8 @@ private fun GlitchikApp(
                             .fillMaxSize()
                             .padding(innerPadding)
                             .padding(horizontal = if (selectedTab == AppTab.NOW_PLAYING) 12.dp else 20.dp)
+                            // Keep the fixed mini-player dock out of scrollable screen content.
+                            .padding(bottom = if (selectedTab == AppTab.NOW_PLAYING) 0.dp else 82.dp)
                             .nestedScroll(scrollConnection)
                     ) {
                     if (selectedTab != AppTab.NOW_PLAYING) {
