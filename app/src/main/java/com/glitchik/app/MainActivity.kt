@@ -553,7 +553,13 @@ class MainActivity : ComponentActivity() {
             val artist = item.mediaMetadata.artist?.toString()
                 ?.takeIf { it.isNotBlank() }
                 ?: "Локальный файл"
-            TrackEntry(uri = uri, title = title, artist = artist)
+            TrackEntry(
+                uri = uri,
+                title = title,
+                artist = artist,
+                album = item.mediaMetadata.albumTitle?.toString(),
+                artworkUri = item.mediaMetadata.artworkUri
+            )
         }
         queueState.value = restored
         if (libraryState.value.isEmpty()) libraryState.value = restored
@@ -1362,7 +1368,7 @@ private fun HomeScreen(
                 if (queue.size > 8) {
                     item {
                         Text(
-                            "Открой медиатеку, чтобы увидеть все ${queue.size} треков",
+                            "Открой плеер, чтобы управлять всей очередью",
                             color = colors.primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -1768,29 +1774,13 @@ private fun SearchScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(matches, key = { "${it.second.uri}#${it.first}" }) { (index, track) ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth()
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Воспроизвести ${track.title}, ${track.artist}"
-                            }
-                            .clickable { onPlay(index) },
-                        shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(18.dp, 25.dp, 18.dp, 25.dp) else RoundedCornerShape(18.dp),
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.border)
-                    ) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(11.dp), color = colors.primary.copy(alpha = 0.16f), modifier = Modifier.size(40.dp)) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary) }
-                            }
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(track.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text(track.artist, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
-                            }
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Воспроизвести", tint = colors.primary)
-                        }
-                    }
+                    TrackRow(
+                        track = track,
+                        index = index,
+                        selected = false,
+                        colors = colors,
+                        onClick = { onPlay(index) }
+                    )
                 }
             }
         }
@@ -1904,35 +1894,23 @@ private fun QueueScreen(
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                itemsIndexed(queue, key = { index, track -> "${track.uri}#$index" }) { index, track ->
-                    val isCurrent = index == currentIndex
-                    Surface(
-                        modifier = Modifier.fillMaxWidth()
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Воспроизвести ${track.title}, ${track.artist}, позиция ${index + 1}"
-                            }
-                            .clickable { onPlay(index) }
-                            .animateContentSize(),
-                        shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(18.dp, 26.dp, 18.dp, 26.dp) else RoundedCornerShape(19.dp),
-                        color = if (isCurrent) colors.primary.copy(alpha = 0.16f) else colors.surface,
-                        border = BorderStroke(1.dp, if (isCurrent) colors.primary.copy(alpha = 0.55f) else colors.border)
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(13.dp), color = colors.surfaceStrong, modifier = Modifier.size(42.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(if (isCurrent) Icons.Filled.GraphicEq else Icons.Filled.Album, contentDescription = null, tint = if (isCurrent) colors.primary else colors.muted)
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium)
-                                Text(track.artist, color = colors.muted, fontSize = 11.sp)
-                            }
-                            if (isCurrent) Icon(Icons.Filled.GraphicEq, contentDescription = "Сейчас играет", tint = colors.primary)
-                            else Text("${index + 1}", color = colors.muted, fontSize = 12.sp)
+                itemsIndexed(queue, key = { index, track -> "${track.uri}#${index}" }) { index, track ->
+                    TrackRow(
+                        track = track,
+                        index = index,
+                        selected = index == currentIndex,
+                        colors = colors,
+                        onClick = { onPlay(index) },
+                        trailing = {
+                            Text(
+                                "${index + 1}",
+                                color = if (index == currentIndex) colors.primary else colors.muted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
                         }
-                    }
+                    )
                 }
             }
         }
