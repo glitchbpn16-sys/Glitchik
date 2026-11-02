@@ -9,7 +9,7 @@ Glitchik is a local-first Android music player. The current build does not requi
 The app stores these items locally in its Android app data:
 
 - Music-library references: content URIs selected by the user or found through Android MediaStore, plus basic title and artist labels.
-- Playback state: the local playlist snapshot, current item, playback position, shuffle mode and repeat mode, for playback resumption.
+- Playback state: the local playlist snapshot, current item, playback position, shuffle mode, repeat mode and playback speed, for playback resumption. Only local content/file URIs are stored for resumption; user-entered remote stream URLs are excluded.
 - Preferences: visual profile, theme and component overrides, energy-saving mode, Wi-Fi-only downloads and keep-screen-on setting.
 - Theme JSON files only when the user explicitly exports or imports them through Android's document picker.
 
@@ -19,13 +19,16 @@ The music files themselves are not copied into the Room database. Clearing the G
 
 - **Audio/media access:** Android may ask for permission to scan shared audio files. The user can deny it and still import individual files using the system document picker.
 - **Document picker:** when a user chooses a document provider that supports persistable access, Glitchik asks Android to retain the read grant so the track can remain in the local library.
-- **Internet:** the app uses Android DownloadManager for user-submitted direct HTTPS file URLs and can open third-party websites or apps. Glitchik does not route these requests through an app-operated server.
+- **Internet:** the app can play a user-submitted direct HTTPS audio file or internet-radio stream, pass a separately submitted direct HTTPS file URL to Android DownloadManager, and open third-party websites or apps. The remote host receives the normal network request and can see network information such as the user's IP address. Glitchik does not route these requests through an app-operated server.
+- **Backups:** the Android manifest opts out of automatic app-data backup. The user can still export a theme JSON file explicitly using Android's document picker.
 - **Background playback:** Android Media3 MediaSessionService publishes the active local playback session to Android's media controls. It can persist a local queue snapshot to support playback resumption.
 - **Text to speech:** Blobby speech is requested from the Android TextToSpeech engine selected on the device. The selected engine and its provider may process the text under their own terms; Glitchik does not operate a speech server.
 
-## Direct file downloads
+## Direct stream playback and file downloads
 
-When the user explicitly submits a direct HTTPS URL and confirms they have permission to save the file, Glitchik passes that URL to Android DownloadManager. The destination host receives the normal network request, including the user's network address and any request metadata required by that host. The app does not receive or operate the destination server.
+For stream playback, the user enters a direct HTTPS audio URL and confirms they have permission to listen to it through a third-party player. Glitchik passes that URL to Media3 for playback. The URL is not added to Room, is not placed in the local playback-resumption snapshot and is not offered for offline playback. Temporary playback buffering may occur as required to play audio; the app does not create a persistent offline copy.
+
+When the user explicitly submits a separate direct HTTPS URL and confirms they have permission to save the file, Glitchik passes that URL to Android DownloadManager. The destination host receives the normal network request, including the user's network address and any request metadata required by that host. The app does not receive or operate the destination server.
 
 A checkbox is not a licence and Glitchik cannot independently establish whether a URL is authorised. Users must use only sources whose rights holders or terms expressly permit the download. Streaming-service pages, protected streams and DRM circumvention are not supported.
 
@@ -39,7 +42,7 @@ The current build does not collect third-party account passwords or store provid
 
 Glitchik has no app-operated account system or server to which its local library or listening history is uploaded. Local preferences and library records remain in app storage until the user clears them or uninstalls the app. Android may independently manage system-level media metadata, download notifications, document-provider grants and TextToSpeech processing.
 
-The user can clear the Glitchik library from the app. This removes the app's local library references and playback queue, not original music files. Uninstalling Glitchik removes its private app data, subject to Android and device backup behaviour.
+The user can clear the Glitchik library from the app. This removes the app's local library references and playback queue, not original music files. The Android manifest sets `allowBackup=false` to opt out of automatic app-data backup. Uninstalling Glitchik removes its private app data under Android's normal uninstall behaviour.
 
 ## Security
 
