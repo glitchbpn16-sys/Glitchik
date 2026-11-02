@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -1763,6 +1764,73 @@ private fun MiniPlayerBar(
 }
 
 @Composable
+private fun MiniPlayerRail(
+    title: String,
+    artist: String,
+    artworkUri: Uri?,
+    isPlaying: Boolean,
+    hasTrack: Boolean,
+    colors: GlitchPalette,
+    onOpen: () -> Unit,
+    onTogglePlay: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.width(72.dp).fillMaxHeight().padding(vertical = 8.dp, horizontal = 5.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surfaceStrong,
+        border = BorderStroke(1.dp, colors.border),
+        tonalElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxHeight().padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("NOW", color = colors.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Box(
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)))
+                    .clickable(onClick = onOpen),
+                contentAlignment = Alignment.Center
+            ) {
+                if (artworkUri != null) {
+                    AsyncImage(
+                        model = artworkUri,
+                        contentDescription = "Обложка текущего трека",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(top = 10.dp)) {
+                Text(title, color = colors.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(3.dp))
+                Text(artist, color = colors.muted, fontSize = 8.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
+            Box(
+                Modifier.width(3.dp).height(64.dp).clip(CircleShape).background(colors.border.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().fillMaxHeight(0.6f).clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(colors.secondary, colors.primary)))
+                )
+            }
+            IconButton(onClick = onTogglePlay, enabled = hasTrack, modifier = Modifier.size(42.dp)) {
+                Icon(
+                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Пауза" else "Продолжить",
+                    tint = colors.primary,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SearchScreen(
     modifier: Modifier,
     queue: List<TrackEntry>,
@@ -1978,6 +2046,8 @@ private fun SettingsScreen(
     onAccentChoiceSelected: (AccentChoice) -> Unit,
     surfaceTreatment: SurfaceTreatment,
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
+    miniPlayerPlacement: MiniPlayerPlacement,
+    onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
@@ -2034,6 +2104,33 @@ private fun SettingsScreen(
             ) {
                 Text(treatment.title, color = colors.text, modifier = Modifier.weight(1f), fontSize = 14.sp)
                 if (treatment == surfaceTreatment) Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("Положение мини-плеера", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Выбери, где панель управления будет находиться на главных экранах.", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+        Spacer(Modifier.height(8.dp))
+        MiniPlayerPlacement.entries.forEach { placement ->
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
+                    .clickable { onMiniPlayerPlacementSelected(placement) },
+                shape = RoundedCornerShape(17.dp),
+                color = if (placement == miniPlayerPlacement) colors.primary.copy(alpha = 0.13f) else colors.surface,
+                border = BorderStroke(1.dp, if (placement == miniPlayerPlacement) colors.primary.copy(alpha = 0.55f) else colors.border)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(placement.title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(placement.description, color = colors.muted, fontSize = 10.sp)
+                    }
+                    if (placement == miniPlayerPlacement) {
+                        Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+                    }
+                }
             }
         }
 
