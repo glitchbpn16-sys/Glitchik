@@ -1080,41 +1080,62 @@ private fun GlitchPanel(
 private fun Header(
     colors: GlitchPalette,
     preset: VisualPreset,
+    queueCount: Int,
+    onQueueClick: () -> Unit,
     isSettings: Boolean,
     onSettingsClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                if (isSettings) "Настройки" else "Глитчик",
-                color = colors.text,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.7).sp
-            )
-            Text(
-                if (isSettings) "Настрой плеер под себя" else if (preset == VisualPreset.LIQUID_GLASS) "Музыка в стекле · офлайн-плеер" else "Музыка с характером · офлайн-плеер",
-                color = colors.muted,
-                fontSize = 12.sp
-            )
-        }
         Surface(
-            shape = if (preset == VisualPreset.LIQUID_GLASS) RoundedCornerShape(19.dp) else RoundedCornerShape(25.dp, 15.dp, 25.dp, 15.dp),
+            modifier = Modifier.size(42.dp),
+            shape = RoundedCornerShape(15.dp),
             color = colors.surfaceStrong,
-            border = BorderStroke(1.dp, colors.border),
-            modifier = Modifier.size(48.dp).clickable(onClick = onSettingsClick)
+            border = BorderStroke(1.dp, colors.border)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    if (isSettings) Icons.Filled.ArrowBack else Icons.Filled.Settings,
-                    contentDescription = if (isSettings) "Назад" else "Настройки",
-                    tint = colors.primary,
-                    modifier = Modifier.size(24.dp)
-                )
+                Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
             }
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text("ГЛИТЧИК", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.25.sp)
+            Text(
+                if (isSettings) "Настройки приложения" else "ТВОЯ МУЗЫКА · ТВОИ ПРАВИЛА",
+                color = colors.muted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.65.sp
+            )
+        }
+        IconButton(onClick = onQueueClick, modifier = Modifier.size(44.dp)) {
+            Box {
+                Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь воспроизведения", tint = colors.text)
+                if (queueCount > 0) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp),
+                        shape = CircleShape,
+                        color = colors.primary
+                    ) {
+                        Text(
+                            queueCount.coerceAtMost(99).toString(),
+                            color = colors.onPrimary,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+        }
+        IconButton(onClick = onSettingsClick, modifier = Modifier.size(44.dp)) {
+            Icon(
+                if (isSettings) Icons.Filled.ArrowBack else Icons.Filled.Settings,
+                contentDescription = if (isSettings) "Назад" else "Настройки",
+                tint = colors.primary
+            )
         }
     }
 }
@@ -1176,6 +1197,81 @@ private fun BlobbyMascot(
 }
 
 @Composable
+private fun TrackArtwork(track: TrackEntry, size: androidx.compose.ui.unit.Dp, colors: GlitchPalette) {
+    Box(
+        modifier = Modifier.size(size).clip(RoundedCornerShape(13.dp))
+            .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
+        contentAlignment = Alignment.Center
+    ) {
+        if (track.artworkUri != null) {
+            AsyncImage(
+                model = track.artworkUri,
+                contentDescription = "Обложка альбома",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(size * 0.46f))
+        }
+    }
+}
+
+@Composable
+private fun TrackRow(
+    track: TrackEntry,
+    index: Int,
+    selected: Boolean,
+    colors: GlitchPalette,
+    onClick: () -> Unit,
+    trailing: @Composable (() -> Unit)? = null
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Воспроизвести ${track.title}, ${track.artist}"
+                }
+                .clickable(onClick = onClick)
+                .padding(vertical = 9.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TrackArtwork(track, 48.dp, colors)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                Text(
+                    track.title,
+                    color = if (selected) colors.primary else colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                )
+                Text(
+                    listOfNotNull(track.artist, track.album).joinToString(" · "),
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.sp
+                )
+            }
+            if (trailing != null) trailing()
+            else if (selected) Icon(Icons.Filled.GraphicEq, contentDescription = "Сейчас играет", tint = colors.primary)
+            else Icon(Icons.Filled.PlayArrow, contentDescription = "Воспроизвести", tint = colors.muted)
+        }
+        DividerLine(colors = colors)
+    }
+}
+
+@Composable
+private fun DividerLine(colors: GlitchPalette) {
+    Box(
+        Modifier.fillMaxWidth().padding(start = 60.dp).height(1.dp)
+            .background(colors.border.copy(alpha = 0.50f))
+    )
+}
+
+@Composable
 private fun HomeScreen(
     modifier: Modifier,
     queue: List<TrackEntry>,
@@ -1184,6 +1280,7 @@ private fun HomeScreen(
     preset: VisualPreset,
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
+    onScan: () -> Unit,
     onOpenPlayer: () -> Unit,
     onMascotSpeak: () -> Unit
 ) {
@@ -1192,83 +1289,166 @@ private fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = colors,
             preset = preset,
-            shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(30.dp, 22.dp, 30.dp, 22.dp) else RoundedCornerShape(27.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(17.dp)
+            shape = RoundedCornerShape(28.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BlobbyMascot(size = 58.dp, onTap = onMascotSpeak)
-                Spacer(Modifier.width(13.dp))
+                BlobbyMascot(size = 62.dp, onTap = onMascotSpeak)
+                Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Твоя музыка", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Офлайн-плеер без лишних ограничений", color = colors.muted, fontSize = 11.sp)
+                    Text("Твоя музыка.", color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
+                    Text("Без лишнего. Без подписки.", color = colors.muted, fontSize = 12.sp)
+                    Text(
+                        if (queue.isEmpty()) "Добавь файлы или найди музыку на устройстве" else "${queue.size} ${trackWord(queue.size)} в медиатеке",
+                        color = colors.secondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 5.dp)
+                    )
                 }
             }
-            if (queue.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(15.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
-                    onClick = onOpenPlayer,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(19.dp, 28.dp, 19.dp, 28.dp) else RoundedCornerShape(18.dp)
+                    onClick = onAdd,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
-                    Icon(Icons.Filled.GraphicEq, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Открыть плеер")
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Добавить файлы", maxLines = 1)
+                }
+                Button(
+                    onClick = onScan,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.surfaceStrong,
+                        contentColor = colors.text
+                    ),
+                    border = BorderStroke(1.dp, colors.border)
+                ) {
+                    Icon(Icons.Filled.FolderOpen, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Найти музыку", maxLines = 1)
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Недавно добавлено", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("${queue.size} ${trackWord(queue.size)} в твоей медиатеке", color = colors.muted, fontSize = 11.sp)
+                Text("Последние композиции на устройстве", color = colors.muted, fontSize = 11.sp)
             }
-            IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Добавить музыку", tint = colors.primary) }
+            if (queue.isNotEmpty()) {
+                Text("${queue.size}", color = colors.secondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
         }
+        Spacer(Modifier.height(8.dp))
         if (queue.isEmpty()) {
             GlitchPanel(
-                modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
-                shape = RoundedCornerShape(25.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp)
+                modifier = Modifier.fillMaxWidth(),
+                colors = colors,
+                preset = preset,
+                shape = RoundedCornerShape(23.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text("Начни с любимых треков", color = colors.text, fontWeight = FontWeight.SemiBold)
-                    Text("Добавь аудиофайлы с устройства — они появятся здесь", color = colors.muted, fontSize = 11.sp, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(13.dp))
-                    Button(onClick = onAdd) { Text("Добавить музыку") }
+                    Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.height(9.dp))
+                    Text("Медиатека пока пуста", color = colors.text, fontWeight = FontWeight.SemiBold)
+                    Text("Нажми «Найти музыку», чтобы Глитчик просканировал аудиофайлы на устройстве. Можно также добавить отдельные файлы вручную.", color = colors.muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onScan) { Text("Просканировать устройство") }
                 }
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                itemsIndexed(queue, key = { index, track -> "${track.uri}#$index" }) { index, track ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth()
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Воспроизвести ${track.title}, ${track.artist}"
-                            }
-                            .clickable { onPlay(index) },
-                        shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(17.dp, 24.dp, 17.dp, 24.dp) else RoundedCornerShape(18.dp),
-                        color = if (index == currentIndex) colors.primary.copy(alpha = 0.15f) else colors.surface,
-                        border = BorderStroke(1.dp, if (index == currentIndex) colors.primary.copy(alpha = 0.52f) else colors.border)
-                    ) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(11.dp), color = colors.primary.copy(alpha = 0.15f), modifier = Modifier.size(40.dp)) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary) }
-                            }
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(track.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text(track.artist, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
-                            }
-                            if (index == currentIndex) Icon(Icons.Filled.GraphicEq, contentDescription = "Сейчас играет", tint = colors.primary)
-                            else Icon(Icons.Filled.PlayArrow, contentDescription = "Воспроизвести", tint = colors.muted)
-                        }
+                itemsIndexed(queue.take(8), key = { index, track -> "${track.uri}#${index}" }) { index, track ->
+                    TrackRow(
+                        track = track,
+                        index = index,
+                        selected = index == currentIndex,
+                        colors = colors,
+                        onClick = { onPlay(index) }
+                    )
+                }
+                if (queue.size > 8) {
+                    item {
+                        Text(
+                            "Открой медиатеку, чтобы увидеть все ${queue.size} треков",
+                            color = colors.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenPlayer).padding(vertical = 15.dp)
+                        )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(
+    modifier: Modifier,
+    tracks: List<TrackEntry>,
+    currentUri: Uri?,
+    colors: GlitchPalette,
+    preset: VisualPreset,
+    onPlay: (Int) -> Unit,
+    onAdd: () -> Unit,
+    onScan: () -> Unit
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Медиатека", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("${tracks.size} ${trackWord(tracks.size)} · локальные файлы", color = colors.muted, fontSize = 11.sp)
+            }
+            IconButton(onClick = onScan) {
+                Icon(Icons.Filled.FolderOpen, contentDescription = "Просканировать устройство", tint = colors.primary)
+            }
+            IconButton(onClick = onAdd) {
+                Icon(Icons.Filled.Add, contentDescription = "Добавить файлы", tint = colors.primary)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (tracks.isEmpty()) {
+            GlitchPanel(
+                modifier = Modifier.fillMaxWidth(),
+                colors = colors,
+                preset = preset,
+                shape = RoundedCornerShape(24.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("Пока нет композиций", color = colors.text, fontWeight = FontWeight.Bold)
+                    Text("Медиатека автоматически собирается из локальных аудиофайлов. Дай доступ к музыке или выбери нужные файлы вручную.", color = colors.muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text("Сканировать устройство") }
+                    Button(
+                        onClick = onAdd,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+                    ) { Text("Выбрать файлы вручную") }
+                }
+            }
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                itemsIndexed(tracks, key = { _, track -> track.uri.toString() }) { index, track ->
+                    TrackRow(
+                        track = track,
+                        index = index,
+                        selected = track.uri == currentUri,
+                        colors = colors,
+                        onClick = { onPlay(index) }
+                    )
                 }
             }
         }
@@ -1472,68 +1652,53 @@ private fun MiniPlayerBar(
     isPlaying: Boolean,
     hasTrack: Boolean,
     progressFraction: Float,
-    collapseProgress: Float,
+    artworkUri: Uri?,
     colors: GlitchPalette,
     preset: VisualPreset,
     onOpen: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onMascotSpeak: () -> Unit,
     onTogglePlay: () -> Unit
 ) {
-    // Scroll motion morphs the dock between two states. Liquid Glass adds a subtle
-    // squash/stretch response; Expressive follows the official Material motion scheme.
-    val morphSpec = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) {
-        MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    } else {
-        spring(dampingRatio = 0.62f, stiffness = 360f)
-    }
-    val morph by animateFloatAsState(
-        targetValue = collapseProgress.coerceIn(0f, 1f),
-        animationSpec = morphSpec,
-        label = "mini-player-morph"
-    )
-    val compact = morph.coerceIn(0f, 1f)
-    val panelHeight = (66f - 22f * compact).dp
-    val corner = (20f + 12f * compact).dp
-    val fluidEnergy = 1f - kotlin.math.abs(0.5f - compact) * 2f
-    val fluidScaleX = if (preset == VisualPreset.LIQUID_GLASS) 1f + 0.014f * fluidEnergy else 1f
-    val fluidScaleY = if (preset == VisualPreset.LIQUID_GLASS) 1f - 0.009f * fluidEnergy else 1f
-
-    GlitchPanel(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 5.dp)
-            .graphicsLayer {
-                scaleX = fluidScaleX
-                scaleY = fluidScaleY
-                rotationZ = if (preset == VisualPreset.LIQUID_GLASS) (0.5f - compact) * 0.35f else 0f
-                translationY = -2f * (1f - compact)
-            },
-        colors = colors,
-        preset = preset,
-        shape = RoundedCornerShape(corner),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = shape,
+        color = colors.surfaceStrong,
+        border = BorderStroke(1.dp, colors.border),
+        tonalElevation = 2.dp
     ) {
-        Box(Modifier.fillMaxWidth().height(panelHeight)) {
-            // Expanded state: artwork, two text lines and a direct play/pause control.
+        Box {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = 1f - compact
-                        scaleX = 1f - compact * 0.035f
-                        scaleY = 1f - compact * 0.05f
-                    }
-                    .padding(start = 10.dp, end = 7.dp),
+                modifier = Modifier.fillMaxWidth().height(66.dp).padding(start = 9.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BlobbyMascot(size = 43.dp, onTap = onMascotSpeak)
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f).clickable(enabled = compact < 0.85f, onClick = onOpen)) {
-                    Text(title, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                        .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (artworkUri != null) {
+                        AsyncImage(
+                            model = artworkUri,
+                            contentDescription = "Обложка текущего трека",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxSize().clickable(onClick = onOpen),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(title, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(artist, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = onTogglePlay, enabled = hasTrack && compact < 0.85f, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onOpen, enabled = hasTrack, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Filled.Album, contentDescription = "Открыть плеер", tint = colors.muted, modifier = Modifier.size(19.dp))
+                }
+                IconButton(onClick = onTogglePlay, enabled = hasTrack, modifier = Modifier.size(42.dp)) {
                     Icon(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (isPlaying) "Пауза" else "Продолжить",
@@ -1542,48 +1707,12 @@ private fun MiniPlayerBar(
                     )
                 }
             }
-
-            // Scrolled state: note/avatar + one-line now-playing label + small search button.
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = compact
-                        scaleX = 0.96f + compact * 0.04f
-                        scaleY = 0.92f + compact * 0.08f
-                    }
-                    .padding(start = 9.dp, end = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BlobbyMascot(size = 31.dp, onTap = onMascotSpeak)
-                Spacer(Modifier.width(9.dp))
-                Column(
-                    modifier = Modifier.weight(1f).clickable(enabled = compact > 0.85f, onClick = onOpen),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(title, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artist, color = colors.muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = onOpenSearch, enabled = compact > 0.85f, modifier = Modifier.size(35.dp)) {
-                    Icon(Icons.Filled.Search, contentDescription = "Поиск", tint = colors.primary, modifier = Modifier.size(20.dp))
-                }
-            }
-
-            // Thin playback line is persistent in both shapes, like a tiny glass filament.
             Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .height(2.dp)
-                    .clip(CircleShape)
-                    .background(colors.border.copy(alpha = 0.5f))
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp)
+                    .background(colors.border.copy(alpha = 0.45f))
             ) {
                 Box(
-                    Modifier
-                        .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
-                        .fillMaxSize()
-                        .clip(CircleShape)
+                    Modifier.fillMaxWidth(progressFraction.coerceIn(0f, 1f)).fillMaxSize()
                         .background(Brush.horizontalGradient(listOf(colors.secondary, colors.primary)))
                 )
             }
