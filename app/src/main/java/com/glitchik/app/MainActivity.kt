@@ -1,14 +1,12 @@
 package com.glitchik.app
 
 import android.Manifest
-import android.app.DownloadManager
 import android.content.ContentUris
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
@@ -142,7 +140,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.Executor
 import org.json.JSONObject
 
@@ -538,7 +535,6 @@ class MainActivity : ComponentActivity() {
     private val artworkOverrideState = mutableStateOf(ArtworkShape.AUTO)
     private val densityOverrideState = mutableStateOf(DensityChoice.AUTO)
     private val energySaverState = mutableStateOf(true)
-    private val downloadWifiOnlyState = mutableStateOf(true)
     private val keepScreenOnState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
@@ -593,7 +589,6 @@ class MainActivity : ComponentActivity() {
                 artworkOverrideState.value = ArtworkShape.entries.firstOrNull { it.name == saved.artworkShapeOverride } ?: ArtworkShape.AUTO
                 densityOverrideState.value = DensityChoice.entries.firstOrNull { it.name == saved.densityOverride } ?: DensityChoice.AUTO
                 energySaverState.value = saved.energySaver
-                downloadWifiOnlyState.value = saved.downloadWifiOnly
                 keepScreenOnState.value = saved.keepScreenOn
                 applyKeepScreenOn(saved.keepScreenOn)
             }
@@ -618,9 +613,7 @@ class MainActivity : ComponentActivity() {
                 artworkOverride = artworkOverrideState.value,
                 densityOverride = densityOverrideState.value,
                 energySaver = energySaverState.value,
-                downloadWifiOnly = downloadWifiOnlyState.value,
                 keepScreenOn = keepScreenOnState.value,
-                onDownloadWifiOnlyChange = ::saveDownloadWifiOnly,
                 onKeepScreenOnChange = ::saveKeepScreenOn,
                 onLayoutOverridesChange = ::saveLayoutOverrides,
                 onEnergySaverChange = ::saveEnergySaver,
@@ -634,7 +627,6 @@ class MainActivity : ComponentActivity() {
                 onCustomPaletteChange = ::saveCustomPalette,
                 onExportTheme = { createThemeDocument.launch("Glitchik-theme.json") },
                 onImportTheme = { openThemeDocument.launch(arrayOf("application/json", "text/json")) },
-                onDownloadUrl = ::downloadAuthorizedMedia,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
@@ -856,10 +848,6 @@ class MainActivity : ComponentActivity() {
         energySaverState.value = enabled
         activityScope.launch { preferencesStore.setEnergySaver(enabled) }
     }
-    private fun saveDownloadWifiOnly(enabled: Boolean) {
-        downloadWifiOnlyState.value = enabled
-        activityScope.launch { preferencesStore.setDownloadWifiOnly(enabled) }
-    }
     private fun saveKeepScreenOn(enabled: Boolean) {
         keepScreenOnState.value = enabled
         activityScope.launch { preferencesStore.setKeepScreenOn(enabled) }
@@ -943,108 +931,6 @@ class MainActivity : ComponentActivity() {
         controller.play()
         queueState.value = listOf(stream)
         Toast.makeText(this, "Воспроизведение прямого потока: $host", Toast.LENGTH_LONG).show()
-    }
-
-    /**
-     * Downloads a direct HTTPS audio/video file supplied by the user.
-     * The app saves the original file bytes; it does not transcode, extract streams,
-     * bypass DRM, or download content from streaming-service pages.
-     */
-    private fun downloadAuthorizedMedia(rawUrl: String, wifiOnly: Boolean) {
-        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
-        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
-            Toast.makeText(this, "Нужна прямая HTTPS-ссылка на медиафайл", Toast.LENGTH_LONG).show()
-            return
-        }
-
-        val host = uri.host!!.lowercase(Locale.ROOT)
-        val streamingHosts = listOf(
-            "spotify.com", "youtube.com", "youtu.be", "soundcloud.com",
-            "music.yandex.ru", "yandex.ru", "vk.com", "vk.ru"
-        )
-        if (streamingHosts.any { host == it || host.endsWith(".$it") }) {
-            Toast.makeText(
-                this,
-                "Ссылки на страницы стриминговых сервисов и их потоки не скачиваются",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-
-        val pathName = uri.lastPathSegment.orEmpty()
-        val extension = pathName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        val audioMimeTypes = mapOf(
-            "mp3" to "audio/mpeg",
-            "m4a" to "audio/mp4",
-            "aac" to "audio/aac",
-            "wav" to "audio/wav",
-            "flac" to "audio/flac",
-            "ogg" to "audio/ogg",
-            "opus" to "audio/opus"
-        )
-        val videoMimeTypes = mapOf(
-            "mp4" to "video/mp4",
-            "m4v" to "video/x-m4v",
-            "mkv" to "video/x-matroska",
-            "webm" to "video/webm",
-            "mov" to "video/quicktime",
-            "avi" to "video/x-msvideo",
-            "3gp" to "video/3gpp",
-            "mpeg" to "video/mpeg",
-            "mpg" to "video/mpeg"
-        )
-        val isAudio = extension in audioMimeTypes
-        val isVideo = extension in videoMimeTypes
-        if (!isAudio && !isVideo) {
-            Toast.makeText(
-                this,
-                "Формат не распознан. Аудио: MP3, M4A, AAC, WAV, FLAC, OGG, OPUS. Видео: MP4, M4V, MKV, WEBM, MOV, AVI, 3GP, MPEG.",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-
-        val safeBase = pathName.substringBeforeLast('.')
-            .replace(Regex("[^A-Za-zА-Яа-я0-9._ -]"), "_")
-            .trim().take(70).ifBlank { if (isVideo) "video" else "audio" }
-        val fileName = "${safeBase}_${UUID.randomUUID().toString().take(8)}.$extension"
-        val mimeType = audioMimeTypes[extension] ?: videoMimeTypes[extension]!!
-        val mediaTypeName = if (isVideo) "видеофайла" else "аудиофайла"
-        val publicDirectory = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_MUSIC
-
-        try {
-            val request = DownloadManager.Request(uri)
-                .setTitle(fileName)
-                .setDescription("Глитчик · загрузка исходного $mediaTypeName без перекодирования")
-                .setMimeType(mimeType)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(!wifiOnly)
-                .setAllowedOverRoaming(false)
-
-            // No app-imposed file-size cap or quality reduction. The file is saved
-            // as provided by the direct download URL, subject to free storage/network.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                request.setDestinationInExternalPublicDir(publicDirectory, "Glitchik/$fileName")
-            } else {
-                request.setDestinationInExternalFilesDir(this, publicDirectory, "Glitchik/$fileName")
-            }
-
-            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-            val downloadId = manager.enqueue(request)
-            if (downloadId == -1L) {
-                Toast.makeText(this, "Android не принял загрузку. Проверь свободное место и ссылку.", Toast.LENGTH_LONG).show()
-            } else {
-                val location = if (isVideo) "Movies/Glitchik" else "Music/Glitchik"
-                val networkMode = if (wifiOnly) "Только Wi-Fi" else "Wi-Fi и мобильная сеть"
-                Toast.makeText(
-                    this,
-                    "Загрузка добавлена · $location · $networkMode",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        } catch (_: Exception) {
-            Toast.makeText(this, "Не удалось начать загрузку. Проверь ссылку, свободное место и доступ к файлу.", Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun requestLibraryScan() {
@@ -1335,9 +1221,7 @@ private fun GlitchikApp(
     artworkOverride: ArtworkShape,
     densityOverride: DensityChoice,
     energySaver: Boolean,
-    downloadWifiOnly: Boolean,
     keepScreenOn: Boolean,
-    onDownloadWifiOnlyChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onOpenSpotify: () -> Unit,
     onOpenExternalService: (String) -> Unit,
@@ -1351,7 +1235,6 @@ private fun GlitchikApp(
     onEnergySaverChange: (Boolean) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
-    onDownloadUrl: (String, Boolean) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onAddAudio: () -> Unit,
@@ -1655,9 +1538,7 @@ private fun GlitchikApp(
                             artworkOverride = artworkOverride,
                             densityOverride = densityOverride,
                             energySaver = energySaver,
-                            downloadWifiOnly = downloadWifiOnly,
                             keepScreenOn = keepScreenOn,
-                            onDownloadWifiOnlyChange = onDownloadWifiOnlyChange,
                             onKeepScreenOnChange = onKeepScreenOnChange,
                             onOpenSpotify = onOpenSpotify,
                             onOpenExternalService = onOpenExternalService,
@@ -1667,7 +1548,7 @@ private fun GlitchikApp(
                             onEnergySaverChange = onEnergySaverChange,
                             onExportTheme = onExportTheme,
                             onImportTheme = onImportTheme,
-                            onDownloadUrl = onDownloadUrl
+
                         )
                     }
                     }
@@ -2628,9 +2509,7 @@ private fun SettingsScreen(
     artworkOverride: ArtworkShape,
     densityOverride: DensityChoice,
     energySaver: Boolean,
-    downloadWifiOnly: Boolean,
     keepScreenOn: Boolean,
-    onDownloadWifiOnlyChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onOpenSpotify: () -> Unit,
     onOpenExternalService: (String) -> Unit,
@@ -2640,14 +2519,12 @@ private fun SettingsScreen(
     onEnergySaverChange: (Boolean) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
-    onDownloadUrl: (String, Boolean) -> Unit
+
 ) {
     var customPrimaryInput by remember(customPrimaryHex) { mutableStateOf(customPrimaryHex) }
     var customBackgroundInput by remember(customBackgroundHex) { mutableStateOf(customBackgroundHex) }
     var customSurfaceInput by remember(customSurfaceHex) { mutableStateOf(customSurfaceHex) }
     var customCornerRadiusInput by remember(customCornerRadiusDp) { mutableFloatStateOf(customCornerRadiusDp.toFloat()) }
-    var directMediaUrl by remember { mutableStateOf("") }
-    var confirmsRights by remember { mutableStateOf(false) }
     var directStreamUrl by remember { mutableStateOf("") }
     var confirmsStreamRights by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -2800,13 +2677,6 @@ private fun SettingsScreen(
                     }
                     Switch(checked = keepScreenOn, onCheckedChange = onKeepScreenOnChange)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Загружать только по Wi-Fi", color = colors.text, fontWeight = FontWeight.SemiBold)
-                        Text("Настройка влияет на следующие загрузки файлов", color = colors.muted, fontSize = 10.sp)
-                    }
-                    Switch(checked = downloadWifiOnly, onCheckedChange = onDownloadWifiOnlyChange)
-                }
             }
         }
         Spacer(Modifier.height(17.dp))
@@ -2951,71 +2821,15 @@ private fun SettingsScreen(
         }
 
         Spacer(Modifier.height(22.dp))
-        Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Вставь прямую HTTPS-ссылку именно на файл, который разрешено сохранять. Глитчик скачивает исходные байты без перекодирования и искусственного ограничения размера. Доступное качество определяется самим файлом по ссылке.",
-            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Аудио: MP3, M4A, AAC, WAV, FLAC, OGG, OPUS. Видео: MP4, M4V, MKV, WEBM, MOV, AVI, 3GP, MPEG.",
-            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = directMediaUrl,
-            onValueChange = { directMediaUrl = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Прямая HTTPS-ссылка на аудио или видео") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = colors.text,
-                unfocusedTextColor = colors.text,
-                focusedBorderColor = colors.primary,
-                unfocusedBorderColor = colors.border,
-                focusedLabelColor = colors.primary,
-                unfocusedLabelColor = colors.muted
-            )
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = downloadWifiOnly, onCheckedChange = onDownloadWifiOnlyChange)
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Только Wi-Fi", color = colors.text, fontSize = 12.sp)
-                Text("Рекомендуется для больших файлов", color = colors.muted, fontSize = 10.sp)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = confirmsRights, onCheckedChange = { confirmsRights = it })
-            Text("У меня есть право скачать и хранить этот файл", color = colors.muted, fontSize = 11.sp)
-        }
-        Button(
-            onClick = { onDownloadUrl(directMediaUrl.trim(), downloadWifiOnly) },
-            enabled = confirmsRights && directMediaUrl.isNotBlank(),
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(7.dp))
-            Text("Скачать оригинальный файл")
-        }
-        Text(
-            "Spotify, YouTube, SoundCloud, Яндекс Музыка и VK: нельзя скачивать защищённые потоки или извлекать из них медиа. Официальные офлайн-функции сервиса остаются внутри самого сервиса.",
-            color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
-        )
-
-        Spacer(Modifier.height(17.dp))
         Text("Что уже предусмотрено", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         InfoTile("Без встроенной рекламы", "В Glitchik нет рекламных блоков или рекламного SDK; локальная музыка не требует подписки", Icons.Filled.GraphicEq, colors)
         InfoTile("Фоновое воспроизведение", "Media3 MediaSessionService · системные медиакнопки · локальные треки", Icons.Filled.PlayCircle, colors)
-        InfoTile("Скачивание файлов", "Прямые HTTPS-ссылки на файлы, которые разрешено сохранять; исходное качество", Icons.Filled.FolderOpen, colors)
         InfoTile("Сервисы", "Подключения добавляются отдельными адаптерами только в пределах разрешённых функций", Icons.Filled.FolderOpen, colors)
         InfoTile("YouTube", "Поиск и просмотр открываются в официальном приложении или браузере; фон и скачивание не обходятся", Icons.Filled.PlayCircle, colors)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Оформление сохраняется на устройстве. Названия и логотипы сторонних сервисов не копируются; будущие подключения будут обозначаться как независимые интеграции. Скачивание сервисных потоков и обход ограничений не выполняются.",
+            "Оформление сохраняется на устройстве. Названия и логотипы сторонних сервисов не копируются; будущие подключения будут обозначаться как независимые интеграции. Glitchik воспроизводит локальные файлы и разрешённые прямые аудиопотоки; он не извлекает музыку из страниц сервисов и не обходит их ограничения.",
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(22.dp))
