@@ -1,3 +1,9 @@
+## 0.9.0
+- Added an Android MediaStore-backed local music library with metadata and album-art lookup.
+- Separated the library catalogue from the active playback queue.
+- Rebuilt the home screen, library rows, search results, queue rows and mini-player layout.
+- Made Material 3 Expressive the default theme and adjusted full-player artwork height for different displays.
+
 ## 0.8.0
 - Persist the local playback queue, current item, playback position, shuffle and repeat modes.
 - Restore the queue after service/process recreation without automatically starting playback.
