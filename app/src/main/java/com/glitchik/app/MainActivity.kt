@@ -70,6 +70,8 @@ import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -146,6 +148,7 @@ import com.glitchik.app.data.TrackEntity
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -214,7 +217,17 @@ private enum class DesignProfile(val title: String, val description: String) {
     RAMUS("Ramus", "Тёмная лаборатория устройств и эмуляторов"),
     GITHUB("GitHub", "Репозиторная тема с нейтральными панелями и синими ссылками"),
     FIGMA("Figma", "Светлый редактор холста с цветными маркерами"),
-    OPENAI_PLATFORM("OpenAI Platform", "Тёмная консоль API и разработчика")
+    OPENAI_PLATFORM("OpenAI Platform", "Тёмная консоль API и разработчика"),
+    YUMA_PLAYER("Yuma Player", "Плавные стеклянные панели и выразительная музыкальная сцена"),
+    KITCHEN_PLAYER("Kitchen Player", "Домашний аудиоцентр с крупными и удобными элементами"),
+    CONVX("Convx", "Сдержанное жидкое стекло и мягкая пространственная глубина"),
+    NAMIDA("Namida Player", "Волновые формы, визуальный ритм и плотная медиатека"),
+    SIMPLE_MUSIC("Simple Music", "Лаконичный офлайн-плеер с простыми списками"),
+    MUSIC("Music", "Чистая системная музыкальная тема"),
+    RAAZI_MP("Raazi Music Player", "Компактная музыкальная тема с тёплыми акцентами"),
+    NOTE("Note", "Минималистичные заметки и спокойные списки"),
+    PRONOTE("ProNote", "Светлая рабочая панель с аккуратной иерархией"),
+    CLEAN_ROM("Clean ROM", "Нейтральная AOSP-палитра без привязки к бренду")
 }
 
 // These are independent design tokens, not copies of any third-party service interface.
@@ -236,7 +249,8 @@ private enum class SurfaceTreatment(val title: String) {
 private enum class ComponentLanguage {
     GLASS, MINIMAL, GEOMETRIC, WAVE, POSTER, PLAYLIST, DASHBOARD, CHAT, FLAT, BUBBLE, MATERIAL, PLUM,
     CHATGPT, MAIL, CALENDAR, CANVAS, EDITOR, VOICE, ARTWORK, REMIX, TERMINAL, TEST_LAB, BUILDER,
-    DEVICE_LAB, REPOSITORY, FIGMA, AI_STUDIO
+    DEVICE_LAB, REPOSITORY, FIGMA, AI_STUDIO,
+    YUMA, KITCHEN, CONVX, NAMIDA, SIMPLE_MUSIC, ANDROID_MUSIC, RAAZI, NOTE, PRONOTE, AOSP
 }
 
 private enum class PlayerLayout(val title: String) {
@@ -629,6 +643,126 @@ private fun profilePalette(profile: DesignProfile, fallback: GlitchPalette): Gli
         navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.SQUARE,
         compactDensity = true
     )
+    DesignProfile.YUMA_PLAYER -> fallback.copy(
+        backgroundTop = Color(0xFF182622), backgroundBottom = Color(0xFF09110F),
+        surface = Color(0xFF21332E), surfaceStrong = Color(0xFF2D4940),
+        primary = Color(0xFF8EE4BF), onPrimary = Color(0xFF0A2B1D),
+        secondary = Color(0xFF8CCBE8), text = Color(0xFFF2FBF6),
+        muted = Color(0xFFB3C9BE), border = Color(0xFF45675A),
+        coverStart = Color(0xFF368D6D), coverMiddle = Color(0xFF4B91A0),
+        coverEnd = Color(0xFF263B59), nav = Color(0xF010201A), cornerRadiusDp = 26,
+        componentLanguage = ComponentLanguage.YUMA, playerLayout = PlayerLayout.FULL_BLEED,
+        navigationStyle = NavigationStyle.FLOATING_PILL, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false
+    )
+    DesignProfile.KITCHEN_PLAYER -> fallback.copy(
+        backgroundTop = Color(0xFF29251D), backgroundBottom = Color(0xFF14120E),
+        surface = Color(0xFF373127), surfaceStrong = Color(0xFF49402F),
+        primary = Color(0xFFE3BD78), onPrimary = Color(0xFF30220A),
+        secondary = Color(0xFFAFC9A2), text = Color(0xFFFFF8E9),
+        muted = Color(0xFFC9BFA8), border = Color(0xFF65583F),
+        coverStart = Color(0xFFB38B4E), coverMiddle = Color(0xFF6F8A65),
+        coverEnd = Color(0xFF3B4E45), nav = Color(0xF01D1A14), cornerRadiusDp = 22,
+        componentLanguage = ComponentLanguage.KITCHEN, playerLayout = PlayerLayout.WIDE_ART,
+        navigationStyle = NavigationStyle.BUBBLE_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false
+    )
+    DesignProfile.CONVX -> fallback.copy(
+        backgroundTop = Color(0xFF171C2B), backgroundBottom = Color(0xFF090D18),
+        surface = Color(0xFF222B40), surfaceStrong = Color(0xFF303D58),
+        primary = Color(0xFF9ABEFF), onPrimary = Color(0xFF102340),
+        secondary = Color(0xFFB7A8F5), text = Color(0xFFF4F6FF),
+        muted = Color(0xFFB4BED5), border = Color(0xFF465A7D),
+        coverStart = Color(0xFF4F78B8), coverMiddle = Color(0xFF6D65A7),
+        coverEnd = Color(0xFF25354F), nav = Color(0xD9101728), cornerRadiusDp = 28,
+        componentLanguage = ComponentLanguage.CONVX, playerLayout = PlayerLayout.CENTER_HERO,
+        navigationStyle = NavigationStyle.FLOATING_PILL, artworkShape = ArtworkShape.ASYMMETRIC,
+        compactDensity = false
+    )
+    DesignProfile.NAMIDA -> fallback.copy(
+        backgroundTop = Color(0xFF18231F), backgroundBottom = Color(0xFF09100D),
+        surface = Color(0xFF23342D), surfaceStrong = Color(0xFF30483C),
+        primary = Color(0xFF9CD59B), onPrimary = Color(0xFF153018),
+        secondary = Color(0xFF82D5D1), text = Color(0xFFF1F8F1),
+        muted = Color(0xFFB3C7B5), border = Color(0xFF476451),
+        coverStart = Color(0xFF4D9364), coverMiddle = Color(0xFF3D878E),
+        coverEnd = Color(0xFF263B35), nav = Color(0xF0111C16), cornerRadiusDp = 18,
+        componentLanguage = ComponentLanguage.NAMIDA, playerLayout = PlayerLayout.WIDE_ART,
+        navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = true
+    )
+    DesignProfile.SIMPLE_MUSIC -> fallback.copy(
+        backgroundTop = Color(0xFF202521), backgroundBottom = Color(0xFF111512),
+        surface = Color(0xFF2A322C), surfaceStrong = Color(0xFF354139),
+        primary = Color(0xFFB7D6C1), onPrimary = Color(0xFF183222),
+        secondary = Color(0xFF9DBCAF), text = Color(0xFFF1F6F2),
+        muted = Color(0xFFB5C0B8), border = Color(0xFF4B5B50),
+        coverStart = Color(0xFF638D70), coverMiddle = Color(0xFF4C766A),
+        coverEnd = Color(0xFF293E35), nav = Color(0xF0171E19), cornerRadiusDp = 14,
+        componentLanguage = ComponentLanguage.SIMPLE_MUSIC, playerLayout = PlayerLayout.COMPACT_ART,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true
+    )
+    DesignProfile.MUSIC -> fallback.copy(
+        backgroundTop = Color(0xFF20252C), backgroundBottom = Color(0xFF10141A),
+        surface = Color(0xFF2B333D), surfaceStrong = Color(0xFF394451),
+        primary = Color(0xFFA8C7FA), onPrimary = Color(0xFF1B304E),
+        secondary = Color(0xFFC0D1E8), text = Color(0xFFF2F6FC),
+        muted = Color(0xFFB7C3D3), border = Color(0xFF4C5C70),
+        coverStart = Color(0xFF537FAE), coverMiddle = Color(0xFF658FA3),
+        coverEnd = Color(0xFF334C67), nav = Color(0xF0182029), cornerRadiusDp = 20,
+        componentLanguage = ComponentLanguage.ANDROID_MUSIC, playerLayout = PlayerLayout.CENTER_HERO,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false
+    )
+    DesignProfile.RAAZI_MP -> fallback.copy(
+        backgroundTop = Color(0xFF282019), backgroundBottom = Color(0xFF120E0B),
+        surface = Color(0xFF392C22), surfaceStrong = Color(0xFF4A3829),
+        primary = Color(0xFFE6A96E), onPrimary = Color(0xFF3B200D),
+        secondary = Color(0xFFD8C19D), text = Color(0xFFFFF6EC),
+        muted = Color(0xFFCDB9A7), border = Color(0xFF654A34),
+        coverStart = Color(0xFFB56E3D), coverMiddle = Color(0xFF8F6750),
+        coverEnd = Color(0xFF3B2A25), nav = Color(0xF01B140F), cornerRadiusDp = 17,
+        componentLanguage = ComponentLanguage.RAAZI, playerLayout = PlayerLayout.CENTER_HERO,
+        navigationStyle = NavigationStyle.COMPACT_DOCK, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = true
+    )
+    DesignProfile.NOTE -> fallback.copy(
+        backgroundTop = Color(0xFFF6F4EE), backgroundBottom = Color(0xFFEAE7DD),
+        surface = Color(0xFFFAF9F4), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF6B806C), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFFB28A57), text = Color(0xFF2B302C),
+        muted = Color(0xFF696F68), border = Color(0xFFDAD8CE),
+        coverStart = Color(0xFF849C81), coverMiddle = Color(0xFFC5A779),
+        coverEnd = Color(0xFF596F68), nav = Color(0xFFE5E4DA), cornerRadiusDp = 16,
+        componentLanguage = ComponentLanguage.NOTE, playerLayout = PlayerLayout.WIDE_ART,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false, isLightTheme = true
+    )
+    DesignProfile.PRONOTE -> fallback.copy(
+        backgroundTop = Color(0xFFF4F6FB), backgroundBottom = Color(0xFFE9EDF6),
+        surface = Color(0xFFF9FAFD), surfaceStrong = Color(0xFFFFFFFF),
+        primary = Color(0xFF5D6FC5), onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF3F8F85), text = Color(0xFF20283B),
+        muted = Color(0xFF657087), border = Color(0xFFD8DFEC),
+        coverStart = Color(0xFF687ED4), coverMiddle = Color(0xFF54A99C),
+        coverEnd = Color(0xFF46527C), nav = Color(0xFFE5EAF5), cornerRadiusDp = 16,
+        componentLanguage = ComponentLanguage.PRONOTE, playerLayout = PlayerLayout.SPLIT_DETAILS,
+        navigationStyle = NavigationStyle.BUBBLE_BAR, artworkShape = ArtworkShape.SQUARE,
+        compactDensity = true, isLightTheme = true
+    )
+    DesignProfile.CLEAN_ROM -> fallback.copy(
+        backgroundTop = Color(0xFF1C2128), backgroundBottom = Color(0xFF11161C),
+        surface = Color(0xFF252D36), surfaceStrong = Color(0xFF303A45),
+        primary = Color(0xFFB3C8E2), onPrimary = Color(0xFF1D2C3D),
+        secondary = Color(0xFF9CCAB8), text = Color(0xFFF1F5F9),
+        muted = Color(0xFFB6C2CE), border = Color(0xFF465463),
+        coverStart = Color(0xFF5F7B9A), coverMiddle = Color(0xFF5B9A8A),
+        coverEnd = Color(0xFF3D526D), nav = Color(0xF0171D24), cornerRadiusDp = 24,
+        componentLanguage = ComponentLanguage.AOSP, playerLayout = PlayerLayout.CENTER_HERO,
+        navigationStyle = NavigationStyle.FLAT_BAR, artworkShape = ArtworkShape.ROUNDED,
+        compactDensity = false
+    )
 }
 
 private fun parseHexColor(value: String): Color? = runCatching {
@@ -764,6 +898,7 @@ class MainActivity : ComponentActivity() {
     private val energySaverState = mutableStateOf(true)
     private val keepScreenOnState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var sleepTimerJob: Job? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
     private val openAudio = registerForActivityResult(
@@ -845,6 +980,8 @@ class MainActivity : ComponentActivity() {
                 onLayoutOverridesChange = ::saveLayoutOverrides,
                 onEnergySaverChange = ::saveEnergySaver,
                 onOpenSpotify = ::openSpotifyOfficial,
+                onShareTrack = ::shareTrack,
+                onSetSleepTimer = ::setSleepTimer,
                 onOpenExternalService = ::openExternalService,
                 onPlayStreamUrl = ::playAuthorizedStream,
                 onVisualPresetChange = ::saveVisualPreset,
@@ -875,6 +1012,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        sleepTimerJob?.cancel()
         activityScope.cancel()
         mascotTts?.stop()
         mascotTts?.shutdown()
@@ -1090,6 +1228,47 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openSpotifyOfficial() = openExternalService("https://open.spotify.com/")
+
+    private fun shareTrack(title: String, artist: String) {
+        val safeTitle = title.trim().take(180)
+        val safeArtist = artist.trim().take(180)
+        if (safeTitle.isBlank()) {
+            Toast.makeText(this, "Сейчас нечего отправлять", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val shareText = buildString {
+            append("Слушаю: ")
+            append(safeTitle)
+            if (safeArtist.isNotBlank()) {
+                append(" — ")
+                append(safeArtist)
+            }
+            append("\nВ Glitchik")
+        }
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+        runCatching { startActivity(Intent.createChooser(sendIntent, "Поделиться треком")) }
+            .onFailure { Toast.makeText(this, "Не удалось открыть меню отправки", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun setSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        if (minutes <= 0) {
+            Toast.makeText(this, "Таймер сна отключён", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val safeMinutes = minutes.coerceIn(1, 240)
+        sleepTimerJob = activityScope.launch {
+            Toast.makeText(this@MainActivity, "Музыка остановится через $safeMinutes мин.", Toast.LENGTH_SHORT).show()
+            delay(safeMinutes.toLong() * 60_000L)
+            controllerState.value?.pause()
+            Toast.makeText(this@MainActivity, "Таймер сна завершён", Toast.LENGTH_LONG).show()
+            sleepTimerJob = null
+        }
+    }
 
     private fun openExternalService(rawUrl: String) {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
@@ -1536,6 +1715,8 @@ private fun GlitchikApp(
     keepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onOpenSpotify: () -> Unit,
+    onShareTrack: (String, String) -> Unit,
+    onSetSleepTimer: (Int) -> Unit,
     onOpenExternalService: (String) -> Unit,
     onPlayStreamUrl: (String) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
@@ -1833,7 +2014,9 @@ private fun GlitchikApp(
                             onPickAudio = onPickAudio,
                             onBack = { selectedTab = AppTab.HOME; collapseScrollPx = 0f },
                             onOpenQueue = { selectedTab = AppTab.LIBRARY; collapseScrollPx = 0f },
-                            onPlayQueueItem = onPlayQueueItem
+                            onPlayQueueItem = onPlayQueueItem,
+                            onShareTrack = onShareTrack,
+                            onSetSleepTimer = onSetSleepTimer
                         )
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1971,7 +2154,7 @@ private fun GlitchPanel(
     content: @Composable () -> Unit
 ) {
     val isGlass = preset == VisualPreset.LIQUID_GLASS &&
-        colors.componentLanguage in setOf(ComponentLanguage.GLASS, ComponentLanguage.PLUM, ComponentLanguage.CANVAS, ComponentLanguage.ARTWORK)
+        colors.componentLanguage in setOf(ComponentLanguage.GLASS, ComponentLanguage.PLUM, ComponentLanguage.CANVAS, ComponentLanguage.ARTWORK, ComponentLanguage.YUMA, ComponentLanguage.CONVX)
     val effectiveShape = if (colors.cornerRadiusDp > 0) RoundedCornerShape(colors.cornerRadiusDp.dp) else shape
     val panelBrush = when (colors.componentLanguage) {
         ComponentLanguage.MINIMAL, ComponentLanguage.FLAT ->
@@ -2016,6 +2199,20 @@ private fun GlitchPanel(
             Brush.linearGradient(listOf(colors.surfaceStrong, colors.coverMiddle.copy(alpha = 0.08f), colors.surface))
         ComponentLanguage.AI_STUDIO ->
             Brush.verticalGradient(listOf(colors.surfaceStrong, colors.backgroundBottom))
+        ComponentLanguage.YUMA ->
+            Brush.linearGradient(listOf(colors.coverStart.copy(alpha = 0.18f), colors.surfaceStrong, colors.coverMiddle.copy(alpha = 0.14f)))
+        ComponentLanguage.KITCHEN ->
+            Brush.horizontalGradient(listOf(colors.surfaceStrong, colors.surface, colors.backgroundTop))
+        ComponentLanguage.CONVX ->
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), colors.surfaceStrong, colors.coverMiddle.copy(alpha = 0.10f)))
+        ComponentLanguage.NAMIDA ->
+            Brush.horizontalGradient(listOf(colors.surfaceStrong, colors.coverStart.copy(alpha = 0.16f), colors.surfaceStrong))
+        ComponentLanguage.SIMPLE_MUSIC, ComponentLanguage.ANDROID_MUSIC, ComponentLanguage.AOSP ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
+        ComponentLanguage.RAAZI ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.backgroundTop))
+        ComponentLanguage.NOTE, ComponentLanguage.PRONOTE ->
+            Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface.copy(alpha = 0.94f)))
         ComponentLanguage.PLAYLIST, ComponentLanguage.GLASS, ComponentLanguage.PLUM ->
             Brush.linearGradient(listOf(Color.White.copy(alpha = 0.13f), colors.surface.copy(alpha = 0.78f), colors.surfaceStrong))
     }
@@ -2338,7 +2535,9 @@ private fun PlayerScreen(
     onPickAudio: () -> Unit,
     onBack: () -> Unit,
     onOpenQueue: () -> Unit,
-    onPlayQueueItem: (Int) -> Unit
+    onPlayQueueItem: (Int) -> Unit,
+    onShareTrack: (String, String) -> Unit,
+    onSetSleepTimer: (Int) -> Unit
 ) {
     val expressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
     val coverHeight = when (colors.playerLayout) {
@@ -2380,9 +2579,44 @@ private fun PlayerScreen(
                 Text("СЕЙЧАС ИГРАЕТ", color = colors.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text(if (hasTrack) "Полноэкранный плеер" else "Добавь музыку, чтобы начать", color = colors.muted, fontSize = 10.sp)
             }
+            IconButton(onClick = { onShareTrack(title, artist) }, enabled = hasTrack) {
+                Icon(Icons.Filled.Share, contentDescription = "Поделиться треком", tint = colors.primary)
+            }
+            IconButton(onClick = { showSleepTimerDialog = true }, enabled = hasTrack) {
+                Icon(Icons.Filled.Timer, contentDescription = "Таймер сна", tint = colors.primary)
+            }
             IconButton(onClick = onOpenQueue, enabled = queue.isNotEmpty()) {
                 Icon(Icons.Filled.QueueMusic, contentDescription = "Открыть очередь", tint = colors.primary)
             }
+        }
+
+        if (showSleepTimerDialog) {
+            AlertDialog(
+                onDismissRequest = { showSleepTimerDialog = false },
+                title = { Text("Таймер сна") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Остановить воспроизведение через:")
+                        listOf(15, 30, 45, 60, 90, 120).forEach { minutes ->
+                            TextButton(onClick = {
+                                onSetSleepTimer(minutes)
+                                showSleepTimerDialog = false
+                            }) {
+                                Text("$minutes минут")
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onSetSleepTimer(0)
+                        showSleepTimerDialog = false
+                    }) { Text("Отключить таймер") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSleepTimerDialog = false }) { Text("Закрыть") }
+                }
+            )
         }
 
         Spacer(Modifier.height(8.dp))
@@ -3621,8 +3855,14 @@ private fun DesignProfileCard(
         ComponentLanguage.CANVAS, ComponentLanguage.REMIX, ComponentLanguage.ARTWORK ->
             RoundedCornerShape(24.dp, 12.dp, 24.dp, 12.dp)
         ComponentLanguage.VOICE -> RoundedCornerShape(18.dp, 26.dp, 18.dp, 26.dp)
-        ComponentLanguage.BUILDER, ComponentLanguage.FIGMA, ComponentLanguage.CHATGPT ->
+        ComponentLanguage.BUILDER, ComponentLanguage.FIGMA, ComponentLanguage.CHATGPT,
+        ComponentLanguage.NOTE, ComponentLanguage.PRONOTE, ComponentLanguage.KITCHEN ->
             RoundedCornerShape(18.dp)
+        ComponentLanguage.YUMA, ComponentLanguage.CONVX ->
+            RoundedCornerShape(25.dp, 14.dp, 25.dp, 14.dp)
+        ComponentLanguage.NAMIDA, ComponentLanguage.SIMPLE_MUSIC, ComponentLanguage.ANDROID_MUSIC,
+        ComponentLanguage.RAAZI, ComponentLanguage.AOSP ->
+            RoundedCornerShape(14.dp)
         else -> RoundedCornerShape(if (colors.cornerRadiusDp > 0) colors.cornerRadiusDp.dp else 19.dp)
     }
     val artShape = when (colors.artworkShape) {
