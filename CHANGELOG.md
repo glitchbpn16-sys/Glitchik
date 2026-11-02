@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Made the full player discoverable even with an empty library: the home screen always exposes an explicit full-player button, and the mini-player surface opens the player when tapped.
+- Added an immersive now-playing mode that hides the app header and bottom navigation, with a dedicated back control to return to the app.
+
+
 - Expanded profile previews and implemented per-profile player composition, artwork geometry, navigation silhouette, and media-library density rather than palette-only styling.
 - Added independent component overrides and persistent energy-saving mode.
 - Added playful, capricious Blobby TTS lines; speech is tap-triggered and idle motion is slowed in energy saver.
