@@ -121,6 +121,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -3971,7 +3972,7 @@ private fun DesignProfileCard(
         ArtworkShape.ASYMMETRIC -> RoundedCornerShape(17.dp, 5.dp, 17.dp, 5.dp)
     }
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).animateContentSize(),
+        modifier = Modifier.fillMaxWidth().testTag("design-profile-${profile.name}").clickable(onClick = onClick).animateContentSize(),
         shape = cardShape,
         color = colors.surfaceStrong,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.border)
