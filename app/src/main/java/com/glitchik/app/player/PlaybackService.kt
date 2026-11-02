@@ -48,7 +48,8 @@ class PlaybackService : MediaSessionService() {
             persistPlaybackState()
             persistenceHandler.removeCallbacks(persistenceRunnable)
             if (isPlaying) {
-                    }
+                persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
+            }
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -88,7 +89,6 @@ class PlaybackService : MediaSessionService() {
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
-        persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
