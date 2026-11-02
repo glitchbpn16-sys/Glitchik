@@ -1,6 +1,7 @@
 package com.glitchik.app
 
 import android.Manifest
+import android.app.DownloadManager
 import android.content.ContentUris
 import android.content.ComponentName
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
@@ -71,7 +73,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -89,6 +93,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
@@ -99,6 +104,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,6 +133,13 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
+import com.glitchik.app.player.ArchiveVideoActivity
+import com.glitchik.app.online.ArchiveMediaFile
+import com.glitchik.app.online.ArchiveMediaItem
+import com.glitchik.app.online.ArchiveMediaKind
+import com.glitchik.app.online.ArchiveMediaRepository
+import com.glitchik.app.online.SponsorBlockRepository
+import com.glitchik.app.online.SponsorBlockSegment
 import com.glitchik.app.data.GlitchikDatabase
 import com.glitchik.app.data.GlitchikPreferences
 import com.glitchik.app.data.TrackEntity
@@ -510,7 +523,7 @@ private enum class AppTab(val title: String) {
     NOW_PLAYING("Сейчас играет"),
     SEARCH("Поиск"),
     LIBRARY("Медиатека"),
-    YOUTUBE("YouTube"),
+    ONLINE("Онлайн"),
     SETTINGS("Настройки")
 }
 
@@ -633,6 +646,10 @@ class MainActivity : ComponentActivity() {
                 onScanLibrary = ::requestLibraryScan,
                 onClearQueue = ::clearQueue,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
+                onPlayArchiveAudio = ::playArchiveAudio,
+                onOpenArchiveVideo = ::openArchiveVideo,
+                onDownloadArchiveMedia = ::queueArchiveDownload,
+                onOpenYoutubeTimestamp = ::openExternalService,
                 onMascotSpeak = ::speakMascot
             )
         }
@@ -931,6 +948,87 @@ class MainActivity : ComponentActivity() {
         controller.play()
         queueState.value = listOf(stream)
         Toast.makeText(this, "Воспроизведение прямого потока: $host", Toast.LENGTH_LONG).show()
+    }
+
+    private fun playArchiveAudio(rawUrl: String, title: String, creator: String, append: Boolean) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        if (uri == null || !ArchiveMediaRepository.isTrustedDownload(uri)) {
+            Toast.makeText(this, "Адрес онлайн-аудио не прошёл проверку", Toast.LENGTH_LONG).show()
+            return
+        }
+        val controller = controllerState.value ?: run {
+            Toast.makeText(this, "Плеер ещё подключается. Повтори действие.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val entry = TrackEntry(uri, title, creator)
+        if (append && controller.mediaItemCount > 0) {
+            controller.addMediaItem(entry.toMediaItem())
+            queueState.value = queueState.value + entry
+        } else {
+            controller.setMediaItem(entry.toMediaItem())
+            controller.prepare()
+            controller.play()
+            queueState.value = listOf(entry)
+        }
+    }
+
+    private fun openArchiveVideo(rawUrl: String, title: String) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        if (uri == null || !ArchiveMediaRepository.isTrustedDownload(uri)) {
+            Toast.makeText(this, "Адрес видео не прошёл проверку", Toast.LENGTH_LONG).show()
+            return
+        }
+        runCatching {
+            startActivity(
+                Intent(this, ArchiveVideoActivity::class.java)
+                    .setData(uri)
+                    .putExtra(ArchiveVideoActivity.EXTRA_TITLE, title)
+            )
+        }.onFailure {
+            Toast.makeText(this, "Не удалось открыть видео", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun queueArchiveDownload(item: ArchiveMediaItem, wifiOnly: Boolean) {
+        activityScope.launch {
+            runCatching {
+                val details = ArchiveMediaRepository.details(item)
+                val file = if (item.kind == ArchiveMediaKind.AUDIO) details.audioFile else details.videoFile
+                    ?: throw IllegalStateException("Подходящий файл в архиве не найден")
+                val uri = Uri.parse(file.downloadUrl)
+                check(ArchiveMediaRepository.isTrustedDownload(uri)) { "Недопустимый адрес загрузки" }
+                check(ArchiveMediaRepository.isSupportedLicense(details.item.licenseUrl)) { "Лицензия не прошла проверку" }
+                check(file.sizeBytes in 1L..2_000_000_000L) { "Файл превышает разрешённый размер" }
+
+                val safeTitle = details.item.title
+                    .replace(Regex("[^\\p{L}\\p{N}._ -]"), "_")
+                    .trim().take(64).ifBlank { "Glitchik-media" }
+                val extension = file.name.substringAfterLast('.', "media").take(8)
+                val filename = "$safeTitle-${details.item.identifier.take(18)}.$extension"
+                val request = DownloadManager.Request(uri)
+                    .setTitle(details.item.title.take(120))
+                    .setDescription("Internet Archive · ${ArchiveMediaRepository.licenseLabel(details.item.licenseUrl)}")
+                    .setMimeType(file.mimeType)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedOverMetered(!wifiOnly)
+                    .setAllowedOverRoaming(false)
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+                } else {
+                    request.setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, filename)
+                }
+                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            }.onSuccess {
+                Toast.makeText(
+                    this@MainActivity,
+                    if (wifiOnly) "Загрузка передана Android DownloadManager (только Wi-Fi)." else "Загрузка передана Android DownloadManager.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onFailure { error ->
+                Toast.makeText(this@MainActivity, error.localizedMessage ?: "Не удалось создать загрузку", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun requestLibraryScan() {
@@ -1241,6 +1339,10 @@ private fun GlitchikApp(
     onScanLibrary: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
+    onPlayArchiveAudio: (String, String, String, Boolean) -> Unit,
+    onOpenArchiveVideo: (String, String) -> Unit,
+    onDownloadArchiveMedia: (ArchiveMediaItem, Boolean) -> Unit,
+    onOpenYoutubeTimestamp: (String) -> Unit,
     onMascotSpeak: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1411,7 +1513,7 @@ private fun GlitchikApp(
                         contentColor = colors.text,
                         tonalElevation = 0.dp
                     ) {
-                        listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.SETTINGS).forEach { tab ->
+                        listOf(AppTab.HOME, AppTab.SEARCH, AppTab.ONLINE, AppTab.LIBRARY, AppTab.SETTINGS).forEach { tab ->
                             NavigationBarItem(
                                 selected = selectedTab == tab || (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME),
                                 onClick = { selectedTab = tab; collapseScrollPx = 0f },
@@ -1420,6 +1522,7 @@ private fun GlitchikApp(
                                         when (tab) {
                                             AppTab.HOME -> Icons.Filled.MusicNote
                                             AppTab.SEARCH -> Icons.Filled.Search
+                                            AppTab.ONLINE -> Icons.Filled.PlayCircle
                                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                                             AppTab.SETTINGS -> Icons.Filled.Settings
                                             else -> Icons.Filled.MusicNote
@@ -1448,9 +1551,9 @@ private fun GlitchikApp(
                             colors = colors,
                             preset = visualPreset,
                             isSettings = selectedTab == AppTab.SETTINGS,
-                            isYoutube = selectedTab == AppTab.YOUTUBE,
+                            isYoutube = selectedTab == AppTab.ONLINE,
                             onYoutubeClick = {
-                                selectedTab = if (selectedTab == AppTab.YOUTUBE) AppTab.HOME else AppTab.YOUTUBE
+                                selectedTab = if (selectedTab == AppTab.ONLINE) AppTab.HOME else AppTab.ONLINE
                                 collapseScrollPx = 0f
                             },
                             onSettingsClick = {
@@ -1467,6 +1570,7 @@ private fun GlitchikApp(
                             isScanning = isScanning, scanStatus = scanStatus,
                             onPlay = onPlayQueueItem, onAdd = onAddAudio, onScan = onScanLibrary,
                             onOpenPlayer = { selectedTab = AppTab.NOW_PLAYING },
+                            onOpenOnline = { selectedTab = AppTab.ONLINE; collapseScrollPx = 0f },
                             onMascotSpeak = onMascotSpeak
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
@@ -1511,10 +1615,13 @@ private fun GlitchikApp(
                             query = searchQuery, onQueryChange = { searchQuery = it },
                             colors = colors, preset = visualPreset, onPlay = onPlayQueueItem, onAdd = onAddAudio
                         )
-                        AppTab.YOUTUBE -> YoutubeScreen(
+                        AppTab.ONLINE -> OnlineScreen(
                             modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
-                            onSearch = onOpenYoutubeSearch,
-                            onOpenYoutubeMusic = { onOpenExternalService("https://music.youtube.com/") },
+                            onSearchYoutube = onOpenYoutubeSearch,
+                            onOpenYoutubeTimestamp = onOpenYoutubeTimestamp,
+                            onPlayAudio = onPlayArchiveAudio,
+                            onOpenVideo = onOpenArchiveVideo,
+                            onDownload = onDownloadArchiveMedia,
                             onMascotSpeak = onMascotSpeak
                         )
                         AppTab.LIBRARY -> QueueScreen(
@@ -1699,7 +1806,7 @@ private fun Header(
                 letterSpacing = (-0.7).sp
             )
             Text(
-                if (isSettings) "Настрой плеер под себя" else if (preset == VisualPreset.LIQUID_GLASS) "Музыка в стекле · офлайн-плеер" else "Музыка с характером · офлайн-плеер",
+                if (isSettings) "Настрой плеер под себя" else if (preset == VisualPreset.LIQUID_GLASS) "Музыка в стекле · онлайн + офлайн" else "Музыка с характером · онлайн + офлайн",
                 color = colors.muted,
                 fontSize = 12.sp
             )
@@ -1713,7 +1820,7 @@ private fun Header(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     if (isYoutube) Icons.Filled.MusicNote else Icons.Filled.PlayCircle,
-                    contentDescription = if (isYoutube) "Вернуться к музыке" else "Открыть YouTube",
+                    contentDescription = if (isYoutube) "Вернуться к музыке" else "Открыть онлайн-каталог",
                     tint = colors.primary,
                     modifier = Modifier.size(25.dp)
                 )
@@ -1812,6 +1919,7 @@ private fun HomeScreen(
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onOpenOnline: () -> Unit,
     onMascotSpeak: () -> Unit,
     isScanning: Boolean,
     scanStatus: String,
@@ -1830,10 +1938,21 @@ private fun HomeScreen(
                 Spacer(Modifier.width(13.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Твоя музыка", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Офлайн-плеер без лишних ограничений", color = colors.muted, fontSize = 11.sp)
+                    Text("Онлайн-каталог + локальная медиатека", color = colors.muted, fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onOpenOnline,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(25.dp, 17.dp, 25.dp, 17.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+            ) {
+                Icon(Icons.Filled.PlayCircle, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Открыть онлайн-каталог")
+            }
+            Spacer(Modifier.height(8.dp))
             Button(
                 onClick = onOpenPlayer,
                 modifier = Modifier.fillMaxWidth(),
@@ -2341,77 +2460,331 @@ private fun SearchScreen(
 }
 
 @Composable
-private fun YoutubeScreen(
+private fun OnlineScreen(
     modifier: Modifier,
     colors: GlitchPalette,
     preset: VisualPreset,
-    onSearch: (String) -> Unit,
-    onOpenYoutubeMusic: () -> Unit,
+    onSearchYoutube: (String) -> Unit,
+    onOpenYoutubeTimestamp: (String) -> Unit,
+    onPlayAudio: (String, String, String, Boolean) -> Unit,
+    onOpenVideo: (String, String) -> Unit,
+    onDownload: (ArchiveMediaItem, Boolean) -> Unit,
     onMascotSpeak: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    var mediaKind by remember { mutableStateOf(ArchiveMediaKind.AUDIO) }
     var query by remember { mutableStateOf("") }
-    Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    var results by remember { mutableStateOf<List<ArchiveMediaItem>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var resolvingId by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var wifiOnly by remember { mutableStateOf(true) }
+    var pendingDownload by remember { mutableStateOf<ArchiveMediaItem?>(null) }
+
+    var sponsorInput by remember { mutableStateOf("") }
+    var sponsorLoading by remember { mutableStateOf(false) }
+    var sponsorError by remember { mutableStateOf("") }
+    var sponsorSegments by remember { mutableStateOf<List<SponsorBlockSegment>>(emptyList()) }
+    var sponsorVideoId by remember { mutableStateOf("") }
+
+    fun resolve(item: ArchiveMediaItem, action: String) {
+        scope.launch {
+            resolvingId = item.identifier
+            error = ""
+            try {
+                val details = ArchiveMediaRepository.details(item)
+                when (item.kind) {
+                    ArchiveMediaKind.AUDIO -> {
+                        val file = details.audioFile ?: throw IllegalStateException("В элементе нет поддерживаемого аудиофайла.")
+                        when (action) {
+                            "queue" -> onPlayAudio(file.downloadUrl, details.item.title, details.item.creator, true)
+                            else -> onPlayAudio(file.downloadUrl, details.item.title, details.item.creator, false)
+                        }
+                    }
+                    ArchiveMediaKind.VIDEO -> {
+                        val file = details.videoFile ?: throw IllegalStateException("В элементе нет поддерживаемого видеофайла.")
+                        onOpenVideo(file.downloadUrl, details.item.title)
+                    }
+                }
+            } catch (failure: Exception) {
+                error = failure.localizedMessage ?: "Не удалось получить файл из архива."
+            } finally {
+                resolvingId = ""
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         GlitchPanel(
             modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp, 20.dp, 32.dp, 20.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BlobbyMascot(size = 74.dp, onTap = onMascotSpeak)
-                Spacer(Modifier.width(14.dp))
+                BlobbyMascot(size = 58.dp, onTap = onMascotSpeak)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Блобби нашёл YouTube", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Найди клип, микс или концерт", color = colors.muted, fontSize = 11.sp)
+                    Text("Глитчик Online", color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Потоки, открытые записи и твоя медиатека", color = colors.muted, fontSize = 11.sp)
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Ищи музыку и видео в открытом каталоге. Онлайн-аудио попадает в ту же очередь, что и локальные файлы: перемотка, следующий трек, повтор, shuffle, скорость и фоновые системные кнопки.",
+                color = colors.muted, fontSize = 12.sp, lineHeight = 17.sp
+            )
         }
-        Spacer(Modifier.height(16.dp))
-        Text("Поиск YouTube", color = colors.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = mediaKind == ArchiveMediaKind.AUDIO,
+                onClick = { mediaKind = ArchiveMediaKind.AUDIO; results = emptyList(); error = "" },
+                label = { Text("Музыка") },
+                leadingIcon = { Icon(Icons.Filled.MusicNote, contentDescription = null) }
+            )
+            FilterChip(
+                selected = mediaKind == ArchiveMediaKind.VIDEO,
+                onClick = { mediaKind = ArchiveMediaKind.VIDEO; results = emptyList(); error = "" },
+                label = { Text("Видео") },
+                leadingIcon = { Icon(Icons.Filled.PlayCircle, contentDescription = null) }
+            )
+        }
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Видео, канал или запрос") },
+            label = { Text(if (mediaKind == ArchiveMediaKind.AUDIO) "Название, исполнитель, запись" else "Название фильма или видео") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            shape = RoundedCornerShape(if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) 24.dp else 18.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = colors.text, unfocusedTextColor = colors.text,
                 focusedBorderColor = colors.primary, unfocusedBorderColor = colors.border,
-                focusedLabelColor = colors.primary, unfocusedLabelColor = colors.muted,
-                cursorColor = colors.primary
+                focusedLabelColor = colors.primary, unfocusedLabelColor = colors.muted
             )
         )
-        Spacer(Modifier.height(10.dp))
         Button(
-            onClick = { onSearch(query) }, enabled = query.isNotBlank(),
+            onClick = {
+                scope.launch {
+                    searching = true
+                    error = ""
+                    results = emptyList()
+                    try {
+                        results = ArchiveMediaRepository.search(query, mediaKind)
+                    } catch (failure: Exception) {
+                        error = failure.localizedMessage ?: "Поиск временно недоступен."
+                    } finally {
+                        searching = false
+                    }
+                }
+            },
+            enabled = !searching,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
         ) {
-            Icon(Icons.Filled.PlayCircle, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Искать в YouTube")
+            Icon(Icons.Filled.Search, contentDescription = null)
+            Spacer(Modifier.width(7.dp))
+            Text(if (searching) "Ищу в архиве…" else "Найти онлайн")
         }
-        Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = { onSearch("") },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
-        ) { Text("Открыть главную YouTube") }
-        Spacer(Modifier.height(7.dp))
-        Button(
-            onClick = onOpenYoutubeMusic,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
-        ) { Text("Открыть YouTube Music") }
-        Spacer(Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = wifiOnly, onCheckedChange = { wifiOnly = it })
+            Column(Modifier.weight(1f)) {
+                Text("Скачивать только по Wi-Fi", color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Загрузки идут через системный менеджер Android", color = colors.muted, fontSize = 10.sp)
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = colors.secondary, fontSize = 12.sp)
+
+        if (results.isNotEmpty()) {
+            Text("Результаты · ${results.size}", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            results.forEach { item ->
+                GlitchPanel(
+                    modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
+                    shape = RoundedCornerShape(22.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            color = colors.primary.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(15.dp),
+                            modifier = Modifier.size(45.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    if (item.kind == ArchiveMediaKind.AUDIO) Icons.Filled.MusicNote else Icons.Filled.PlayCircle,
+                                    contentDescription = null, tint = colors.primary
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(item.creator, color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(ArchiveMediaRepository.licenseLabel(item.licenseUrl), color = colors.secondary, fontSize = 10.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { resolve(item, "play") },
+                            enabled = resolvingId != item.identifier,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                        ) {
+                            Icon(if (item.kind == ArchiveMediaKind.AUDIO) Icons.Filled.PlayArrow else Icons.Filled.PlayCircle, contentDescription = null)
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (item.kind == ArchiveMediaKind.AUDIO) "Слушать" else "Смотреть")
+                        }
+                        if (item.kind == ArchiveMediaKind.AUDIO) {
+                            Button(
+                                onClick = { resolve(item, "queue") },
+                                enabled = resolvingId != item.identifier,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+                            ) {
+                                Icon(Icons.Filled.QueueMusic, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text("В очередь")
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { pendingDownload = item },
+                            enabled = resolvingId != item.identifier
+                        ) { Text(if (item.kind == ArchiveMediaKind.AUDIO) "Скачать трек" else "Скачать видео") }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { onOpenYoutubeTimestamp("https://archive.org/details/${item.identifier}") }) {
+                            Text("Источник")
+                        }
+                    }
+                    if (resolvingId == item.identifier) Text("Проверяю файл и лицензию…", color = colors.muted, fontSize = 10.sp)
+                }
+            }
+        } else if (!searching) {
+            Text(
+                "Пока пусто. Поиск использует Internet Archive и показывает только элементы с распознанными Creative Commons / Public Domain метаданными. Перед скачиванием проверяй страницу прав конкретного элемента.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+        }
+
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
+            shape = RoundedCornerShape(27.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
+        ) {
+            Text("SponsorBlock", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Сегменты спонсорских вставок и других категорий. ID видео отправляется не напрямую: поиск выполняется по первым четырём символам SHA-256.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = sponsorInput,
+                onValueChange = { sponsorInput = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Ссылка или ID YouTube-видео") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text, unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary, unfocusedBorderColor = colors.border
+                )
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        sponsorLoading = true
+                        sponsorError = ""
+                        sponsorSegments = emptyList()
+                        sponsorVideoId = SponsorBlockRepository.extractVideoId(sponsorInput).orEmpty()
+                        try {
+                            sponsorSegments = SponsorBlockRepository.segmentsFor(sponsorInput)
+                        } catch (failure: Exception) {
+                            sponsorError = failure.localizedMessage ?: "Не удалось получить сегменты SponsorBlock."
+                        } finally {
+                            sponsorLoading = false
+                        }
+                    }
+                },
+                enabled = !sponsorLoading && sponsorInput.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text)
+            ) { Text(if (sponsorLoading) "Проверяю…" else "Найти сегменты") }
+
+            if (sponsorError.isNotBlank()) {
+                Text(sponsorError, color = colors.secondary, fontSize = 11.sp)
+            } else if (sponsorVideoId.isNotBlank() && sponsorSegments.isEmpty() && !sponsorLoading) {
+                Text("Для этого видео сегменты не найдены.", color = colors.muted, fontSize = 11.sp)
+            }
+            sponsorSegments.forEach { segment ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(15.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.border)
+                ) {
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(segment.category.replace('_', ' '), color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${formatSponsorTime(segment.startSeconds)}–${formatSponsorTime(segment.endSeconds)} · ${segment.votes} голосов",
+                                color = colors.muted, fontSize = 10.sp
+                            )
+                            if (segment.description.isNotBlank()) {
+                                Text(segment.description, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                val timestamp = segment.endSeconds.toInt().coerceAtLeast(0)
+                                onOpenYoutubeTimestamp("https://www.youtube.com/watch?v=$sponsorVideoId&t=${timestamp}s")
+                            }
+                        ) { Text("Перейти") }
+                    }
+                }
+            }
+            Text(
+                "Переход открывает официальный YouTube на отметке после сегмента. Это companion, а не встроенный автоскип: приложение не управляет YouTube-плеером и не удаляет его рекламу. SponsorBlock data: CC BY-NC-SA 4.0 · attribution to SponsorBlock contributors.",
+                color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
+            )
+        }
+
         Text(
-            "Просмотр открывается в официальном приложении YouTube или браузере. Реклама, элементы управления и стандартный плеер остаются у YouTube. Глитчик не извлекает аудио, не скачивает ролики и не включает YouTube в фоновом режиме.",
-            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            "Онлайн-аудио и видео берутся только с прямых файлов Internet Archive, помеченных распознаваемой открытой лицензией. Эти метаданные не заменяют проверку прав: перед сохранением проверь лицензию на странице оригинала. YouTube, Spotify и другие закрытые сервисы не скачиваются.",
+            color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
     }
+
+    pendingDownload?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingDownload = null },
+            title = { Text("Перед загрузкой") },
+            text = {
+                Text(
+                    "Архив сообщает: ${ArchiveMediaRepository.licenseLabel(item.licenseUrl)}. Проверь страницу archive.org/details/${item.identifier}: права на конкретный файл могут отличаться от общей карточки. Загрузка будет только с archive.org/download, без обхода ограничений."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDownload = null
+                    onDownload(item, wifiOnly)
+                }) { Text("Проверил — скачать") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDownload = null }) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+private fun formatSponsorTime(seconds: Double): String {
+    val total = seconds.toInt().coerceAtLeast(0)
+    return "%d:%02d".format(Locale.ROOT, total / 60, total % 60)
 }
 
 @Composable
