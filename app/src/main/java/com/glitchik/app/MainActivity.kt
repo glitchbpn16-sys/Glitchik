@@ -32,7 +32,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -108,9 +107,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -284,7 +280,7 @@ class MainActivity : ComponentActivity() {
     private val libraryState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
-    private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.GLASS)
+    private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -319,8 +315,8 @@ class MainActivity : ComponentActivity() {
             it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
         } ?: AccentChoice.ROSE
         surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull {
-            it.name == prefs.getString("surface_treatment", SurfaceTreatment.GLASS.name)
-        } ?: SurfaceTreatment.GLASS
+            it.name == prefs.getString("surface_treatment", SurfaceTreatment.SOFT.name)
+        } ?: SurfaceTreatment.SOFT
 
         setContent {
             GlitchikApp(
@@ -628,7 +624,7 @@ class MainActivity : ComponentActivity() {
 
             if (!Thread.currentThread().isInterrupted) {
                 runOnUiThread {
-                    libraryState.value = scanned
+                    libraryState.value = (scanned + libraryState.value).distinctBy { it.uri.toString() }
                     Toast.makeText(
                         this,
                         if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
@@ -909,7 +905,6 @@ private fun GlitchikApp(
                         isSettings = selectedTab == AppTab.SETTINGS,
                         onSettingsClick = {
                             selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
-                            collapseScrollPx = 0f
                         }
                     )
                     Spacer(Modifier.height(10.dp))
