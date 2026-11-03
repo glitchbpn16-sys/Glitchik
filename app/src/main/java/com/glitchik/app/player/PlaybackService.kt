@@ -12,6 +12,8 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.glitchik.app.history.ListeningHistoryStore
+import com.glitchik.app.history.PlayedTrack
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,6 +26,7 @@ import org.json.JSONObject
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private lateinit var historyStore: ListeningHistoryStore
 
     private val persistenceHandler = Handler(Looper.getMainLooper())
     private val persistenceRunnable = object : Runnable {
@@ -42,10 +45,12 @@ class PlaybackService : MediaSessionService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             persistPlaybackState()
+            if (player?.isPlaying == true) recordCurrentTrack()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             persistPlaybackState()
+            if (isPlaying) recordCurrentTrack()
             persistenceHandler.removeCallbacks(persistenceRunnable)
             if (isPlaying) {
                 persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
@@ -71,6 +76,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        historyStore = ListeningHistoryStore(applicationContext)
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
@@ -107,6 +113,24 @@ class PlaybackService : MediaSessionService() {
         player?.release()
         player = null
         super.onDestroy()
+    }
+
+    private fun recordCurrentTrack() {
+        val activePlayer = player ?: return
+        val item = activePlayer.currentMediaItem ?: return
+        val uri = item.localConfiguration?.uri ?: return
+        historyStore.record(
+            PlayedTrack(
+                uri = uri.toString(),
+                title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+                    ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл",
+                artist = item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }
+                    ?: "Локальный файл",
+                album = item.mediaMetadata.albumTitle?.toString(),
+                artworkUri = item.mediaMetadata.artworkUri?.toString(),
+                playedAt = System.currentTimeMillis()
+            )
+        )
     }
 
     private fun restorePlaybackState(target: ExoPlayer) {
