@@ -642,7 +642,7 @@ class MainActivity : ComponentActivity() {
                                 artist = "${item.creator} · SoundCloud",
                                 album = item.permalinkUrl,
                                 artworkUri = item.artworkUrl?.let(Uri::parse),
-                                sourceId = "soundcloud:${item.id}",
+                                sourceId = item.id,
                                 playbackMimeType = MimeTypes.APPLICATION_M3U8
                             )
                             queueState.value = listOf(track)
