@@ -1,3 +1,8 @@
+## 0.11.0
+- Reduced Compose playback-position polling from 500 ms to 1 second while playing.
+- Stopped periodic persistence scheduling while playback is paused.
+- Split lightweight 15-second position checkpoints from full queue serialization; the queue JSON is now rebuilt on meaningful player/queue events rather than every timer tick.
+
 ## 0.10.0
 - Added four persisted mini-player placement modes: top, bottom, left and right.
 - Added compact vertical side docks with artwork, track metadata, playback progress and Play/Pause.

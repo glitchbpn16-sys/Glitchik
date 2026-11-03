@@ -28,8 +28,10 @@ class PlaybackService : MediaSessionService() {
     private val persistenceHandler = Handler(Looper.getMainLooper())
     private val persistenceRunnable = object : Runnable {
         override fun run() {
-            persistPlaybackState()
-            persistenceHandler.postDelayed(this, PERSIST_INTERVAL_MS)
+            persistPlaybackPosition()
+            if (player?.isPlaying == true) {
+                persistenceHandler.postDelayed(this, PERSIST_INTERVAL_MS)
+            }
         }
     }
 
@@ -44,6 +46,10 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             persistPlaybackState()
+            persistenceHandler.removeCallbacks(persistenceRunnable)
+            if (isPlaying) {
+                persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
+            }
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -83,7 +89,6 @@ class PlaybackService : MediaSessionService() {
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
-        persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -158,6 +163,20 @@ class PlaybackService : MediaSessionService() {
         target.prepare()
     }
 
+    /**
+     * During playback only the moving position is checkpointed. The serialized queue
+     * is written on structural/player events, not rebuilt every few seconds.
+     */
+    private fun persistPlaybackPosition() {
+        val activePlayer = player ?: return
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
+            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
+            .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
+            .apply()
+    }
+
     private fun persistPlaybackState() {
         val activePlayer = player ?: return
         val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
@@ -202,6 +221,6 @@ class PlaybackService : MediaSessionService() {
         const val FIELD_ARTIST = "artist"
         const val FIELD_ALBUM = "album"
         const val FIELD_ARTWORK = "artwork"
-        const val PERSIST_INTERVAL_MS = 5_000L
+        const val PERSIST_INTERVAL_MS = 15_000L
     }
 }
