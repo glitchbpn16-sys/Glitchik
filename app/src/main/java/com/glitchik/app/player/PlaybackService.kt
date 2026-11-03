@@ -346,6 +346,9 @@ class PlaybackService : MediaSessionService() {
 
         for (index in 0 until activePlayer.mediaItemCount) {
             val item = activePlayer.getMediaItemAt(index)
+            // SoundCloud stream URLs are short-lived. Never persist them as a
+            // local/offline queue; the catalog item can be searched again later.
+            if (item.mediaId.startsWith("soundcloud:")) continue
             val uri = item.localConfiguration?.uri ?: continue
             queue.put(
                 JSONObject()
