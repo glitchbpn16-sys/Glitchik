@@ -115,9 +115,9 @@ class SpotifyOAuthClient(context: Context) {
     private fun awaitAuthorizationCode(server: ServerSocket, expectedState: String): String {
         while (true) {
             val socket = server.accept()
-            socket.use {
-                it.soTimeout = 10_000
-                val reader = BufferedReader(InputStreamReader(it.getInputStream(), StandardCharsets.US_ASCII))
+            val authorizationCode = socket.use { connection ->
+                connection.soTimeout = 10_000
+                val reader = BufferedReader(InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII))
                 val requestLine = reader.readLine().orEmpty()
                 var header = reader.readLine()
                 while (!header.isNullOrEmpty()) {
@@ -126,37 +126,38 @@ class SpotifyOAuthClient(context: Context) {
 
                 val parts = requestLine.split(" ", limit = 3)
                 if (parts.size < 2 || parts[0] != "GET") {
-                    respond(it, 405, "Метод не поддерживается", false)
-                    continue
-                }
+                    respond(connection, 405, "Метод не поддерживается", false)
+                    null
+                } else {
+                    val callback = Uri.parse("http://127.0.0.1:" + LOOPBACK_PORT + parts[1])
+                    if (callback.path != CALLBACK_PATH) {
+                        respond(connection, 404, "Адрес не найден", false)
+                        null
+                    } else {
+                        val returnedState = callback.getQueryParameter("state")
+                        if (returnedState.isNullOrBlank() || returnedState != expectedState) {
+                            respond(connection, 400, "Проверка безопасности не пройдена. Вернись в Глитчик и попробуй снова.", false)
+                            throw SecurityException("Spotify authorization state did not match")
+                        }
 
-                val callback = Uri.parse("http://127.0.0.1:" + LOOPBACK_PORT + parts[1])
-                if (callback.path != CALLBACK_PATH) {
-                    respond(it, 404, "Адрес не найден", false)
-                    continue
-                }
+                        val error = callback.getQueryParameter("error")
+                        if (!error.isNullOrBlank()) {
+                            respond(connection, 400, "Вход в Spotify отменён или отклонён. Вернись в Глитчик.", false)
+                            throw IllegalStateException("Spotify authorization was denied")
+                        }
 
-                val returnedState = callback.getQueryParameter("state")
-                if (returnedState.isNullOrBlank() || returnedState != expectedState) {
-                    respond(it, 400, "Проверка безопасности не пройдена. Вернись в Глитчик и попробуй снова.", true)
-                    throw SecurityException("Spotify authorization state did not match")
-                }
+                        val code = callback.getQueryParameter("code")
+                        if (code.isNullOrBlank()) {
+                            respond(connection, 400, "Spotify не вернул код авторизации. Попробуй ещё раз.", false)
+                            throw IllegalStateException("Spotify authorization code was missing")
+                        }
 
-                val error = callback.getQueryParameter("error")
-                if (!error.isNullOrBlank()) {
-                    respond(it, 400, "Вход в Spotify отменён или отклонён. Вернись в Глитчик.", true)
-                    throw IllegalStateException("Spotify authorization was denied")
+                        respond(connection, 200, "Spotify подключён. Можно вернуться в приложение.", true)
+                        code
+                    }
                 }
-
-                val code = callback.getQueryParameter("code")
-                if (code.isNullOrBlank()) {
-                    respond(it, 400, "Spotify не вернул код авторизации. Попробуй ещё раз.", true)
-                    throw IllegalStateException("Spotify authorization code was missing")
-                }
-
-                respond(it, 200, "Spotify подключён. Можно вернуться в приложение.", true)
-                return code
             }
+            if (!authorizationCode.isNullOrBlank()) return authorizationCode
         }
     }
 
