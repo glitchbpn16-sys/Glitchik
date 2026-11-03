@@ -61,6 +61,7 @@ class YouTubeDataApi {
                 .appendQueryParameter("part", "snippet")
                 .appendQueryParameter("type", "video")
                 .appendQueryParameter("videoEmbeddable", "true")
+                .appendQueryParameter("videoCategoryId", "10")
                 .appendQueryParameter("maxResults", "20")
                 .appendQueryParameter("q", query.trim())
                 .appendQueryParameter("key", apiKey.trim())
