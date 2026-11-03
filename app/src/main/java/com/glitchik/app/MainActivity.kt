@@ -2896,9 +2896,14 @@ private fun SettingsScreen(
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
     miniPlayerPlacement: MiniPlayerPlacement,
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
+    youtubeApiKey: String,
+    soundCloudGatewayUrl: String,
+    onSaveOnlineSettings: (String, String) -> Unit,
     onOpenSpotify: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
+    var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
+    var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -2935,6 +2940,67 @@ private fun SettingsScreen(
             Spacer(Modifier.height(4.dp))
             Text(
                 "Это не включает воспроизведение защищённых Spotify-потоков внутри Глитчика.",
+                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
+        }
+
+        Spacer(Modifier.height(15.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = selectedPreset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Text("Онлайн-источники", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "API-ответы отображаются в нативном поиске Глитчика. Секреты сторонних сервисов не хранятся в APK.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = youtubeKeyInput,
+                onValueChange = { youtubeKeyInput = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("YouTube Data API v3 key") },
+                placeholder = { Text("AIza…") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.primary,
+                    unfocusedLabelColor = colors.muted
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = soundCloudGatewayInput,
+                onValueChange = { soundCloudGatewayInput = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("SoundCloud gateway HTTPS URL") },
+                placeholder = { Text("https://…workers.dev") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.primary,
+                    unfocusedLabelColor = colors.muted
+                )
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { onSaveOnlineSettings(youtubeKeyInput, soundCloudGatewayInput) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Сохранить источники") }
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "YouTube key желательно ограничить по Android package name и SHA-1 в Google Cloud. Для SoundCloud нужен выданный сервисом API-доступ; новые API-приложения сейчас требуют Artist Pro. Client Secret вводить сюда нельзя — он хранится только в серверном gateway.",
                 color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
             )
         }
