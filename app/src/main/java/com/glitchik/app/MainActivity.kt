@@ -2412,6 +2412,130 @@ private fun YoutubeScreen(
 }
 
 @Composable
+private fun EqualizerScreen(
+    modifier: Modifier,
+    colors: GlitchPalette,
+    state: EqualizerUiState,
+    onEnabledChange: (Boolean) -> Unit,
+    onBandLevelChange: (Int, Int) -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+    ) {
+        Text("Эквалайзер", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(
+            "Системный аудиоэффект Android для текущей аудиосессии Глитчика.",
+            color = colors.muted,
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
+        Spacer(Modifier.height(14.dp))
+
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = VisualPreset.MATERIAL3_EXPRESSIVE,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Системный эквалайзер", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(state.status, color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                Switch(
+                    checked = state.enabled,
+                    onCheckedChange = onEnabledChange,
+                    enabled = state.available
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        if (!state.available || state.bands.isEmpty()) {
+            GlitchPanel(
+                modifier = Modifier.fillMaxWidth(),
+                colors = colors,
+                preset = VisualPreset.MATERIAL3_EXPRESSIVE,
+                shape = RoundedCornerShape(22.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = colors.primary, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.height(9.dp))
+                    Text(
+                        if (
+                            state.status.contains("недоступен", ignoreCase = true) ||
+                            state.status.contains("занят", ignoreCase = true)
+                        ) "Эффект недоступен" else "Ожидается аудиосессия",
+                        color = colors.text,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Запусти локальную композицию. Глитчик запросит параметры системного эквалайзера; число полос и диапазон регулировки определяет Android на этом устройстве.",
+                        color = colors.muted,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        } else {
+            Text(
+                state.bands.size.toString() + " полос · диапазон " +
+                    (state.minLevelMb / 100f).toInt() + "… " +
+                    (state.maxLevelMb / 100f).toInt() + " dB",
+                color = colors.muted,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(5.dp))
+            state.bands.forEach { band ->
+                val frequencyLabel = if (band.centerFrequencyHz >= 1_000) {
+                    String.format(Locale.getDefault(), "%.1f kHz", band.centerFrequencyHz / 1_000f)
+                } else {
+                    band.centerFrequencyHz.toString() + " Hz"
+                }
+                val gainLabel = String.format(Locale.getDefault(), "%+.1f dB", band.levelMb / 100f)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            frequencyLabel,
+                            modifier = Modifier.weight(1f),
+                            color = colors.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(gainLabel, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = band.levelMb.toFloat().coerceIn(
+                            state.minLevelMb.toFloat(),
+                            state.maxLevelMb.toFloat()
+                        ),
+                        onValueChange = { value ->
+                            onBandLevelChange(band.index, value.roundToInt())
+                        },
+                        valueRange = state.minLevelMb.toFloat()..state.maxLevelMb.toFloat(),
+                        enabled = state.available
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Ползунки управляют реальными полосами системного эффекта. Значения сохраняются на устройстве и применяются к текущей аудиосессии.",
+                color = colors.muted,
+                fontSize = 10.sp,
+                lineHeight = 14.sp
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
 private fun QueueScreen(
     modifier: Modifier,
     queue: List<TrackEntry>,
