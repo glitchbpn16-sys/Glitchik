@@ -128,6 +128,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -140,7 +141,12 @@ import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -151,20 +157,25 @@ private data class TrackEntry(
     val title: String,
     val artist: String = "Локальный файл",
     val album: String? = null,
-    val artworkUri: Uri? = null
+    val artworkUri: Uri? = null,
+    val sourceId: String? = null,
+    val playbackMimeType: String? = null
 ) {
-    fun toMediaItem(): MediaItem = MediaItem.Builder()
-        .setMediaId(uri.toString())
-        .setUri(uri)
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album)
-                .setArtworkUri(artworkUri)
-                .build()
-        )
-        .build()
+    fun toMediaItem(): MediaItem {
+        val builder = MediaItem.Builder()
+            .setMediaId(sourceId ?: uri.toString())
+            .setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(album)
+                    .setArtworkUri(artworkUri)
+                    .build()
+            )
+        playbackMimeType?.let(builder::setMimeType)
+        return builder.build()
+    }
 }
 
 private enum class VisualPreset(val title: String, val description: String) {
@@ -305,6 +316,11 @@ class MainActivity : ComponentActivity() {
     private val libraryState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val playlistsState = mutableStateOf<List<StoredPlaylist>>(emptyList())
     private val historyState = mutableStateOf<List<PlayedTrack>>(emptyList())
+    private val onlineSearchState = mutableStateOf(OnlineSearchState())
+    private val youtubeApiKeyState = mutableStateOf("")
+    private val soundCloudGatewayUrlState = mutableStateOf("")
+    private val onlineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var spotifyOAuthClient: com.glitchik.app.integration.SpotifyOAuthClient
     private lateinit var playlistStore: LocalPlaylistStore
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettingsStore: EqualizerSettingsStore
@@ -337,6 +353,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         playlistStore = LocalPlaylistStore(applicationContext)
+        spotifyOAuthClient = com.glitchik.app.integration.SpotifyOAuthClient(applicationContext)
         playlistsState.value = playlistStore.loadAll()
         historyStore = ListeningHistoryStore(applicationContext)
         refreshListeningHistory()
@@ -353,6 +370,8 @@ class MainActivity : ComponentActivity() {
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
             ?: VisualPreset.MATERIAL3_EXPRESSIVE
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
+        soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
         accentChoiceState.value = AccentChoice.entries.firstOrNull {
             it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
         } ?: AccentChoice.ROSE
@@ -370,6 +389,9 @@ class MainActivity : ComponentActivity() {
                 library = libraryState.value,
                 playlists = playlistsState.value,
                 listeningHistory = historyState.value,
+                onlineSearch = onlineSearchState.value,
+                youtubeApiKey = youtubeApiKeyState.value,
+                soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
@@ -379,6 +401,10 @@ class MainActivity : ComponentActivity() {
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = ::downloadAuthorizedMedia,
+                onSaveOnlineSettings = ::saveOnlineSettings,
+                onSearchOnline = ::searchOnline,
+                onPlayCatalogItem = ::playCatalogItem,
+                onOpenYoutubeVideo = ::openYoutubeVideo,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
                 onPlayLibraryItem = ::playLibraryItem,
@@ -411,6 +437,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         libraryScanThread?.interrupt()
         libraryScanThread = null
+        onlineScope.cancel()
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
