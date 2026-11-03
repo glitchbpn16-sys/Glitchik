@@ -404,7 +404,7 @@ class MainActivity : ComponentActivity() {
                 onSaveOnlineSettings = ::saveOnlineSettings,
                 onSearchOnline = ::searchOnline,
                 onPlayCatalogItem = ::playCatalogItem,
-                onOpenYoutubeVideo = ::openYoutubeVideo,
+                onOpenProviderLink = ::openProviderLink,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
                 onPlayLibraryItem = ::playLibraryItem,
@@ -620,7 +620,7 @@ class MainActivity : ComponentActivity() {
                     ).show()
                 }
             }
-            CatalogSource.YOUTUBE -> openYoutubeVideo(item.permalinkUrl)
+            CatalogSource.YOUTUBE -> openProviderLink(item.permalinkUrl)
             CatalogSource.SOUNDCLOUD -> {
                 if (!item.playable) {
                     Toast.makeText(this, "Этот трек недоступен для внешнего воспроизведения.", Toast.LENGTH_LONG).show()
@@ -662,11 +662,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openYoutubeVideo(rawUrl: String) {
+    private fun openProviderLink(rawUrl: String) {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
         val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
-        if (uri?.scheme != "https" || !(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be")) {
-            Toast.makeText(this, "Некорректная ссылка YouTube.", Toast.LENGTH_SHORT).show()
+        val allowedHost = host == "youtube.com" || host.endsWith(".youtube.com") ||
+            host == "youtu.be" || host == "soundcloud.com" || host.endsWith(".soundcloud.com") ||
+            host == "open.spotify.com"
+        if (uri?.scheme != "https" || !allowedHost) {
+            Toast.makeText(this, "Ссылка на музыкальный источник отклонена.", Toast.LENGTH_SHORT).show()
             return
         }
         runCatching {
@@ -1138,7 +1141,7 @@ private fun GlitchikApp(
     onSaveOnlineSettings: (String, String) -> Unit,
     onSearchOnline: (String) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
-    onOpenYoutubeVideo: (String) -> Unit,
+    onOpenProviderLink: (String) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onPlayLibraryItem: (Int) -> Unit,
@@ -1411,7 +1414,7 @@ private fun GlitchikApp(
                             onSearch = onSearchOnline,
                             onOpenSpotify = launchSpotifyLibrary,
                             onPlayItem = onPlayCatalogItem,
-                            onOpenVideo = onOpenYoutubeVideo
+                            onOpenVideo = onOpenProviderLink
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
