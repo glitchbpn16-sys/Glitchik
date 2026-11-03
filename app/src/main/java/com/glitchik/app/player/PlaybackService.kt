@@ -131,8 +131,9 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
         persistPlaybackState()
-        equalizerSettings.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         releaseEqualizer()
+        equalizerSettings.publishStatus("Включи музыку, чтобы подключить системный эквалайзер", available = false)
+        equalizerSettings.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         player?.removeListener(persistenceListener)
         mediaSession?.release()
         mediaSession = null
@@ -227,10 +228,12 @@ class PlaybackService : MediaSessionService() {
             val levels = equalizerSettings.readBandLevels(defaults)
             for (index in 0 until count) {
                 val level = levels[index].coerceIn(range[0].toInt(), range[1].toInt())
-                effect.setBandLevel(index.toShort(), level.toShort())
+                if (effect.getBandLevel(index.toShort()).toInt() != level) {
+                    effect.setBandLevel(index.toShort(), level.toShort())
+                }
             }
             val enabled = equalizerSettings.isEnabled()
-            effect.enabled = enabled
+            if (effect.enabled != enabled) effect.enabled = enabled
             equalizerSettings.publishStatus(
                 if (enabled) "Системный эквалайзер включён" else "Системный эквалайзер готов · выключен",
                 available = true
