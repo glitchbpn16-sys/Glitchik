@@ -117,29 +117,6 @@ class SpotifyOAuthClient(context: Context) {
     }
 
     /**
-     * Returns a refreshed access token for the embedded Web Playback SDK.
-     * The streaming permission is checked before the token reaches the WebView.
-     */
-    suspend fun getValidAccessToken(requireStreaming: Boolean = false): String =
-        withContext(Dispatchers.IO) {
-            val saved = tokenStore.load()
-                ?: throw IllegalStateException("Сначала подключи аккаунт Spotify.")
-            val current = if (saved.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
-                refresh(saved)
-            } else {
-                saved
-            }
-            tokenStore.save(current)
-
-            if (requireStreaming && "streaming" !in current.scope.split(Regex("\\s+"))) {
-                throw IllegalStateException(
-                    "Нужно повторно подтвердить разрешение streaming. Нажми «Разрешить встроенное воспроизведение»."
-                )
-            }
-            current.accessToken
-        }
-
-    /**
      * Loads the current user's saved tracks through the official Spotify Web API.
      * Results stay in memory at the UI layer; they are not written to a local
      * catalogue or retained across app launches.
@@ -586,7 +563,7 @@ class SpotifyOAuthClient(context: Context) {
         private const val MAX_RATE_LIMIT_RETRIES = 3
         private const val DEFAULT_RETRY_AFTER_SECONDS = 2L
         private const val MAX_RETRY_AFTER_SECONDS = 30L
-        private const val REQUESTED_SCOPES = "user-read-private user-read-email user-library-read user-modify-playback-state streaming"
+        private const val REQUESTED_SCOPES = "user-read-private user-read-email user-library-read"
     }
 }
 
