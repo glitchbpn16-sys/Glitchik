@@ -1122,6 +1122,9 @@ private fun GlitchikApp(
     library: List<TrackEntry>,
     playlists: List<StoredPlaylist>,
     listeningHistory: List<PlayedTrack>,
+    onlineSearch: OnlineSearchState,
+    youtubeApiKey: String,
+    soundCloudGatewayUrl: String,
     equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
@@ -1132,6 +1135,10 @@ private fun GlitchikApp(
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
+    onSaveOnlineSettings: (String, String) -> Unit,
+    onSearchOnline: (String) -> Unit,
+    onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
+    onOpenYoutubeVideo: (String) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onPlayLibraryItem: (Int) -> Unit,
@@ -1400,8 +1407,11 @@ private fun GlitchikApp(
                             modifier = Modifier.weight(1f),
                             query = searchQuery, onQueryChange = { searchQuery = it },
                             colors = colors, preset = visualPreset,
-                            onSearchYoutube = onOpenYoutubeSearch,
-                            onOpenSpotify = launchSpotifyLibrary
+                            state = onlineSearch,
+                            onSearch = onSearchOnline,
+                            onOpenSpotify = launchSpotifyLibrary,
+                            onPlayItem = onPlayCatalogItem,
+                            onOpenVideo = onOpenYoutubeVideo
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
@@ -1435,6 +1445,9 @@ private fun GlitchikApp(
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
                             miniPlayerPlacement = miniPlayerPlacement,
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
+                            youtubeApiKey = youtubeApiKey,
+                            soundCloudGatewayUrl = soundCloudGatewayUrl,
+                            onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
                             onDownloadUrl = onDownloadUrl
                         )
