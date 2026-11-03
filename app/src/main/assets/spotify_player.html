@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://sdk.scdn.co https://api.spotify.com https://*.spotify.com; script-src 'self' 'unsafe-inline' https://sdk.scdn.co; connect-src 'self' https://api.spotify.com https://*.spotify.com wss://*.spotify.com https://sdk.scdn.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.scdn.co;">
+  <title>Glitchik Spotify Web Player</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: transparent; color: #fff; font-family: system-ui, sans-serif; }
+    .panel { border-radius: 18px; border: 1px solid rgba(255,255,255,.12); background: linear-gradient(135deg,rgba(37,27,42,.98),rgba(20,24,34,.98)); padding: 12px 14px; min-height: 84px; }
+    .top { display:flex; gap:10px; align-items:center; }
+    .dot { width:9px;height:9px;border-radius:50%;background:#e66aa7;box-shadow:0 0 12px rgba(230,106,167,.65);flex:none; }
+    .copy { min-width:0; flex:1; }
+    .title { font-size:13px;font-weight:700;line-height:18px; }
+    .status { margin-top:2px;font-size:11px;line-height:15px;color:#c7bdcb; }
+    button { margin-top:10px; border:0; border-radius:12px; padding:9px 12px; width:100%; background:#e66aa7; color:#23121d; font-size:12px;font-weight:700; }
+    button:disabled { opacity:.55; }
+    .track { margin-top:7px;font-size:10px;color:#bcaebd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="top">
+      <div class="dot"></div>
+      <div class="copy">
+        <div class="title" id="title">Встроенный Spotify Player</div>
+        <div class="status" id="status">Проверяю поддержку защищённого воспроизведения…</div>
+      </div>
+    </div>
+    <button id="activate" disabled>Подключаю плеер…</button>
+    <div class="track" id="track"></div>
+  </div>
+
+  <script src="https://sdk.scdn.co/spotify-player.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var sdkReady = false;
+      var accessToken = "";
+      var player = null;
+      var deviceId = "";
+      var activated = false;
+      var connectStarted = false;
+
+      var statusNode = document.getElementById("status");
+      var titleNode = document.getElementById("title");
+      var trackNode = document.getElementById("track");
+      var activateButton = document.getElementById("activate");
+
+      function setStatus(message) {
+        statusNode.textContent = String(message || "");
+      }
+
+      window.glitchikSetStatus = setStatus;
+
+      function initPlayer() {
+        if (!sdkReady || !accessToken || player || connectStarted) return;
+        connectStarted = true;
+        setStatus("Создаю защищённое подключение…");
+
+        player = new Spotify.Player({
+          name: "Glitchik",
+          getOAuthToken: function (callback) {
+            callback(accessToken);
+          },
+          volume: 0.8,
+          enableMediaSession: true
+        });
+
+        player.addListener("ready", function (event) {
+          deviceId = event.device_id;
+          activateButton.disabled = false;
+          activateButton.textContent = "Активировать звук в Glitchik";
+          setStatus("Плеер готов. Один раз активируй звук кнопкой ниже.");
+        });
+
+        player.addListener("not_ready", function () {
+          deviceId = "";
+          setStatus("Плеер временно недоступен. Проверь интернет и повтори попытку.");
+        });
+
+        player.addListener("initialization_error", function (event) {
+          setStatus("WebView не поддерживает нужную защиту аудио: " + event.message);
+        });
+
+        player.addListener("authentication_error", function (event) {
+          setStatus("Spotify не принял разрешение: " + event.message);
+        });
+
+        player.addListener("account_error", function (event) {
+          setStatus("Для встроенного воспроизведения нужен Spotify Premium: " + event.message);
+        });
+
+        player.addListener("playback_error", function (event) {
+          setStatus("Spotify не смог начать воспроизведение: " + event.message);
+        });
+
+        player.addListener("player_state_changed", function (state) {
+          if (!state || !state.track_window || !state.track_window.current_track) return;
+          var track = state.track_window.current_track;
+          titleNode.textContent = track.name || "Spotify";
+          trackNode.textContent = (track.artists || []).map(function (item) { return item.name; }).join(", ");
+          if (!state.paused) setStatus("Сейчас играет внутри Glitchik");
+        });
+
+        player.connect().then(function (connected) {
+          if (!connected) {
+            connectStarted = false;
+            setStatus("Не удалось подключить Web Player. Проверь разрешение streaming.");
+          }
+        }).catch(function (error) {
+          connectStarted = false;
+          setStatus("Ошибка подключения: " + error.message);
+        });
+      }
+
+      window.glitchikInitialize = function (token) {
+        accessToken = String(token || "");
+        if (!accessToken) {
+          setStatus("Нет токена Spotify. Подключи аккаунт заново.");
+          return;
+        }
+        if (player) {
+          player.disconnect();
+          player = null;
+          deviceId = "";
+          connectStarted = false;
+          activated = false;
+          activateButton.disabled = true;
+          activateButton.textContent = "Подключаю плеер…";
+        }
+        initPlayer();
+      };
+
+      window.glitchikSetToken = function (token) {
+        accessToken = String(token || "");
+      };
+
+      activateButton.addEventListener("click", function () {
+        if (!player) {
+          setStatus("Плеер ещё подключается. Попробуй чуть позже.");
+          return;
+        }
+        player.activateElement().then(function () {
+          activated = true;
+          activateButton.textContent = "Звук активирован";
+          activateButton.disabled = true;
+          setStatus("Готово. Теперь выбирай трек в списке Glitchik.");
+        }).catch(function (error) {
+          setStatus("Не удалось активировать звук: " + error.message);
+        });
+      });
+
+      window.glitchikPlayTrack = async function (trackId, token) {
+        if (token) accessToken = String(token);
+        if (!player || !deviceId) {
+          setStatus("Встроенный плеер ещё не готов. Подожди подключения.");
+          return;
+        }
+        if (!activated) {
+          setStatus("Сначала нажми «Активировать звук в Glitchik».");
+          return;
+        }
+
+        setStatus("Запускаю выбранную композицию…");
+        try {
+          var response = await fetch(
+            "https://api.spotify.com/v1/me/player/play?device_id=" + encodeURIComponent(deviceId),
+            {
+              method: "PUT",
+              headers: {
+                "Authorization": "Bearer " + accessToken,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ uris: ["spotify:track:" + trackId] })
+            }
+          );
+
+          if (response.status === 204) {
+            await player.resume();
+            setStatus("Воспроизведение идёт внутри Glitchik.");
+            return;
+          }
+
+          var detail = "";
+          try { detail = await response.text(); } catch (_) {}
+          if (response.status === 401) {
+            setStatus("Сессия Spotify устарела. Повтори подключение аккаунта.");
+          } else if (response.status === 403) {
+            setStatus("Spotify отказал в воспроизведении. Проверь Premium и разрешения приложения.");
+          } else if (response.status === 404) {
+            setStatus("Spotify не нашёл готовое устройство плеера. Подожди и повтори.");
+          } else {
+            setStatus("Spotify вернул ошибку " + response.status + (detail ? ": " + detail.slice(0,120) : ""));
+          }
+        } catch (error) {
+          setStatus("Ошибка сети при запуске трека: " + error.message);
+        }
+      };
+
+      window.onSpotifyWebPlaybackSDKReady = function () {
+        sdkReady = true;
+        setStatus("SDK загружен. Подключаю аккаунт…");
+        initPlayer();
+      };
+
+      if (window.Spotify && window.Spotify.Player) {
+        window.onSpotifyWebPlaybackSDKReady();
+      }
+
+      if (!window.isSecureContext) {
+        setStatus("Для защищённого воспроизведения нужен безопасный HTTPS-контекст.");
+      }
+      if (!navigator.requestMediaKeySystemAccess) {
+        setStatus("Эта версия WebView не поддерживает защищённое аудио (EME).");
+      }
+    })();
+  </script>
+</body>
+</html>
