@@ -1414,7 +1414,7 @@ private fun GlitchikApp(
                             onSearch = onSearchOnline,
                             onOpenSpotify = launchSpotifyLibrary,
                             onPlayItem = onPlayCatalogItem,
-                            onOpenVideo = onOpenProviderLink
+                            onOpenProviderLink = onOpenProviderLink
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
