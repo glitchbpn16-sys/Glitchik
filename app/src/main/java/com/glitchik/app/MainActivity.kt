@@ -1089,9 +1089,9 @@ private fun GlitchikApp(
                 containerColor = Color.Transparent,
                 bottomBar = {
                     Column {
-                        if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
+                        if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
-                            artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
+                            artist = trackArtist,
                             isPlaying = isPlaying,
                             hasTrack = hasTrack,
                             progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
@@ -1139,7 +1139,7 @@ private fun GlitchikApp(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
+                    if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
@@ -1166,10 +1166,10 @@ private fun GlitchikApp(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
-                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
+                    if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
                         MiniPlayerBar(
                             title = trackTitle,
-                            artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
+                            artist = trackArtist,
                             isPlaying = isPlaying,
                             hasTrack = hasTrack,
                             progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
@@ -1253,7 +1253,7 @@ private fun GlitchikApp(
                         )
                     }
                     }
-                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.RIGHT) {
+                    if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.RIGHT) {
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
