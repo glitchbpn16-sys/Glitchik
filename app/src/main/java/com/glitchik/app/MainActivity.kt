@@ -524,6 +524,161 @@ class MainActivity : ComponentActivity() {
      * The app saves the original file bytes; it does not transcode, extract streams,
      * bypass DRM, or download content from streaming-service pages.
      */
+    private fun saveOnlineSettings(youtubeApiKey: String, soundCloudGatewayUrl: String) {
+        val normalizedKey = youtubeApiKey.trim()
+        val normalizedGateway = soundCloudGatewayUrl.trim().trimEnd('/')
+        if (normalizedGateway.isNotBlank()) {
+            val gatewayUri = runCatching { Uri.parse(normalizedGateway) }.getOrNull()
+            if (gatewayUri?.scheme != "https" || gatewayUri.host.isNullOrBlank()) {
+                Toast.makeText(this, "SoundCloud gateway должен быть HTTPS-адресом", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+
+        youtubeApiKeyState.value = normalizedKey
+        soundCloudGatewayUrlState.value = normalizedGateway
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE).edit()
+            .putString("youtube_data_api_key", normalizedKey)
+            .putString("soundcloud_gateway_url", normalizedGateway)
+            .apply()
+        Toast.makeText(this, "Настройки онлайн-источников сохранены", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun searchOnline(query: String) {
+        val normalizedQuery = query.trim()
+        if (normalizedQuery.isBlank()) {
+            Toast.makeText(this, "Введи название трека или исполнителя", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        onlineSearchState.value = OnlineSearchState(
+            query = normalizedQuery,
+            loading = true,
+            message = "Запрашиваю каталоги источников…"
+        )
+
+        onlineScope.launch {
+            val results = mutableListOf<OnlineCatalogItem>()
+            var spotifyMessage: String? = null
+            var youtubeMessage: String? = null
+            var soundCloudMessage: String? = null
+
+            runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
+                .onSuccess { results.addAll(it) }
+                .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
+
+            val youtubeKey = youtubeApiKeyState.value
+            if (youtubeKey.isBlank()) {
+                youtubeMessage = "Добавь YouTube Data API key в Настройках."
+            } else {
+                runCatching { YouTubeDataApi().searchVideos(normalizedQuery, youtubeKey) }
+                    .onSuccess { results.addAll(it) }
+                    .onFailure { youtubeMessage = it.message ?: "YouTube Data API недоступен." }
+            }
+
+            val gatewayUrl = soundCloudGatewayUrlState.value
+            if (gatewayUrl.isBlank()) {
+                soundCloudMessage = "Gateway не настроен. В APK нельзя помещать секрет SoundCloud API."
+            } else {
+                runCatching { SoundCloudGatewayApi(gatewayUrl).searchTracks(normalizedQuery) }
+                    .onSuccess { results.addAll(it) }
+                    .onFailure { soundCloudMessage = it.message ?: "SoundCloud API gateway недоступен." }
+            }
+
+            onlineSearchState.value = OnlineSearchState(
+                query = normalizedQuery,
+                items = results,
+                loading = false,
+                message = if (results.isEmpty()) "По этому запросу пока нет результатов." else "Получено результатов: ${results.size}",
+                spotifyMessage = spotifyMessage,
+                youtubeMessage = youtubeMessage,
+                soundCloudMessage = soundCloudMessage
+            )
+        }
+    }
+
+    private fun playCatalogItem(item: OnlineCatalogItem) {
+        when (item.source) {
+            CatalogSource.SPOTIFY -> {
+                val expectedTitle = normalizeTrackText(item.title)
+                val artistNames = item.creator.split(",").map(::normalizeTrackText).filter(String::isNotBlank)
+                val matchIndex = libraryState.value.indexOfFirst { local ->
+                    normalizeTrackText(local.title) == expectedTitle &&
+                        artistNames.any { artist ->
+                            val localArtist = normalizeTrackText(local.artist)
+                            localArtist == artist || localArtist.contains(artist) || artist.contains(localArtist)
+                        }
+                }
+                if (matchIndex >= 0) {
+                    playLibraryItem(matchIndex)
+                    Toast.makeText(this, "Найден локальный файл: ${item.title}", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Spotify API вернул сведения о треке, но не аудиопоток. Локального совпадения не найдено.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            CatalogSource.YOUTUBE -> openYoutubeVideo(item.permalinkUrl)
+            CatalogSource.SOUNDCLOUD -> {
+                if (!item.playable) {
+                    Toast.makeText(this, "Этот трек недоступен для внешнего воспроизведения.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                val gatewayUrl = soundCloudGatewayUrlState.value
+                val controller = controllerState.value
+                if (gatewayUrl.isBlank() || controller == null) {
+                    Toast.makeText(this, "Настрой SoundCloud gateway и дождись подключения плеера.", Toast.LENGTH_LONG).show()
+                    return
+                }
+
+                onlineScope.launch {
+                    runCatching { SoundCloudGatewayApi(gatewayUrl).resolveStream(item.id) }
+                        .onSuccess { streamUrl ->
+                            val track = TrackEntry(
+                                uri = Uri.parse(streamUrl),
+                                title = item.title,
+                                artist = "${item.creator} · SoundCloud",
+                                album = "Оригинал · ${item.permalinkUrl}",
+                                artworkUri = item.artworkUrl?.let(Uri::parse),
+                                sourceId = "soundcloud:${item.id}",
+                                playbackMimeType = MimeTypes.APPLICATION_M3U8
+                            )
+                            queueState.value = listOf(track)
+                            controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                            controller.prepare()
+                            controller.play()
+                        }
+                        .onFailure { error ->
+                            Toast.makeText(
+                                this@MainActivity,
+                                error.message ?: "Не удалось получить поток SoundCloud.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                }
+            }
+        }
+    }
+
+    private fun openYoutubeVideo(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
+        if (uri?.scheme != "https" || !(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be")) {
+            Toast.makeText(this, "Некорректная ссылка YouTube.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+        }.onFailure {
+            Toast.makeText(this, "Не удалось открыть официальный плеер YouTube.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun normalizeTrackText(value: String): String =
+        value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
+    
     private fun downloadAuthorizedMedia(rawUrl: String, wifiOnly: Boolean) {
         val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
         if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
@@ -664,7 +819,9 @@ class MainActivity : ComponentActivity() {
                 title = title,
                 artist = artist,
                 album = item.mediaMetadata.albumTitle?.toString(),
-                artworkUri = item.mediaMetadata.artworkUri
+                artworkUri = item.mediaMetadata.artworkUri,
+                sourceId = item.mediaId.takeIf { it.startsWith("soundcloud:") },
+                playbackMimeType = item.localConfiguration?.mimeType
             )
         }
         queueState.value = restored
@@ -813,7 +970,9 @@ class MainActivity : ComponentActivity() {
 
     private fun createPlaylistFromQueue(rawName: String) {
         val name = rawName.trim().take(60)
-        val tracks = queueState.value.distinctBy { it.uri.toString() }
+        val tracks = queueState.value
+            .filterNot { it.sourceId?.startsWith("soundcloud:") == true }
+            .distinctBy { it.uri.toString() }
         if (name.isBlank() || tracks.isEmpty()) {
             Toast.makeText(this, "Сначала добавь треки в очередь и укажи название", Toast.LENGTH_SHORT).show()
             return
