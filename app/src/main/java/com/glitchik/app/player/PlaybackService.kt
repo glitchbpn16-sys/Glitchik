@@ -1,6 +1,8 @@
 package com.glitchik.app.player
 
 import android.content.Intent
+import android.content.SharedPreferences
+import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +16,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
+import com.glitchik.app.equalizer.EqualizerSettingsStore
+import androidx.media3.common.util.UnstableApi
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,10 +27,20 @@ import org.json.JSONObject
  * The saved queue is restored paused: reopening the app never starts audio
  * unexpectedly. SAF document permissions are persisted when files are picked.
  */
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private lateinit var historyStore: ListeningHistoryStore
+    private lateinit var equalizerSettings: EqualizerSettingsStore
+    private var equalizer: Equalizer? = null
+    private var equalizerAudioSessionId: Int = 0
+
+    private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == EqualizerSettingsStore.KEY_ENABLED || key == EqualizerSettingsStore.KEY_BAND_LEVELS) {
+            applyEqualizerSettings()
+        }
+    }
 
     private val persistenceHandler = Handler(Looper.getMainLooper())
     private val persistenceRunnable = object : Runnable {
@@ -48,9 +62,16 @@ class PlaybackService : MediaSessionService() {
             if (player?.isPlaying == true) recordCurrentTrack()
         }
 
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            connectEqualizerToSession(audioSessionId)
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             persistPlaybackState()
-            if (isPlaying) recordCurrentTrack()
+            if (isPlaying) {
+                recordCurrentTrack()
+                player?.let { connectEqualizerToSession(it.audioSessionId) }
+            }
             persistenceHandler.removeCallbacks(persistenceRunnable)
             if (isPlaying) {
                 persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
@@ -77,6 +98,8 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         historyStore = ListeningHistoryStore(applicationContext)
+        equalizerSettings = EqualizerSettingsStore(applicationContext)
+        equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
@@ -94,6 +117,7 @@ class PlaybackService : MediaSessionService() {
         player = exoPlayer
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
+        connectEqualizerToSession(exoPlayer.audioSessionId)
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 
@@ -107,12 +131,123 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
         persistPlaybackState()
+        equalizerSettings.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
+        releaseEqualizer()
         player?.removeListener(persistenceListener)
         mediaSession?.release()
         mediaSession = null
         player?.release()
         player = null
         super.onDestroy()
+    }
+
+    private fun connectEqualizerToSession(sessionId: Int) {
+        if (sessionId <= 0) {
+            equalizerAudioSessionId = 0
+            releaseEqualizer()
+            equalizerSettings.publishStatus(
+                "Включи музыку, чтобы подключить системный эквалайзер",
+                available = false
+            )
+            return
+        }
+
+        if (sessionId == equalizerAudioSessionId && equalizer != null) {
+            applyEqualizerSettings()
+            return
+        }
+
+        releaseEqualizer()
+        equalizerAudioSessionId = sessionId
+        try {
+            val effect = Equalizer(0, sessionId)
+            if (!effect.hasControl()) {
+                effect.release()
+                equalizerSettings.publishStatus(
+                    "Системный эквалайзер занят другим аудиоэффектом",
+                    available = false
+                )
+                return
+            }
+
+            val bandCount = effect.numberOfBands.toInt().coerceIn(0, MAX_EQUALIZER_BANDS)
+            val levelRange = effect.bandLevelRange
+            if (bandCount <= 0 || levelRange.size < 2 || levelRange[0] >= levelRange[1]) {
+                effect.release()
+                equalizerSettings.publishStatus(
+                    "Системный эквалайзер не предоставил доступные полосы",
+                    available = false
+                )
+                return
+            }
+
+            equalizer = effect
+            val centerFrequenciesHz = (0 until bandCount).map { index ->
+                effect.getCenterFreq(index.toShort()) / 1_000
+            }
+            equalizerSettings.publishCapabilities(
+                centerFrequenciesHz = centerFrequenciesHz,
+                minLevelMb = levelRange[0].toInt(),
+                maxLevelMb = levelRange[1].toInt()
+            )
+            val defaults = (0 until bandCount).map { index ->
+                effect.getBandLevel(index.toShort()).toInt()
+            }
+            equalizerSettings.ensureBandLevels(defaults)
+            applyEqualizerSettings()
+        } catch (_: Exception) {
+            releaseEqualizer()
+            equalizerSettings.publishStatus(
+                "Системный эквалайзер недоступен на этом аудиовыходе",
+                available = false
+            )
+        }
+    }
+
+    private fun applyEqualizerSettings() {
+        val effect = equalizer
+        if (effect == null) {
+            equalizerSettings.publishStatus(
+                if (equalizerAudioSessionId > 0) {
+                    "Подключение эквалайзера к аудиосессии…"
+                } else {
+                    "Включи музыку, чтобы подключить системный эквалайзер"
+                },
+                available = false
+            )
+            return
+        }
+
+        try {
+            val count = effect.numberOfBands.toInt().coerceIn(0, MAX_EQUALIZER_BANDS)
+            val range = effect.bandLevelRange
+            val defaults = (0 until count).map { index ->
+                effect.getBandLevel(index.toShort()).toInt()
+            }
+            val levels = equalizerSettings.readBandLevels(defaults)
+            for (index in 0 until count) {
+                val level = levels[index].coerceIn(range[0].toInt(), range[1].toInt())
+                effect.setBandLevel(index.toShort(), level.toShort())
+            }
+            val enabled = equalizerSettings.isEnabled()
+            effect.enabled = enabled
+            equalizerSettings.publishStatus(
+                if (enabled) "Системный эквалайзер включён" else "Системный эквалайзер готов · выключен",
+                available = true
+            )
+        } catch (_: Exception) {
+            releaseEqualizer()
+            equalizerSettings.publishStatus(
+                "Не удалось применить настройки системного эквалайзера",
+                available = false
+            )
+        }
+    }
+
+    private fun releaseEqualizer() {
+        runCatching { equalizer?.enabled = false }
+        runCatching { equalizer?.release() }
+        equalizer = null
     }
 
     private fun recordCurrentTrack() {
@@ -246,5 +381,6 @@ class PlaybackService : MediaSessionService() {
         const val FIELD_ALBUM = "album"
         const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 15_000L
+        const val MAX_EQUALIZER_BANDS = 32
     }
 }
