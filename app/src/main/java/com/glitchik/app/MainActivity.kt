@@ -640,7 +640,7 @@ class MainActivity : ComponentActivity() {
                                 uri = Uri.parse(streamUrl),
                                 title = item.title,
                                 artist = "${item.creator} · SoundCloud",
-                                album = "Оригинал · ${item.permalinkUrl}",
+                                album = item.permalinkUrl,
                                 artworkUri = item.artworkUrl?.let(Uri::parse),
                                 sourceId = "soundcloud:${item.id}",
                                 playbackMimeType = MimeTypes.APPLICATION_M3U8
@@ -1060,6 +1060,7 @@ class MainActivity : ComponentActivity() {
     private fun recordPlaybackHistory(activePlayer: Player) {
         if (!::historyStore.isInitialized || !activePlayer.isPlaying) return
         val item = activePlayer.currentMediaItem ?: return
+        if (item.mediaId.startsWith("soundcloud:")) return
         val uri = item.localConfiguration?.uri ?: return
         historyStore.record(
             PlayedTrack(
@@ -1404,6 +1405,7 @@ private fun GlitchikApp(
                             onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
+                            onOpenSourceLink = onOpenProviderLink,
                             onMascotSpeak = onMascotSpeak
                         )
                         AppTab.SEARCH -> SearchScreen(
@@ -2165,8 +2167,13 @@ private fun PlayerScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
+    onOpenSourceLink: (String) -> Unit,
     onMascotSpeak: () -> Unit
 ) {
+    val soundCloudPermalink = player?.currentMediaItem
+        ?.takeIf { it.mediaId.startsWith("soundcloud:") }
+        ?.mediaMetadata?.albumTitle?.toString()
+        ?.takeIf { it.startsWith("https://soundcloud.com/") }
     val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
     val playMotion = if (isExpressive) {
         MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -2327,6 +2334,26 @@ private fun PlayerScreen(
             fontSize = 12.sp,
             textAlign = TextAlign.Center
         )
+        soundCloudPermalink?.let { permalink ->
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onOpenSourceLink(permalink) }
+                    .padding(vertical = 9.dp, horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.GraphicEq, contentDescription = "SoundCloud", tint = Color(0xFFFF6A22))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "SoundCloud · оригинал трека и автор",
+                    color = colors.text,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                Text("Открыть", color = colors.primary, fontSize = 10.sp)
+            }
+        }
         Spacer(Modifier.height(18.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
