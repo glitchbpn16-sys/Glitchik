@@ -85,7 +85,7 @@ class ListeningHistoryStore(context: Context) {
         const val KEY_HISTORY = "history_json"
         const val MAX_ENTRIES = 500
         const val DEFAULT_LIMIT = 200
-        const val DUPLICATE_WINDOW_MS = 30_000L
+        const val DUPLICATE_WINDOW_MS = 5_000L
         const val FIELD_URI = "uri"
         const val FIELD_TITLE = "title"
         const val FIELD_ARTIST = "artist"
