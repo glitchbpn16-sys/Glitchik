@@ -1,3 +1,8 @@
+## 0.13.0
+- Added device-local listening history recorded by MediaSessionService while audio is playing, including background playback.
+- Added recent-played list with timestamps, replay action and clear-history action in the Library.
+- Bounded history to 500 events and coalesced duplicate player callbacks.
+
 ## 0.12.0
 - Added local playlists persisted on the device using an isolated JSON-backed store.
 - Added create-from-queue, play-all, append-current-queue and delete actions in the Library.
