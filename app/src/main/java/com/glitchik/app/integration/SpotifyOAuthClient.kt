@@ -135,10 +135,11 @@ class SpotifyOAuthClient(context: Context) {
         while (hasNextPage) {
             var unauthorizedRetried = false
             var rateLimitRetries = 0
-            val page = while (true) {
+            var pageResponse: SpotifyApiResponse? = null
+            while (pageResponse == null) {
                 val response = requestSavedTracksPage(token.accessToken, offset)
                 when (response.statusCode) {
-                    200 -> break response
+                    200 -> pageResponse = response
                     401 -> {
                         if (unauthorizedRetried) {
                             throw IllegalStateException("Сессия Spotify недействительна. Подключи аккаунт заново.")
@@ -176,6 +177,7 @@ class SpotifyOAuthClient(context: Context) {
                 }
             }
 
+            val page = pageResponse ?: throw IllegalStateException("Spotify вернул пустой ответ.")
             val json = JSONObject(page.body)
             val items = json.optJSONArray("items") ?: org.json.JSONArray()
             reportedTotal = json.optInt("total", offset + items.length())
