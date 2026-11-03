@@ -1245,6 +1245,14 @@ private fun GlitchikApp(
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
                             miniPlayerPlacement = miniPlayerPlacement,
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
+                            onOpenSpotify = {
+                                startActivity(
+                                    android.content.Intent(
+                                        this@MainActivity,
+                                        com.glitchik.app.integration.SpotifyConnectActivity::class.java
+                                    )
+                                )
+                            },
                             onDownloadUrl = onDownloadUrl
                         )
                     }
@@ -2612,6 +2620,7 @@ private fun SettingsScreen(
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
     miniPlayerPlacement: MiniPlayerPlacement,
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
+    onOpenSpotify: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
@@ -2621,8 +2630,40 @@ private fun SettingsScreen(
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
         Text("Собирай собственный стиль из независимых элементов", color = colors.muted, fontSize = 12.sp)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = selectedPreset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Text("Подключение Spotify", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Вход через официальный экран Spotify. После подключения Глитчик сможет получать профиль и данные медиатеки в пределах выданных разрешений.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(11.dp))
+            Button(
+                onClick = onOpenSpotify,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+                Text("Настроить подключение")
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Это не включает воспроизведение защищённых Spotify-потоков внутри Глитчика.",
+                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Palette, contentDescription = null, tint = colors.primary)
             Spacer(Modifier.width(9.dp))
