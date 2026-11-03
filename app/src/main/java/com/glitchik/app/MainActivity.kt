@@ -1246,9 +1246,9 @@ private fun GlitchikApp(
                             miniPlayerPlacement = miniPlayerPlacement,
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             onOpenSpotify = {
-                                startActivity(
+                                context.startActivity(
                                     android.content.Intent(
-                                        this@MainActivity,
+                                        context,
                                         com.glitchik.app.integration.SpotifyConnectActivity::class.java
                                     )
                                 )
