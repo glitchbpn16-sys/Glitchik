@@ -1660,7 +1660,7 @@ private fun HomeScreen(
                     Text("Сохранённая музыка и встроенный Web Player", color = colors.muted, fontSize = 11.sp)
                 }
                 IconButton(onClick = onOpenSpotify) {
-                    Icon(Icons.Filled.ArrowForward, contentDescription = "Открыть Spotify", tint = colors.primary)
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть Spotify", tint = colors.primary)
                 }
             }
         }
@@ -1688,7 +1688,7 @@ private fun HomeScreen(
                     Text("Отдельная библиотека файлов, альбомов и плейлистов", color = colors.muted, fontSize = 11.sp)
                 }
                 IconButton(onClick = onOpenLibrary) {
-                    Icon(Icons.Filled.ArrowForward, contentDescription = "Открыть медиатеку", tint = colors.primary)
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть медиатеку", tint = colors.primary)
                 }
             }
         }
