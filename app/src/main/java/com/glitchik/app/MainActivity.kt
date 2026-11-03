@@ -1228,6 +1228,7 @@ private fun GlitchikApp(
                             modifier = Modifier.weight(1f),
                             colors = colors,
                             state = equalizerUiState,
+                            preset = visualPreset,
                             onEnabledChange = onEqualizerEnabledChange,
                             onBandLevelChange = onEqualizerBandLevelChange
                         )
@@ -2416,6 +2417,7 @@ private fun EqualizerScreen(
     modifier: Modifier,
     colors: GlitchPalette,
     state: EqualizerUiState,
+    preset: VisualPreset,
     onEnabledChange: (Boolean) -> Unit,
     onBandLevelChange: (Int, Int) -> Unit
 ) {
@@ -2435,7 +2437,7 @@ private fun EqualizerScreen(
         GlitchPanel(
             modifier = Modifier.fillMaxWidth(),
             colors = colors,
-            preset = VisualPreset.MATERIAL3_EXPRESSIVE,
+            preset = preset,
             shape = RoundedCornerShape(22.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
         ) {
@@ -2457,7 +2459,7 @@ private fun EqualizerScreen(
             GlitchPanel(
                 modifier = Modifier.fillMaxWidth(),
                 colors = colors,
-                preset = VisualPreset.MATERIAL3_EXPRESSIVE,
+                preset = preset,
                 shape = RoundedCornerShape(22.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
             ) {
