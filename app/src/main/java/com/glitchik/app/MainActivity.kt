@@ -6,6 +6,7 @@ import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -89,6 +90,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -134,11 +136,14 @@ import com.glitchik.app.playlists.StoredPlaylist
 import com.glitchik.app.playlists.StoredPlaylistTrack
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
+import com.glitchik.app.equalizer.EqualizerSettingsStore
+import com.glitchik.app.equalizer.EqualizerUiState
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
+import kotlin.math.roundToInt
 
 private data class TrackEntry(
     val uri: Uri,
@@ -286,7 +291,8 @@ private enum class AppTab(val title: String) {
     LIBRARY("Медиатека"),
     QUEUE("Очередь"),
     YOUTUBE("YouTube"),
-    SETTINGS("Настройки")
+    SETTINGS("Настройки"),
+    EQUALIZER("Эквалайзер")
 }
 
 private enum class LibrarySection {
@@ -301,6 +307,11 @@ class MainActivity : ComponentActivity() {
     private val historyState = mutableStateOf<List<PlayedTrack>>(emptyList())
     private lateinit var playlistStore: LocalPlaylistStore
     private lateinit var historyStore: ListeningHistoryStore
+    private lateinit var equalizerSettingsStore: EqualizerSettingsStore
+    private val equalizerUiState = mutableStateOf(EqualizerUiState())
+    private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        runOnUiThread { refreshEqualizerUiState() }
+    }
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
@@ -329,6 +340,9 @@ class MainActivity : ComponentActivity() {
         playlistsState.value = playlistStore.loadAll()
         historyStore = ListeningHistoryStore(applicationContext)
         refreshListeningHistory()
+        equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
+        equalizerUiState.value = equalizerSettingsStore.readUiState()
+        equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         mascotTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 mascotTts?.language = Locale("ru", "RU")
@@ -374,6 +388,9 @@ class MainActivity : ComponentActivity() {
                 onDeletePlaylist = ::deletePlaylist,
                 onPlayHistoryItem = ::playHistoryItem,
                 onClearHistory = ::clearListeningHistory,
+                equalizerUiState = equalizerUiState.value,
+                onEqualizerEnabledChange = ::setEqualizerEnabled,
+                onEqualizerBandLevelChange = ::setEqualizerBandLevel,
                 onRecordPlayback = ::recordPlaybackHistory,
                 onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
@@ -397,6 +414,7 @@ class MainActivity : ComponentActivity() {
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
+        equalizerSettingsStore.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         super.onDestroy()
     }
 
@@ -430,6 +448,22 @@ class MainActivity : ComponentActivity() {
         controllerFuture = null
         controllerState.value = null
         super.onStop()
+    }
+
+    private fun refreshEqualizerUiState() {
+        if (::equalizerSettingsStore.isInitialized) {
+            equalizerUiState.value = equalizerSettingsStore.readUiState()
+        }
+    }
+
+    private fun setEqualizerEnabled(enabled: Boolean) {
+        equalizerSettingsStore.setEnabled(enabled)
+        refreshEqualizerUiState()
+    }
+
+    private fun setEqualizerBandLevel(index: Int, levelMb: Int) {
+        equalizerSettingsStore.setBandLevel(index, levelMb)
+        refreshEqualizerUiState()
     }
 
     private fun saveVisualPreset(preset: VisualPreset) {
@@ -902,6 +936,7 @@ private fun GlitchikApp(
     library: List<TrackEntry>,
     playlists: List<StoredPlaylist>,
     listeningHistory: List<PlayedTrack>,
+    equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
@@ -921,6 +956,8 @@ private fun GlitchikApp(
     onPlayHistoryItem: (PlayedTrack) -> Unit,
     onClearHistory: () -> Unit,
     onRecordPlayback: (Player) -> Unit,
+    onEqualizerEnabledChange: (Boolean) -> Unit,
+    onEqualizerBandLevelChange: (Int, Int) -> Unit,
     onScanLibrary: () -> Unit,
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
@@ -1069,7 +1106,8 @@ private fun GlitchikApp(
                                 NavigationBarItem(
                                     selected = selectedTab == tab ||
                                         (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
-                                        (selectedTab == AppTab.QUEUE && tab == AppTab.LIBRARY),
+                                        (selectedTab == AppTab.QUEUE && tab == AppTab.LIBRARY) ||
+                                        (selectedTab == AppTab.EQUALIZER && tab == AppTab.HOME),
                                     onClick = { selectedTab = tab },
                                     icon = {
                                         Icon(
@@ -1080,6 +1118,7 @@ private fun GlitchikApp(
                                                 AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                                                 AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
+                                                AppTab.EQUALIZER -> Icons.Filled.GraphicEq
                                                 AppTab.YOUTUBE -> Icons.Filled.PlayCircle
                                             },
                                             contentDescription = tab.title
@@ -1115,6 +1154,10 @@ private fun GlitchikApp(
                         queueCount = queue.size,
                         onQueueClick = { selectedTab = AppTab.QUEUE },
                         isSettings = selectedTab == AppTab.SETTINGS,
+                        isEqualizer = selectedTab == AppTab.EQUALIZER,
+                        onEqualizerClick = {
+                            selectedTab = if (selectedTab == AppTab.EQUALIZER) AppTab.HOME else AppTab.EQUALIZER
+                        },
                         onSettingsClick = {
                             selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
                         }
@@ -1180,6 +1223,14 @@ private fun GlitchikApp(
                             onCreatePlaylist = onCreatePlaylist, onPlayPlaylist = onPlayPlaylist,
                             onAddQueueToPlaylist = onAddQueueToPlaylist, onDeletePlaylist = onDeletePlaylist,
                             onPlayHistoryItem = onPlayHistoryItem, onClearHistory = onClearHistory
+                        )
+                        AppTab.EQUALIZER -> EqualizerScreen(
+                            modifier = Modifier.weight(1f),
+                            colors = colors,
+                            state = equalizerUiState,
+                            preset = visualPreset,
+                            onEnabledChange = onEqualizerEnabledChange,
+                            onBandLevelChange = onEqualizerBandLevelChange
                         )
                         AppTab.QUEUE -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1311,6 +1362,8 @@ private fun Header(
     queueCount: Int,
     onQueueClick: () -> Unit,
     isSettings: Boolean,
+    isEqualizer: Boolean,
+    onEqualizerClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
     Row(
@@ -1331,7 +1384,11 @@ private fun Header(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text("ГЛИТЧИК", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.25.sp)
             Text(
-                if (isSettings) "Настройки приложения" else "ТВОЯ МУЗЫКА · ТВОИ ПРАВИЛА",
+                when {
+                    isSettings -> "НАСТРОЙКИ ПРИЛОЖЕНИЯ"
+                    isEqualizer -> "НАСТРОЙКА ЗВУКА"
+                    else -> "ТВОЯ МУЗЫКА · ТВОИ ПРАВИЛА"
+                },
                 color = colors.muted,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1357,6 +1414,13 @@ private fun Header(
                     }
                 }
             }
+        }
+        IconButton(onClick = onEqualizerClick, modifier = Modifier.size(44.dp)) {
+            Icon(
+                Icons.Filled.GraphicEq,
+                contentDescription = "Эквалайзер",
+                tint = if (isEqualizer) colors.primary else colors.text
+            )
         }
         IconButton(onClick = onSettingsClick, modifier = Modifier.size(44.dp)) {
             Icon(
@@ -2345,6 +2409,131 @@ private fun YoutubeScreen(
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(18.dp))
+    }
+}
+
+@Composable
+private fun EqualizerScreen(
+    modifier: Modifier,
+    colors: GlitchPalette,
+    state: EqualizerUiState,
+    preset: VisualPreset,
+    onEnabledChange: (Boolean) -> Unit,
+    onBandLevelChange: (Int, Int) -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+    ) {
+        Text("Эквалайзер", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(
+            "Системный аудиоэффект Android для текущей аудиосессии Глитчика.",
+            color = colors.muted,
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
+        Spacer(Modifier.height(14.dp))
+
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Системный эквалайзер", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(state.status, color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                Switch(
+                    checked = state.enabled,
+                    onCheckedChange = onEnabledChange,
+                    enabled = state.available
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        if (!state.available || state.bands.isEmpty()) {
+            GlitchPanel(
+                modifier = Modifier.fillMaxWidth(),
+                colors = colors,
+                preset = preset,
+                shape = RoundedCornerShape(22.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = colors.primary, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.height(9.dp))
+                    Text(
+                        if (
+                            state.status.contains("недоступен", ignoreCase = true) ||
+                            state.status.contains("занят", ignoreCase = true)
+                        ) "Эффект недоступен" else "Ожидается аудиосессия",
+                        color = colors.text,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Запусти локальную композицию. Глитчик запросит параметры системного эквалайзера; число полос и диапазон регулировки определяет Android на этом устройстве.",
+                        color = colors.muted,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        } else {
+            Text(
+                state.bands.size.toString() + " полос · диапазон " +
+                    (state.minLevelMb / 100f).toInt() + "… " +
+                    (state.maxLevelMb / 100f).toInt() + " dB",
+                color = colors.muted,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(5.dp))
+            state.bands.forEach { band ->
+                val frequencyLabel = if (band.centerFrequencyHz >= 1_000) {
+                    String.format(Locale.getDefault(), "%.1f kHz", band.centerFrequencyHz / 1_000f)
+                } else {
+                    band.centerFrequencyHz.toString() + " Hz"
+                }
+                val gainLabel = String.format(Locale.getDefault(), "%+.1f dB", band.levelMb / 100f)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            frequencyLabel,
+                            modifier = Modifier.weight(1f),
+                            color = colors.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(gainLabel, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = band.levelMb.toFloat().coerceIn(
+                            state.minLevelMb.toFloat(),
+                            state.maxLevelMb.toFloat()
+                        ),
+                        onValueChange = { value ->
+                            onBandLevelChange(band.index, value.roundToInt())
+                        },
+                        valueRange = state.minLevelMb.toFloat()..state.maxLevelMb.toFloat(),
+                        enabled = state.available
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Ползунки управляют реальными полосами системного эффекта. Значения сохраняются на устройстве и применяются к текущей аудиосессии.",
+                color = colors.muted,
+                fontSize = 10.sp,
+                lineHeight = 14.sp
+            )
+        }
+        Spacer(Modifier.height(20.dp))
     }
 }
 
