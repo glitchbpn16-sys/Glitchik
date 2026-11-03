@@ -828,7 +828,10 @@ class MainActivity : ComponentActivity() {
             )
         }
         queueState.value = restored
-        if (libraryState.value.isEmpty()) libraryState.value = restored
+        val restoredLocalTracks = restored.filterNot { it.sourceId?.startsWith("soundcloud:") == true }
+        if (libraryState.value.isEmpty() && restoredLocalTracks.isNotEmpty()) {
+            libraryState.value = restoredLocalTracks
+        }
     }
 
     private fun audioPermission(): String =
