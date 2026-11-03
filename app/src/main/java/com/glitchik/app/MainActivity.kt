@@ -374,7 +374,7 @@ class MainActivity : ComponentActivity() {
                 onDeletePlaylist = ::deletePlaylist,
                 onPlayHistoryItem = ::playHistoryItem,
                 onClearHistory = ::clearListeningHistory,
-                onRefreshHistory = ::refreshListeningHistory,
+                onRecordPlayback = ::recordPlaybackHistory,
                 onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
@@ -834,6 +834,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun recordPlaybackHistory(activePlayer: Player) {
+        if (!::historyStore.isInitialized || !activePlayer.isPlaying) return
+        val item = activePlayer.currentMediaItem ?: return
+        val uri = item.localConfiguration?.uri ?: return
+        historyStore.record(
+            PlayedTrack(
+                uri = uri.toString(),
+                title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+                    ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл",
+                artist = item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }
+                    ?: "Локальный файл",
+                album = item.mediaMetadata.albumTitle?.toString(),
+                artworkUri = item.mediaMetadata.artworkUri?.toString(),
+                playedAt = System.currentTimeMillis()
+            )
+        )
+        refreshListeningHistory()
+    }
+
     private fun refreshListeningHistory() {
         if (::historyStore.isInitialized) {
             historyState.value = historyStore.loadRecent()
@@ -901,7 +920,7 @@ private fun GlitchikApp(
     onDeletePlaylist: (String) -> Unit,
     onPlayHistoryItem: (PlayedTrack) -> Unit,
     onClearHistory: () -> Unit,
-    onRefreshHistory: () -> Unit,
+    onRecordPlayback: (Player) -> Unit,
     onScanLibrary: () -> Unit,
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
@@ -976,11 +995,11 @@ private fun GlitchikApp(
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
-                    if (playing) onRefreshHistory()
+                    if (playing) onRecordPlayback(activePlayer)
                 }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     syncPlayerDetails()
-                    if (activePlayer.isPlaying) onRefreshHistory()
+                    if (activePlayer.isPlaying) onRecordPlayback(activePlayer)
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
