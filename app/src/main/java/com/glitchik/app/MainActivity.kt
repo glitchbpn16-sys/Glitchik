@@ -1785,7 +1785,7 @@ private fun LibraryScreen(
                                 artworkUri = entry.artworkUri?.let { Uri.parse(it) }
                             ),
                             index = 0,
-                            selected = entry.uri == currentUri,
+                            selected = entry.uri == currentUri?.toString(),
                             colors = colors,
                             onClick = { onPlayHistoryItem(entry) },
                             trailing = {
