@@ -1,3 +1,8 @@
+## 0.12.0
+- Added local playlists persisted on the device using an isolated JSON-backed store.
+- Added create-from-queue, play-all, append-current-queue and delete actions in the Library.
+- Kept playlist storage isolated from Compose so it can be migrated to Room later.
+
 ## 0.11.0
 - Reduced Compose playback-position polling from 500 ms to 1 second while playing.
 - Stopped periodic persistence scheduling while playback is paused.

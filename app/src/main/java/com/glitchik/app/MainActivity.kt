@@ -72,6 +72,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ButtonDefaults
@@ -88,6 +89,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -127,6 +129,9 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
+import com.glitchik.app.playlists.LocalPlaylistStore
+import com.glitchik.app.playlists.StoredPlaylist
+import com.glitchik.app.playlists.StoredPlaylistTrack
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -286,6 +291,8 @@ class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val libraryState = mutableStateOf<List<TrackEntry>>(emptyList())
+    private val playlistsState = mutableStateOf<List<StoredPlaylist>>(emptyList())
+    private lateinit var playlistStore: LocalPlaylistStore
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
@@ -310,6 +317,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        playlistStore = LocalPlaylistStore(applicationContext)
+        playlistsState.value = playlistStore.loadAll()
         mascotTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 mascotTts?.language = Locale("ru", "RU")
@@ -335,6 +344,7 @@ class MainActivity : ComponentActivity() {
                 player = controllerState.value,
                 queue = queueState.value,
                 library = libraryState.value,
+                playlists = playlistsState.value,
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
@@ -347,6 +357,10 @@ class MainActivity : ComponentActivity() {
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
                 onPlayLibraryItem = ::playLibraryItem,
+                onCreatePlaylist = ::createPlaylistFromQueue,
+                onPlayPlaylist = ::playSavedPlaylist,
+                onAddQueueToPlaylist = ::addQueueToPlaylist,
+                onDeletePlaylist = ::deletePlaylist,
                 onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
@@ -716,6 +730,95 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun savePlaylists(updated: List<StoredPlaylist>) {
+        playlistStore.saveAll(updated)
+        playlistsState.value = updated
+    }
+
+    private fun createPlaylistFromQueue(rawName: String) {
+        val name = rawName.trim().take(60)
+        val tracks = queueState.value.distinctBy { it.uri.toString() }
+        if (name.isBlank() || tracks.isEmpty()) {
+            Toast.makeText(this, "Сначала добавь треки в очередь и укажи название", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val playlist = StoredPlaylist(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            tracks = tracks.map { track ->
+                StoredPlaylistTrack(
+                    uri = track.uri.toString(),
+                    title = track.title,
+                    artist = track.artist,
+                    album = track.album,
+                    artworkUri = track.artworkUri?.toString()
+                )
+            }
+        )
+        savePlaylists(playlistsState.value + playlist)
+        Toast.makeText(this, "Плейлист «$name» сохранён", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun playSavedPlaylist(id: String) {
+        val playlist = playlistsState.value.firstOrNull { it.id == id } ?: return
+        val tracks = playlist.tracks.mapNotNull { stored ->
+            runCatching {
+                TrackEntry(
+                    uri = Uri.parse(stored.uri),
+                    title = stored.title,
+                    artist = stored.artist,
+                    album = stored.album,
+                    artworkUri = stored.artworkUri?.let { Uri.parse(it) }
+                )
+            }.getOrNull()
+        }.distinctBy { it.uri.toString() }
+        if (tracks.isEmpty()) {
+            Toast.makeText(this, "В этом плейлисте нет доступных треков", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val controller = controllerState.value
+        if (controller == null) {
+            Toast.makeText(this, "Плеер ещё подключается", Toast.LENGTH_SHORT).show()
+            return
+        }
+        queueState.value = tracks
+        controller.setMediaItems(tracks.map(TrackEntry::toMediaItem), 0, 0L)
+        controller.prepare()
+        controller.play()
+    }
+
+    private fun addQueueToPlaylist(id: String) {
+        val queue = queueState.value
+        if (queue.isEmpty()) return
+        val playlist = playlistsState.value.firstOrNull { it.id == id } ?: return
+        val additions = queue.map { track ->
+            StoredPlaylistTrack(
+                uri = track.uri.toString(),
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                artworkUri = track.artworkUri?.toString()
+            )
+        }
+        val mergedTracks = (playlist.tracks + additions).distinctBy { it.uri }
+        if (mergedTracks.size == playlist.tracks.size) {
+            Toast.makeText(this, "В очереди нет новых треков для этого плейлиста", Toast.LENGTH_SHORT).show()
+            return
+        }
+        savePlaylists(playlistsState.value.map {
+            if (it.id == id) it.copy(tracks = mergedTracks) else it
+        })
+        Toast.makeText(this, "Плейлист обновлён", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun deletePlaylist(id: String) {
+        val updated = playlistsState.value.filterNot { it.id == id }
+        if (updated.size != playlistsState.value.size) {
+            savePlaylists(updated)
+            Toast.makeText(this, "Плейлист удалён", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun playQueueItem(index: Int) {
         val controller = controllerState.value ?: return
         if (index in 0 until controller.mediaItemCount) {
@@ -735,6 +838,7 @@ private fun GlitchikApp(
     player: Player?,
     queue: List<TrackEntry>,
     library: List<TrackEntry>,
+    playlists: List<StoredPlaylist>,
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
@@ -747,6 +851,10 @@ private fun GlitchikApp(
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onPlayLibraryItem: (Int) -> Unit,
+    onCreatePlaylist: (String) -> Unit,
+    onPlayPlaylist: (String) -> Unit,
+    onAddQueueToPlaylist: (String) -> Unit,
+    onDeletePlaylist: (String) -> Unit,
     onScanLibrary: () -> Unit,
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
@@ -994,7 +1102,10 @@ private fun GlitchikApp(
                             modifier = Modifier.weight(1f), tracks = library,
                             currentUri = player?.currentMediaItem?.localConfiguration?.uri,
                             colors = colors, preset = visualPreset,
-                            onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary
+                            playlists = playlists, queueCount = queue.size,
+                            onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary,
+                            onCreatePlaylist = onCreatePlaylist, onPlayPlaylist = onPlayPlaylist,
+                            onAddQueueToPlaylist = onAddQueueToPlaylist, onDeletePlaylist = onDeletePlaylist
                         )
                         AppTab.QUEUE -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1442,10 +1553,20 @@ private fun LibraryScreen(
     currentUri: Uri?,
     colors: GlitchPalette,
     preset: VisualPreset,
+    playlists: List<StoredPlaylist>,
+    queueCount: Int,
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
-    onScan: () -> Unit
+    onScan: () -> Unit,
+    onCreatePlaylist: (String) -> Unit,
+    onPlayPlaylist: (String) -> Unit,
+    onAddQueueToPlaylist: (String) -> Unit,
+    onDeletePlaylist: (String) -> Unit
 ) {
+    var showPlaylists by remember { mutableStateOf(false) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var playlistName by remember { mutableStateOf("") }
+
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1460,7 +1581,97 @@ private fun LibraryScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
-        if (tracks.isEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { showPlaylists = false },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (!showPlaylists) colors.primary else colors.surfaceStrong,
+                    contentColor = if (!showPlaylists) colors.onPrimary else colors.text
+                )
+            ) { Text("Треки") }
+            Button(
+                onClick = { showPlaylists = true },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (showPlaylists) colors.primary else colors.surfaceStrong,
+                    contentColor = if (showPlaylists) colors.onPrimary else colors.text
+                )
+            ) { Text("Плейлисты") }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (showPlaylists) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Твои подборки", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(playlists.size.toString() + " плейлист(ов) · " + queueCount + " трек(ов) в очереди", color = colors.muted, fontSize = 11.sp)
+                }
+                Button(
+                    onClick = { playlistName = ""; showCreateDialog = true },
+                    enabled = queueCount > 0
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.width(5.dp))
+                    Text("Из очереди")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (playlists.isEmpty()) {
+                GlitchPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colors,
+                    preset = preset,
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.QueueMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Text("Плейлистов пока нет", color = colors.text, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (queueCount == 0) "Добавь музыку в очередь, затем сохрани её как плейлист." else "Сохрани текущую очередь — подборка останется на устройстве.",
+                            color = colors.muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { playlistName = ""; showCreateDialog = true }, enabled = queueCount > 0) {
+                            Text("Создать из очереди")
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(playlists, key = { it.id }) { playlist ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.border)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f).clickable { onPlayPlaylist(playlist.id) }.padding(vertical = 5.dp)
+                                ) {
+                                    Text(playlist.name, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(playlist.tracks.size.toString() + " " + trackWord(playlist.tracks.size) + " · нажми, чтобы слушать", color = colors.muted, fontSize = 11.sp)
+                                }
+                                IconButton(onClick = { onPlayPlaylist(playlist.id) }) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = "Воспроизвести " + playlist.name, tint = colors.primary)
+                                }
+                                IconButton(onClick = { onAddQueueToPlaylist(playlist.id) }, enabled = queueCount > 0) {
+                                    Icon(Icons.Filled.Add, contentDescription = "Добавить очередь в " + playlist.name, tint = colors.text)
+                                }
+                                IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
+                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить " + playlist.name, tint = colors.muted)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (tracks.isEmpty()) {
             GlitchPanel(
                 modifier = Modifier.fillMaxWidth(),
                 colors = colors,
@@ -1495,6 +1706,38 @@ private fun LibraryScreen(
                 }
             }
         }
+    }
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text("Новый плейлист") },
+            text = {
+                Column {
+                    Text("Сохраним текущую очередь в локальную подборку.", color = colors.muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = playlistName,
+                        onValueChange = { playlistName = it.take(60) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Название плейлиста") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onCreatePlaylist(playlistName)
+                        showCreateDialog = false
+                        playlistName = ""
+                    },
+                    enabled = playlistName.isNotBlank() && queueCount > 0
+                ) { Text("Создать") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) { Text("Отмена") }
+            }
+        )
     }
 }
 
