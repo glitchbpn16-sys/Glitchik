@@ -91,7 +91,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                         )
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            "Подключение и быстрые переходы к сохранённой музыке",
+                            "Подключение и воспроизведение музыки внутри Glitchik",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -316,7 +316,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                     account = connected
                     needsStreamingPermission = false
                     status = "Подключение завершено. Подготавливаю встроенный плеер…"
-                    initializeEmbeddedPlayer(force = true)
+                    initializeEmbeddedPlayer()
                 }
                 .onFailure { error ->
                     status = error.message?.takeIf { it.isNotBlank() }
@@ -396,9 +396,8 @@ class SpotifyConnectActivity : ComponentActivity() {
         }
     }
 
-    private fun initializeEmbeddedPlayer(force: Boolean = false) {
+    private fun initializeEmbeddedPlayer() {
         if (!playerPageLoaded || account == null || playerInitializationInProgress) return
-        if (!force && playerInitializationInProgress) return
 
         playerInitializationInProgress = true
         screenScope.launch {
