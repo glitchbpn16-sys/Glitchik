@@ -118,7 +118,7 @@ class SoundCloudGatewayApi(baseUrl: String) {
             buildList {
                 for (index in 0 until items.length()) {
                     val item = items.optJSONObject(index) ?: continue
-                    val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
+                    val id = item.optString("urn").takeIf(String::isNotBlank) ?: continue
                     val title = item.optString("title").takeIf(String::isNotBlank) ?: continue
                     val artist = item.optString("artist").takeIf(String::isNotBlank) ?: "SoundCloud creator"
                     val duration = item.optLong("duration_ms", -1L).takeIf { it >= 0L }
@@ -132,7 +132,7 @@ class SoundCloudGatewayApi(baseUrl: String) {
                             artworkUrl = item.optString("artwork_url").takeIf(String::isNotBlank),
                             durationMs = duration,
                             permalinkUrl = item.optString("permalink_url"),
-                            playable = item.optBoolean("playable", false),
+                            playable = item.optString("access") == "playable",
                             attribution = "SoundCloud · $artist"
                         )
                     )
@@ -145,7 +145,7 @@ class SoundCloudGatewayApi(baseUrl: String) {
      * The gateway never returns a permanent cached media URL to the app.
      */
     suspend fun resolveStream(itemId: String): String = withContext(Dispatchers.IO) {
-        require(itemId.isNotBlank() && itemId.all { it.isLetterOrDigit() || it == '-' || it == '_' }) {
+        require(itemId.matches(Regex("soundcloud:tracks:[0-9]{1,24}"))) {
             "Некорректный идентификатор SoundCloud."
         }
         val json = getJson("$base/api/soundcloud/tracks/$itemId/stream")
