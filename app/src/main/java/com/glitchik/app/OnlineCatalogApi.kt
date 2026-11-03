@@ -119,7 +119,7 @@ class SoundCloudGatewayApi(baseUrl: String) {
             buildList {
                 for (index in 0 until items.length()) {
                     val item = items.optJSONObject(index) ?: continue
-                    val id = item.optString("urn").takeIf(String::isNotBlank) ?: continue
+                    val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
                     val title = item.optString("title").takeIf(String::isNotBlank) ?: continue
                     val artist = item.optString("artist").takeIf(String::isNotBlank) ?: "SoundCloud creator"
                     val duration = item.optLong("duration_ms", -1L).takeIf { it >= 0L }
@@ -133,7 +133,7 @@ class SoundCloudGatewayApi(baseUrl: String) {
                             artworkUrl = item.optString("artwork_url").takeIf(String::isNotBlank),
                             durationMs = duration,
                             permalinkUrl = item.optString("permalink_url"),
-                            playable = item.optString("access") == "playable",
+                            playable = item.optBoolean("playable", false),
                             attribution = "SoundCloud · $artist"
                         )
                     )
