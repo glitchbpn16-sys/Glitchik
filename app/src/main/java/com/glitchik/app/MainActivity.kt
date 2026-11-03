@@ -132,6 +132,8 @@ import com.glitchik.app.player.PlaybackService
 import com.glitchik.app.playlists.LocalPlaylistStore
 import com.glitchik.app.playlists.StoredPlaylist
 import com.glitchik.app.playlists.StoredPlaylistTrack
+import com.glitchik.app.history.ListeningHistoryStore
+import com.glitchik.app.history.PlayedTrack
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -287,12 +289,18 @@ private enum class AppTab(val title: String) {
     SETTINGS("Настройки")
 }
 
+private enum class LibrarySection {
+    TRACKS, PLAYLISTS, HISTORY
+}
+
 class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val libraryState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val playlistsState = mutableStateOf<List<StoredPlaylist>>(emptyList())
+    private val historyState = mutableStateOf<List<PlayedTrack>>(emptyList())
     private lateinit var playlistStore: LocalPlaylistStore
+    private lateinit var historyStore: ListeningHistoryStore
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
@@ -319,6 +327,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         playlistStore = LocalPlaylistStore(applicationContext)
         playlistsState.value = playlistStore.loadAll()
+        historyStore = ListeningHistoryStore(applicationContext)
+        refreshListeningHistory()
         mascotTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 mascotTts?.language = Locale("ru", "RU")
@@ -345,6 +355,7 @@ class MainActivity : ComponentActivity() {
                 queue = queueState.value,
                 library = libraryState.value,
                 playlists = playlistsState.value,
+                listeningHistory = historyState.value,
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
@@ -361,6 +372,9 @@ class MainActivity : ComponentActivity() {
                 onPlayPlaylist = ::playSavedPlaylist,
                 onAddQueueToPlaylist = ::addQueueToPlaylist,
                 onDeletePlaylist = ::deletePlaylist,
+                onPlayHistoryItem = ::playHistoryItem,
+                onClearHistory = ::clearListeningHistory,
+                onRefreshHistory = ::refreshListeningHistory,
                 onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
@@ -372,6 +386,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        refreshListeningHistory()
         connectController()
         if (hasAudioPermission()) scanLocalAudio()
     }
@@ -819,6 +834,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshListeningHistory() {
+        if (::historyStore.isInitialized) {
+            historyState.value = historyStore.loadRecent()
+        }
+    }
+
+    private fun clearListeningHistory() {
+        if (!::historyStore.isInitialized) return
+        historyStore.clear()
+        refreshListeningHistory()
+        Toast.makeText(this, "История прослушивания очищена", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun playHistoryItem(item: PlayedTrack) {
+        val controller = controllerState.value ?: return
+        val track = TrackEntry(
+            uri = Uri.parse(item.uri),
+            title = item.title,
+            artist = item.artist,
+            album = item.album,
+            artworkUri = item.artworkUri?.let { Uri.parse(it) }
+        )
+        queueState.value = listOf(track)
+        controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+        controller.prepare()
+        controller.play()
+    }
+
     private fun playQueueItem(index: Int) {
         val controller = controllerState.value ?: return
         if (index in 0 until controller.mediaItemCount) {
@@ -839,6 +882,7 @@ private fun GlitchikApp(
     queue: List<TrackEntry>,
     library: List<TrackEntry>,
     playlists: List<StoredPlaylist>,
+    listeningHistory: List<PlayedTrack>,
     visualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
@@ -855,6 +899,9 @@ private fun GlitchikApp(
     onPlayPlaylist: (String) -> Unit,
     onAddQueueToPlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
+    onPlayHistoryItem: (PlayedTrack) -> Unit,
+    onClearHistory: () -> Unit,
+    onRefreshHistory: () -> Unit,
     onScanLibrary: () -> Unit,
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
@@ -927,8 +974,14 @@ private fun GlitchikApp(
             onDispose { }
         } else {
             val listener = object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { syncPlayerDetails() }
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    isPlaying = playing
+                    if (playing) onRefreshHistory()
+                }
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    syncPlayerDetails()
+                    if (activePlayer.isPlaying) onRefreshHistory()
+                }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { isShuffle = shuffleModeEnabled }
@@ -1103,9 +1156,11 @@ private fun GlitchikApp(
                             currentUri = player?.currentMediaItem?.localConfiguration?.uri,
                             colors = colors, preset = visualPreset,
                             playlists = playlists, queueCount = queue.size,
+                            listeningHistory = listeningHistory,
                             onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary,
                             onCreatePlaylist = onCreatePlaylist, onPlayPlaylist = onPlayPlaylist,
-                            onAddQueueToPlaylist = onAddQueueToPlaylist, onDeletePlaylist = onDeletePlaylist
+                            onAddQueueToPlaylist = onAddQueueToPlaylist, onDeletePlaylist = onDeletePlaylist,
+                            onPlayHistoryItem = onPlayHistoryItem, onClearHistory = onClearHistory
                         )
                         AppTab.QUEUE -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1555,15 +1610,18 @@ private fun LibraryScreen(
     preset: VisualPreset,
     playlists: List<StoredPlaylist>,
     queueCount: Int,
+    listeningHistory: List<PlayedTrack>,
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
     onScan: () -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onPlayPlaylist: (String) -> Unit,
     onAddQueueToPlaylist: (String) -> Unit,
-    onDeletePlaylist: (String) -> Unit
+    onDeletePlaylist: (String) -> Unit,
+    onPlayHistoryItem: (PlayedTrack) -> Unit,
+    onClearHistory: () -> Unit
 ) {
-    var showPlaylists by remember { mutableStateOf(false) }
+    var librarySection by remember { mutableStateOf(LibrarySection.TRACKS) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
 
@@ -1581,26 +1639,25 @@ private fun LibraryScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { showPlaylists = false },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (!showPlaylists) colors.primary else colors.surfaceStrong,
-                    contentColor = if (!showPlaylists) colors.onPrimary else colors.text
-                )
-            ) { Text("Треки") }
-            Button(
-                onClick = { showPlaylists = true },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (showPlaylists) colors.primary else colors.surfaceStrong,
-                    contentColor = if (showPlaylists) colors.onPrimary else colors.text
-                )
-            ) { Text("Плейлисты") }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                LibrarySection.TRACKS to "Треки",
+                LibrarySection.PLAYLISTS to "Плейлисты",
+                LibrarySection.HISTORY to "История"
+            ).forEach { (section, label) ->
+                Button(
+                    onClick = { librarySection = section },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 9.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (librarySection == section) colors.primary else colors.surfaceStrong,
+                        contentColor = if (librarySection == section) colors.onPrimary else colors.text
+                    )
+                ) { Text(label, maxLines = 1, fontSize = 12.sp) }
+            }
         }
         Spacer(Modifier.height(10.dp))
-        if (showPlaylists) {
+        if (librarySection == LibrarySection.PLAYLISTS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Твои подборки", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -1668,6 +1725,59 @@ private fun LibraryScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        } else if (librarySection == LibrarySection.HISTORY) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Недавно прослушано", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("${listeningHistory.size} записей · только на этом устройстве", color = colors.muted, fontSize = 11.sp)
+                }
+                IconButton(onClick = onClearHistory, enabled = listeningHistory.isNotEmpty()) {
+                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Очистить историю", tint = if (listeningHistory.isNotEmpty()) colors.primary else colors.muted)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (listeningHistory.isEmpty()) {
+                GlitchPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colors,
+                    preset = preset,
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = colors.primary, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Text("История пока пуста", color = colors.text, fontWeight = FontWeight.Bold)
+                        Text("Запущенные композиции появятся здесь автоматически — даже если приложение свёрнуто.", color = colors.muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+                    }
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    items(listeningHistory, key = { it.uri + "#" + it.playedAt }) { entry ->
+                        TrackRow(
+                            track = TrackEntry(
+                                uri = Uri.parse(entry.uri),
+                                title = entry.title,
+                                artist = entry.artist,
+                                album = entry.album,
+                                artworkUri = entry.artworkUri?.let { Uri.parse(it) }
+                            ),
+                            index = 0,
+                            selected = entry.uri == currentUri,
+                            colors = colors,
+                            onClick = { onPlayHistoryItem(entry) },
+                            trailing = {
+                                Text(
+                                    formatHistoryTime(entry.playedAt),
+                                    color = colors.muted,
+                                    fontSize = 9.sp,
+                                    modifier = Modifier.padding(start = 5.dp)
+                                )
+                            }
+                        )
                     }
                 }
             }
@@ -2522,6 +2632,9 @@ private fun InfoTile(
         }
     }
 }
+
+private fun formatHistoryTime(timestamp: Long): String =
+    java.text.SimpleDateFormat("dd.MM · HH:mm", Locale.getDefault()).format(java.util.Date(timestamp))
 
 private fun formatTime(milliseconds: Float): String {
     val totalSeconds = (milliseconds.coerceAtLeast(0f) / 1000f).toLong()
