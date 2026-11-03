@@ -54,8 +54,8 @@ async function soundCloudRequest(path, token) {
   return body ? JSON.parse(body) : {};
 }
 
-function isValidId(value) {
-  return /^[0-9]{1,24}$/.test(value);
+function isValidTrackUrn(value) {
+  return /^soundcloud:tracks:[0-9]{1,24}$/.test(value);
 }
 
 export default {
@@ -90,23 +90,23 @@ export default {
         const result = await soundCloudRequest("/tracks?" + params.toString(), token);
         const collection = Array.isArray(result.collection) ? result.collection : [];
         const items = collection.map(track => ({
-          id: String(track.id || track.urn || ""),
+          id: String(track.urn || ""),
           title: String(track.title || ""),
           artist: String(track.metadata_artist || track.user?.username || "SoundCloud creator"),
           artwork_url: track.artwork_url || track.user?.avatar_url || null,
           duration_ms: Number(track.duration || 0),
           permalink_url: String(track.permalink_url || ""),
-          playable: track.access === "playable" && track.streamable === true
+          playable: track.access === "playable"
         })).filter(track => track.id && track.title && track.playable);
         return json({ items });
       }
 
-      const streamMatch = url.pathname.match(/^\/api\/soundcloud\/tracks\/([0-9]{1,24})\/stream$/);
+      const streamMatch = url.pathname.match(/^\/api\/soundcloud\/tracks\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\/stream$/i);
       if (streamMatch) {
-        const trackId = streamMatch[1];
-        if (!isValidId(trackId)) return json({ error: "Invalid track id." }, 400);
+        const trackUrn = decodeURIComponent(streamMatch[1]);
+        if (!isValidTrackUrn(trackUrn)) return json({ error: "Invalid track URN." }, 400);
         const token = await getAccessToken(env);
-        const streams = await soundCloudRequest("/tracks/" + trackId + "/streams", token);
+        const streams = await soundCloudRequest("/tracks/" + encodeURIComponent(trackUrn) + "/streams", token);
         const streamUrl = streams.hls_aac_160_url || streams.hls_mp3_128_url;
         if (!streamUrl || !String(streamUrl).startsWith("https://")) {
           return json({ error: "This track has no available off-platform stream." }, 404);
