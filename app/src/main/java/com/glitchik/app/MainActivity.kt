@@ -1599,7 +1599,7 @@ private fun HomeScreen(
             Text("Найди, что послушать", color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Поиск по подключённым музыкальным сервисам будет собираться здесь. Локальные файлы остаются отдельно в медиатеке.",
+                "Открывай онлайн-источники через поиск. Локальные файлы, плейлисты и история находятся отдельно в медиатеке.",
                 color = colors.muted, fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(13.dp))
@@ -1621,7 +1621,7 @@ private fun HomeScreen(
             border = BorderStroke(1.dp, colors.border)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch).padding(15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF242424), modifier = Modifier.size(48.dp)) {
@@ -1634,9 +1634,7 @@ private fun HomeScreen(
                     Text("YouTube", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Поиск видео и музыкальных выступлений", color = colors.muted, fontSize = 11.sp)
                 }
-                IconButton(onClick = onOpenSearch) {
-                    Icon(Icons.Filled.Search, contentDescription = "Искать на YouTube", tint = colors.primary)
-                }
+                Icon(Icons.Filled.Search, contentDescription = "Искать на YouTube", tint = colors.primary)
             }
         }
         Surface(
@@ -1646,7 +1644,7 @@ private fun HomeScreen(
             border = BorderStroke(1.dp, colors.border)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSpotify).padding(15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF173B2A), modifier = Modifier.size(48.dp)) {
@@ -1657,19 +1655,10 @@ private fun HomeScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Spotify", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Сохранённая музыка и встроенный Web Player", color = colors.muted, fontSize = 11.sp)
+                    Text("Сохранённые треки и управление через Spotify Web Player", color = colors.muted, fontSize = 11.sp)
                 }
-                IconButton(onClick = onOpenSpotify) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть Spotify", tint = colors.primary)
-                }
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть Spotify", tint = colors.primary)
             }
-        }
-        OutlinedButton(
-            onClick = onOpenSpotify,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(15.dp)
-        ) {
-            Text("Подключить или открыть Spotify")
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -1678,7 +1667,7 @@ private fun HomeScreen(
             border = BorderStroke(1.dp, colors.border.copy(alpha = 0.75f))
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary).padding(15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(27.dp))
@@ -1687,9 +1676,7 @@ private fun HomeScreen(
                     Text("Локальная музыка", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("Отдельная библиотека файлов, альбомов и плейлистов", color = colors.muted, fontSize = 11.sp)
                 }
-                IconButton(onClick = onOpenLibrary) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть медиатеку", tint = colors.primary)
-                }
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть медиатеку", tint = colors.primary)
             }
         }
         Spacer(Modifier.height(8.dp))
