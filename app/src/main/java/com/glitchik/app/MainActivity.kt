@@ -2173,6 +2173,7 @@ private fun PlayerScreen(
     onOpenSourceLink: (String) -> Unit,
     onMascotSpeak: () -> Unit
 ) {
+    val isSoundCloudTrack = player?.currentMediaItem?.mediaId?.startsWith("soundcloud:") == true
     val soundCloudPermalink = player?.currentMediaItem
         ?.takeIf { it.mediaId.startsWith("soundcloud:") }
         ?.mediaMetadata?.albumTitle?.toString()
@@ -2332,7 +2333,11 @@ private fun PlayerScreen(
         }
         Spacer(Modifier.height(13.dp))
         Text(
-            if (hasTrack) "Локальная очередь · Media3" else "Выбери композицию в медиатеке",
+            when {
+                isSoundCloudTrack -> "SoundCloud · онлайн-поток через Media3"
+                hasTrack -> "Локальная очередь · Media3"
+                else -> "Выбери композицию в медиатеке"
+            },
             color = colors.muted,
             fontSize = 12.sp,
             textAlign = TextAlign.Center
