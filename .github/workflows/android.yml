@@ -80,5 +80,6 @@ jobs:
               --title "Glitchik UI Builder Preview" \
               --notes "$NOTES" \
               --prerelease \
-              --target "$GITHUB_SHA"
+              --target "$GITHUB_SHA" \
+              --repo "glitchbpn16-sys/Glitchik"
           fi
