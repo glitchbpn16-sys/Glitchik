@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, master, build/glitchik-0.7.0 ]
+    branches: [ main, master, build/glitchik-0.7.0, feature/ui-builder-clean-room ]
   pull_request:
   workflow_dispatch:
 
@@ -50,3 +50,35 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  publish-preview:
+    name: Publish UI Builder preview release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ui-builder-clean-room'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glitchik-debug-apk
+          path: dist
+      - name: Create or update GitHub prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="glitchik-ui-builder-preview-2026.11.04"
+          APK="dist/Glitchik-UI-Builder-debug.apk"
+          test -s "dist/app-debug.apk"
+          cp "dist/app-debug.apk" "$APK"
+          NOTES="Preview build of the Glitchik UI Builder from branch feature/ui-builder-clean-room. This is a debug APK for testing, not a production-signed release. The feature branch is not merged into main and the build has not yet been verified on physical hardware."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Glitchik UI Builder Preview" \
+              --notes "$NOTES" \
+              --prerelease \
+              --target "$GITHUB_SHA"
+          fi
