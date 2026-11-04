@@ -635,15 +635,15 @@ class MainActivity : ComponentActivity() {
 
                 onlineScope.launch {
                     runCatching { SoundCloudGatewayApi(gatewayUrl).resolveStream(item.id) }
-                        .onSuccess { streamUrl ->
+                        .onSuccess { stream ->
                             val track = TrackEntry(
-                                uri = Uri.parse(streamUrl),
+                                uri = Uri.parse(stream.url),
                                 title = item.title,
                                 artist = "${item.creator} · SoundCloud",
                                 album = item.permalinkUrl,
                                 artworkUri = item.artworkUrl?.let(Uri::parse),
                                 sourceId = item.id,
-                                playbackMimeType = MimeTypes.APPLICATION_M3U8
+                                playbackMimeType = stream.mimeType
                             )
                             queueState.value = listOf(track)
                             controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
