@@ -73,8 +73,8 @@ jobs:
           test -s "dist/app-debug.apk"
           cp "dist/app-debug.apk" "$APK"
           NOTES="Preview build of the Glitchik UI Builder from branch feature/ui-builder-clean-room. This is a debug APK for testing, not a production-signed release. The feature branch is not merged into main and the build has not yet been verified on physical hardware."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+          if gh release view "$TAG" --repo "glitchbpn16-sys/Glitchik" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber --repo "glitchbpn16-sys/Glitchik"
           else
             gh release create "$TAG" "$APK" \
               --title "Glitchik UI Builder Preview" \
