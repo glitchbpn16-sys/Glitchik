@@ -142,7 +142,10 @@ export default {
         if (!resolved.ok || !resolved.url.startsWith("https://")) {
           return json({ error: "SoundCloud stream could not be resolved." }, 502);
         }
-        return json({ stream_url: resolved.url });
+        const mimeType = preferred.format?.protocol === "hls"
+          ? "application/x-mpegURL"
+          : "audio/mpeg";
+        return json({ stream_url: resolved.url, mime_type: mimeType });
       }
 
       return json({ error: "Not found." }, 404);
