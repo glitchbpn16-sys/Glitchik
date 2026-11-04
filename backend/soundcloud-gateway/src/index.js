@@ -111,7 +111,7 @@ export default {
         if (!streamUrl || !String(streamUrl).startsWith("https://")) {
           return json({ error: "This track has no available off-platform stream." }, 404);
         }
-        return json({ stream_url: streamUrl, mime_type: "application/vnd.apple.mpegurl" });
+        return json({ stream_url: streamUrl, mime_type: "application/x-mpegURL" });
       }
 
       return json({ error: "Not found" }, 404);
