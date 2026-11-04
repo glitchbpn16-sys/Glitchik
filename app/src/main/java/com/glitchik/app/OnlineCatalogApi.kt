@@ -105,6 +105,8 @@ class YouTubeDataApi {
  * The Client Secret therefore belongs in the gateway's server-side secrets,
  * never in this Android APK.
  */
+data class SoundCloudResolvedStream(val url: String, val mimeType: String)
+
 class SoundCloudGatewayApi(baseUrl: String) {
     private val base = normalizeGatewayUrl(baseUrl)
 
@@ -145,7 +147,7 @@ class SoundCloudGatewayApi(baseUrl: String) {
      * Resolves a short-lived, provider-approved stream URL on demand.
      * The gateway never returns a permanent cached media URL to the app.
      */
-    suspend fun resolveStream(itemId: String): String = withContext(Dispatchers.IO) {
+    suspend fun resolveStream(itemId: String): SoundCloudResolvedStream = withContext(Dispatchers.IO) {
         require(itemId.matches(Regex("soundcloud:tracks:[0-9]{1,24}"))) {
             "Некорректный идентификатор SoundCloud."
         }
@@ -154,7 +156,9 @@ class SoundCloudGatewayApi(baseUrl: String) {
         require(streamUrl.startsWith("https://")) {
             "SoundCloud не вернул разрешённый поток для этого трека."
         }
-        streamUrl
+        val mimeType = json.optString("mime_type").takeIf(String::isNotBlank)
+            ?: "audio/*"
+        SoundCloudResolvedStream(streamUrl, mimeType)
     }
 
     private fun normalizeGatewayUrl(value: String): String {
