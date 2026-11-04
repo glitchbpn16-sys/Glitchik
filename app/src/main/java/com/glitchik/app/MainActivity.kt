@@ -96,6 +96,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -316,6 +317,7 @@ class MainActivity : ComponentActivity() {
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
+    private val uiBuilderState = mutableStateOf(UiBuilderConfig())
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -363,6 +365,19 @@ class MainActivity : ComponentActivity() {
             it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
         } ?: MiniPlayerPlacement.BOTTOM
 
+        uiBuilderState.value = UiBuilderConfig(
+            cornerRadiusDp = prefs.getFloat("ui_corner_radius_dp", 24f).coerceIn(8f, 36f),
+            densityScale = prefs.getFloat("ui_density_scale", 1f).coerceIn(0.82f, 1.22f),
+            navigationStyle = UiNavigationStyle.entries.firstOrNull {
+                it.name == prefs.getString("ui_navigation_style", UiNavigationStyle.FLOATING_DOCK.name)
+            } ?: UiNavigationStyle.FLOATING_DOCK,
+            artworkShape = UiArtworkShape.entries.firstOrNull {
+                it.name == prefs.getString("ui_artwork_shape", UiArtworkShape.ROUNDED.name)
+            } ?: UiArtworkShape.ROUNDED,
+            compactMiniPlayer = prefs.getBoolean("ui_compact_miniplayer", false),
+            showMascot = prefs.getBoolean("ui_show_mascot", true)
+        )
+
         setContent {
             GlitchikApp(
                 player = controllerState.value,
@@ -374,6 +389,8 @@ class MainActivity : ComponentActivity() {
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
+                uiBuilder = uiBuilderState.value,
+                onUiBuilderChange = ::saveUiBuilder,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
@@ -490,6 +507,23 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = placement
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .edit().putString("mini_player_placement", placement.name).apply()
+    }
+
+    private fun saveUiBuilder(config: UiBuilderConfig) {
+        val safeConfig = config.copy(
+            cornerRadiusDp = config.cornerRadiusDp.coerceIn(8f, 36f),
+            densityScale = config.densityScale.coerceIn(0.82f, 1.22f)
+        )
+        uiBuilderState.value = safeConfig
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit()
+            .putFloat("ui_corner_radius_dp", safeConfig.cornerRadiusDp)
+            .putFloat("ui_density_scale", safeConfig.densityScale)
+            .putString("ui_navigation_style", safeConfig.navigationStyle.name)
+            .putString("ui_artwork_shape", safeConfig.artworkShape.name)
+            .putBoolean("ui_compact_miniplayer", safeConfig.compactMiniPlayer)
+            .putBoolean("ui_show_mascot", safeConfig.showMascot)
+            .apply()
     }
 
     /**
@@ -941,6 +975,8 @@ private fun GlitchikApp(
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
     miniPlayerPlacement: MiniPlayerPlacement,
+    uiBuilder: UiBuilderConfig,
+    onUiBuilderChange: (UiBuilderConfig) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
@@ -1059,7 +1095,7 @@ private fun GlitchikApp(
         }
     }
 
-    GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+    GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE, uiBuilder = uiBuilder) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1097,8 +1133,28 @@ private fun GlitchikApp(
                             onOpen = { selectedTab = AppTab.NOW_PLAYING },
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
+                        val navShape = when (uiBuilder.navigationStyle) {
+                            UiNavigationStyle.MATERIAL_BAR -> RoundedCornerShape(0.dp)
+                            UiNavigationStyle.FLOATING_DOCK -> RoundedCornerShape(26.dp)
+                            UiNavigationStyle.MINIMAL -> RoundedCornerShape(18.dp)
+                        }
                         NavigationBar(
-                            containerColor = colors.nav,
+                            modifier = Modifier
+                                .padding(
+                                    horizontal = if (uiBuilder.navigationStyle == UiNavigationStyle.FLOATING_DOCK) 10.dp else 0.dp,
+                                    vertical = if (uiBuilder.navigationStyle == UiNavigationStyle.FLOATING_DOCK) 5.dp else 0.dp
+                                )
+                                .clip(navShape)
+                                .then(
+                                    if (uiBuilder.navigationStyle == UiNavigationStyle.FLOATING_DOCK) {
+                                        Modifier.border(1.dp, colors.border, navShape)
+                                    } else Modifier
+                                ),
+                            containerColor = when (uiBuilder.navigationStyle) {
+                                UiNavigationStyle.MATERIAL_BAR -> colors.nav
+                                UiNavigationStyle.FLOATING_DOCK -> colors.surfaceStrong
+                                UiNavigationStyle.MINIMAL -> Color.Transparent
+                            },
                             contentColor = colors.text,
                             tonalElevation = 0.dp
                         ) {
@@ -1124,8 +1180,8 @@ private fun GlitchikApp(
                                             contentDescription = tab.title
                                         )
                                     },
-                                    label = { Text(tab.title) },
-                                    alwaysShowLabel = true
+                                    label = { if (uiBuilder.navigationStyle != UiNavigationStyle.MINIMAL) Text(tab.title) },
+                                    alwaysShowLabel = uiBuilder.navigationStyle == UiNavigationStyle.MATERIAL_BAR
                                 )
                             }
                         }
@@ -1146,7 +1202,7 @@ private fun GlitchikApp(
                         )
                     }
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp)
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = (18f * uiBuilder.densityScale).dp)
                     ) {
                     Header(
                         colors = colors,
@@ -1162,7 +1218,7 @@ private fun GlitchikApp(
                             selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
                         }
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height((10f * uiBuilder.densityScale).dp))
                     if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
                         MiniPlayerBar(
                             title = trackTitle,
@@ -1245,6 +1301,8 @@ private fun GlitchikApp(
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
                             miniPlayerPlacement = miniPlayerPlacement,
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
+                            uiBuilder = uiBuilder,
+                            onUiBuilderChange = onUiBuilderChange,
                             onDownloadUrl = onDownloadUrl
                         )
                     }
@@ -1268,8 +1326,17 @@ private fun GlitchikApp(
 private fun GlitchikTheme(
     colors: GlitchPalette,
     expressive: Boolean,
+    uiBuilder: UiBuilderConfig,
     content: @Composable () -> Unit
 ) {
+    val radius = uiBuilder.cornerRadiusDp.dp
+    val builderShapes = Shapes(
+        extraSmall = RoundedCornerShape((uiBuilder.cornerRadiusDp * 0.36f).dp),
+        small = RoundedCornerShape((uiBuilder.cornerRadiusDp * 0.58f).dp),
+        medium = RoundedCornerShape(radius),
+        large = RoundedCornerShape((uiBuilder.cornerRadiusDp * 1.18f).dp),
+        extraLarge = RoundedCornerShape((uiBuilder.cornerRadiusDp * 1.42f).dp)
+    )
     val scheme = darkColorScheme(
         primary = colors.primary,
         onPrimary = colors.onPrimary,
@@ -1279,25 +1346,21 @@ private fun GlitchikTheme(
         onSurface = colors.text,
         onSurfaceVariant = colors.muted
     )
-    if (expressive) {
-        MaterialExpressiveTheme(
-            colorScheme = scheme,
-            motionScheme = MotionScheme.expressive(),
-            shapes = Shapes(
-                extraSmall = RoundedCornerShape(8.dp),
-                small = RoundedCornerShape(14.dp),
-                medium = RoundedCornerShape(20.dp),
-                large = RoundedCornerShape(28.dp),
-                extraLarge = RoundedCornerShape(36.dp)
-            ),
-            content = content
-        )
-    } else {
-        MaterialTheme(
-            colorScheme = scheme,
-            shapes = Shapes(),
-            content = content
-        )
+    CompositionLocalProvider(LocalUiBuilderConfig provides uiBuilder) {
+        if (expressive) {
+            MaterialExpressiveTheme(
+                colorScheme = scheme,
+                motionScheme = MotionScheme.expressive(),
+                shapes = builderShapes,
+                content = content
+            )
+        } else {
+            MaterialTheme(
+                colorScheme = scheme,
+                shapes = builderShapes,
+                content = content
+            )
+        }
     }
 }
 
@@ -1311,9 +1374,11 @@ private fun GlitchPanel(
     content: @Composable () -> Unit
 ) {
     val isLiquid = preset == VisualPreset.LIQUID_GLASS
+    val radius = LocalUiBuilderConfig.current.cornerRadiusDp
+    val effectiveShape = if (radius == 24f) shape else RoundedCornerShape(radius.dp)
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(effectiveShape)
             .background(
                 if (isLiquid) {
                     Brush.linearGradient(
@@ -1327,7 +1392,7 @@ private fun GlitchPanel(
                     Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
                 }
             )
-            .border(1.dp, colors.border, shape),
+            .border(1.dp, colors.border, effectiveShape),
     ) {
         if (isLiquid) {
             // A restrained specular sheen creates a glass impression without an
@@ -1437,6 +1502,7 @@ private fun BlobbyMascot(
     size: androidx.compose.ui.unit.Dp,
     onTap: () -> Unit = {}
 ) {
+    if (!LocalUiBuilderConfig.current.showMascot) return
     val motion = rememberInfiniteTransition(label = "blobby-idle")
     val bob by motion.animateFloat(
         initialValue = -1.5f,
@@ -1490,8 +1556,14 @@ private fun BlobbyMascot(
 
 @Composable
 private fun TrackArtwork(track: TrackEntry, size: androidx.compose.ui.unit.Dp, colors: GlitchPalette) {
+    val uiBuilder = LocalUiBuilderConfig.current
+    val artworkShape = when (uiBuilder.artworkShape) {
+        UiArtworkShape.ROUNDED -> RoundedCornerShape(uiBuilder.cornerRadiusDp.dp)
+        UiArtworkShape.CIRCLE -> CircleShape
+        UiArtworkShape.SQUARE -> RoundedCornerShape(4.dp)
+    }
     Box(
-        modifier = Modifier.size(size).clip(RoundedCornerShape(13.dp))
+        modifier = Modifier.size(size).clip(artworkShape)
             .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
         contentAlignment = Alignment.Center
     ) {
@@ -1517,6 +1589,7 @@ private fun TrackRow(
     onClick: () -> Unit,
     trailing: @Composable (() -> Unit)? = null
 ) {
+    val densityScale = LocalUiBuilderConfig.current.densityScale
     Column {
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -1525,11 +1598,11 @@ private fun TrackRow(
                     contentDescription = "Воспроизвести ${track.title}, ${track.artist}"
                 }
                 .clickable(onClick = onClick)
-                .padding(vertical = 9.dp, horizontal = 2.dp),
+                .padding(vertical = (9f * densityScale).dp, horizontal = (2f * densityScale).dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TrackArtwork(track, 48.dp, colors)
-            Spacer(Modifier.width(12.dp))
+            TrackArtwork(track, (48f * densityScale).dp, colors)
+            Spacer(Modifier.width((12f * densityScale).dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(
                     track.title,
@@ -2139,7 +2212,20 @@ private fun MiniPlayerBar(
     onOpen: () -> Unit,
     onTogglePlay: () -> Unit
 ) {
-    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
+    val uiBuilder = LocalUiBuilderConfig.current
+    val shape = if (uiBuilder.cornerRadiusDp != 24f) {
+        RoundedCornerShape(uiBuilder.cornerRadiusDp.dp)
+    } else if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+        RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp)
+    } else RoundedCornerShape(20.dp)
+    val artworkShape = when (uiBuilder.artworkShape) {
+        UiArtworkShape.ROUNDED -> RoundedCornerShape(uiBuilder.cornerRadiusDp.dp)
+        UiArtworkShape.CIRCLE -> CircleShape
+        UiArtworkShape.SQUARE -> RoundedCornerShape(4.dp)
+    }
+    val miniHeight = if (uiBuilder.compactMiniPlayer) 56.dp else 66.dp
+    val miniArtworkSize = if (uiBuilder.compactMiniPlayer) 40.dp else 48.dp
+    val textGap = if (uiBuilder.compactMiniPlayer) 7.dp else 11.dp
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = shape,
@@ -2149,11 +2235,11 @@ private fun MiniPlayerBar(
     ) {
         Box {
             Row(
-                modifier = Modifier.fillMaxWidth().height(66.dp).padding(start = 9.dp, end = 8.dp),
+                modifier = Modifier.fillMaxWidth().height(miniHeight).padding(start = 9.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.size(miniArtworkSize).clip(artworkShape)
                         .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -2168,12 +2254,12 @@ private fun MiniPlayerBar(
                         Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                 }
-                Spacer(Modifier.width(11.dp))
+                Spacer(Modifier.width(textGap))
                 Column(
                     modifier = Modifier.weight(1f).fillMaxSize().clickable(onClick = onOpen),
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(title, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = if (uiBuilder.compactMiniPlayer) 12.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(artist, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = onOpen, enabled = hasTrack, modifier = Modifier.size(38.dp)) {
@@ -2213,6 +2299,12 @@ private fun MiniPlayerRail(
     onOpen: () -> Unit,
     onTogglePlay: () -> Unit
 ) {
+    val uiBuilder = LocalUiBuilderConfig.current
+    val artworkShape = when (uiBuilder.artworkShape) {
+        UiArtworkShape.ROUNDED -> RoundedCornerShape(uiBuilder.cornerRadiusDp.dp)
+        UiArtworkShape.CIRCLE -> CircleShape
+        UiArtworkShape.SQUARE -> RoundedCornerShape(4.dp)
+    }
     Surface(
         modifier = Modifier.width(72.dp).fillMaxHeight().padding(vertical = 8.dp, horizontal = 5.dp),
         shape = RoundedCornerShape(22.dp),
@@ -2227,7 +2319,7 @@ private fun MiniPlayerRail(
         ) {
             Text("NOW", color = colors.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Box(
-                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))
+                modifier = Modifier.size(48.dp).clip(artworkShape)
                     .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)))
                     .clickable(onClick = onOpen),
                 contentAlignment = Alignment.Center
@@ -2612,6 +2704,8 @@ private fun SettingsScreen(
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
     miniPlayerPlacement: MiniPlayerPlacement,
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
+    uiBuilder: UiBuilderConfig,
+    onUiBuilderChange: (UiBuilderConfig) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
@@ -2622,6 +2716,16 @@ private fun SettingsScreen(
         Spacer(Modifier.height(5.dp))
         Text("Собирай собственный стиль из независимых элементов", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
+        UiBuilderPanel(
+            config = uiBuilder,
+            accent = colors.primary,
+            surfaceColor = colors.surfaceStrong,
+            textColor = colors.text,
+            mutedColor = colors.muted,
+            borderColor = colors.border,
+            onChange = onUiBuilderChange
+        )
+        Spacer(Modifier.height(18.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Palette, contentDescription = null, tint = colors.primary)
