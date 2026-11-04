@@ -3035,7 +3035,7 @@ private fun SettingsScreen(
             ) { Text("Сохранить источники") }
             Spacer(Modifier.height(5.dp))
             Text(
-                "YouTube key желательно ограничить по Android package name и SHA-1 в Google Cloud. Для SoundCloud нужен выданный сервисом API-доступ; новые API-приложения сейчас требуют Artist Pro. Client Secret вводить сюда нельзя — он хранится только в серверном gateway.",
+                "YouTube Data API v3 ищет видео категории «Музыка» и возвращает метаданные/ID, но не аудиофайлы. Отдельного публичного YouTube Music API для стороннего Android-плеера нет; просмотр остаётся в официальном YouTube player. Для SoundCloud нужен API-доступ (создание нового приложения сейчас может требовать Artist Pro) и отдельный HTTPS gateway: Client Secret хранится только на сервере, никогда не в APK.",
                 color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
             )
         }
