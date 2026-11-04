@@ -19,9 +19,9 @@ enum class CatalogItemKind {
 }
 
 /**
- * Metadata returned by a provider API. Audio/video bytes are never assumed to
- * be present in a catalog response; playableUrl is populated only by a
- * provider endpoint that explicitly grants playback access.
+ * Metadata returned by a provider API. Search results never imply that media
+ * bytes are available; playback is enabled only when the provider exposes an
+ * explicitly permitted stream endpoint.
  */
 data class OnlineCatalogItem(
     val source: CatalogSource,
@@ -176,7 +176,7 @@ private fun getJson(rawUrl: String): JSONObject {
         connectTimeout = 15_000
         readTimeout = 20_000
         setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Glitchik-Android/0.18")
+        setRequestProperty("User-Agent", "Glitchik-Android/0.20")
     }
     try {
         val status = connection.responseCode
