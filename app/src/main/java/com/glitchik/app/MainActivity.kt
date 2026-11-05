@@ -151,6 +151,7 @@ import com.glitchik.app.services.SponsorBlockClient
 import com.glitchik.app.services.SponsorSegment
 import com.glitchik.app.services.SpotifyAccount
 import com.glitchik.app.services.SpotifyPkceConnector
+import com.glitchik.app.services.SpotifySavedTrack
 import com.glitchik.app.services.SpotifyTrackResult
 import com.glitchik.app.services.YouTubeDataApiClient
 import com.glitchik.app.services.YouTubeSearchResult
@@ -321,6 +322,9 @@ private data class ServiceUiState(
     val spotifyConnected: Boolean = false,
     val spotifyStatus: String = "Spotify не подключён",
     val spotifyResults: List<SpotifyTrackResult> = emptyList(),
+    val spotifySavedTracks: List<SpotifySavedTrack> = emptyList(),
+    val spotifyLibraryStatus: String = "Сохранённые треки Spotify ещё не загружены",
+    val spotifyLibraryLoading: Boolean = false,
     val youtubeApiKey: String = "",
     val youtubeAuthorized: Boolean = false,
     val youtubeStatus: String = "Google / YouTube не авторизованы",
@@ -469,6 +473,7 @@ class MainActivity : ComponentActivity() {
                 onSpotifyConnect = ::connectSpotify,
                 onSpotifyDisconnect = ::disconnectSpotify,
                 onSpotifySearch = ::searchSpotify,
+                onSpotifyLibraryLoad = ::loadSpotifySavedTracks,
                 onYouTubeAuthorize = ::authorizeYouTube,
                 onYouTubeSearch = ::searchYouTube,
                 onPeerTubeSearch = ::searchPeerTube,
@@ -552,6 +557,9 @@ class MainActivity : ComponentActivity() {
         serviceUiState.value = serviceUiState.value.copy(
             spotifyConnected = false,
             spotifyResults = emptyList(),
+            spotifySavedTracks = emptyList(),
+            spotifyLibraryLoading = false,
+            spotifyLibraryStatus = "Spotify отключён на этом устройстве",
             spotifyStatus = "Spotify отключён на этом устройстве"
         )
     }
@@ -577,6 +585,50 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun loadSpotifySavedTracks() {
+        val current = serviceUiState.value
+        if (!current.spotifyConnected) {
+            serviceUiState.value = current.copy(
+                spotifyLibraryStatus = "Сначала подключи Spotify"
+            )
+            return
+        }
+        if (current.spotifyLibraryLoading) return
+
+        serviceUiState.value = current.copy(
+            spotifyLibraryLoading = true,
+            spotifyLibraryStatus = "Загружаю сохранённые треки Spotify…",
+            spotifySavedTracks = emptyList()
+        )
+        spotifyConnector.loadSavedTracks(
+            clientId = current.spotifyClientId,
+            onProgress = { loaded, total ->
+                runOnUiThread {
+                    serviceUiState.value = serviceUiState.value.copy(
+                        spotifyLibraryStatus = "Получено " + loaded + " из " + total + " треков…"
+                    )
+                }
+            },
+            callback = { result ->
+                runOnUiThread {
+                    result.onSuccess { tracks ->
+                        serviceUiState.value = serviceUiState.value.copy(
+                            spotifyLibraryLoading = false,
+                            spotifyLibraryStatus = "Избранное загружено · " + tracks.size + " треков",
+                            spotifySavedTracks = tracks
+                        )
+                    }.onFailure { error ->
+                        serviceUiState.value = serviceUiState.value.copy(
+                            spotifyLibraryLoading = false,
+                            spotifyLibraryStatus = "Не удалось загрузить избранное: " +
+                                (error.message ?: "ошибка Spotify API")
+                        )
+                    }
+                }
+            }
+        )
     }
 
     private fun authorizeYouTube() {
@@ -1270,6 +1322,7 @@ private fun GlitchikApp(
     onSpotifyConnect: (String) -> Unit,
     onSpotifyDisconnect: () -> Unit,
     onSpotifySearch: (String) -> Unit,
+    onSpotifyLibraryLoad: () -> Unit,
     onYouTubeAuthorize: () -> Unit,
     onYouTubeSearch: (String, String) -> Unit,
     onPeerTubeSearch: (String, String) -> Unit,
@@ -1601,6 +1654,7 @@ private fun GlitchikApp(
                             onSpotifyConnect = onSpotifyConnect,
                             onSpotifyDisconnect = onSpotifyDisconnect,
                             onSpotifySearch = onSpotifySearch,
+                            onSpotifyLibraryLoad = onSpotifyLibraryLoad,
                             onYouTubeAuthorize = onYouTubeAuthorize,
                             onYouTubeSearch = onYouTubeSearch,
                             onPeerTubeSearch = onPeerTubeSearch,
@@ -3013,6 +3067,7 @@ private fun SettingsScreen(
     onSpotifyConnect: (String) -> Unit,
     onSpotifyDisconnect: () -> Unit,
     onSpotifySearch: (String) -> Unit,
+    onSpotifyLibraryLoad: () -> Unit,
     onYouTubeAuthorize: () -> Unit,
     onYouTubeSearch: (String, String) -> Unit,
     onPeerTubeSearch: (String, String) -> Unit,
@@ -3176,6 +3231,7 @@ private fun SettingsScreen(
             onSpotifyConnect = onSpotifyConnect,
             onSpotifyDisconnect = onSpotifyDisconnect,
             onSpotifySearch = onSpotifySearch,
+            onSpotifyLibraryLoad = onSpotifyLibraryLoad,
             onYouTubeAuthorize = onYouTubeAuthorize,
             onYouTubeSearch = onYouTubeSearch,
             onPeerTubeSearch = onPeerTubeSearch,
@@ -3208,6 +3264,7 @@ private fun ServiceIntegrationsPanel(
     onSpotifyConnect: (String) -> Unit,
     onSpotifyDisconnect: () -> Unit,
     onSpotifySearch: (String) -> Unit,
+    onSpotifyLibraryLoad: () -> Unit,
     onYouTubeAuthorize: () -> Unit,
     onYouTubeSearch: (String, String) -> Unit,
     onPeerTubeSearch: (String, String) -> Unit,
@@ -3268,6 +3325,38 @@ private fun ServiceIntegrationsPanel(
                     }
                 }
                 Text(state.spotifyStatus, color = if (state.spotifyConnected) colors.primary else colors.muted, fontSize = 11.sp)
+                Spacer(Modifier.height(7.dp))
+                Button(
+                    onClick = onSpotifyLibraryLoad,
+                    enabled = state.spotifyConnected && !state.spotifyLibraryLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (state.spotifyLibraryLoading) "Загружаю избранное…" else "Загрузить моё избранное")
+                }
+                Text(state.spotifyLibraryStatus, color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp)
+                state.spotifySavedTracks.take(30).forEach { track ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenExternalUrl(track.spotifyUrl) }
+                            .padding(vertical = 7.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(track.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist + " · " + track.album, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("Spotify", color = colors.primary, fontSize = 10.sp)
+                    }
+                    DividerLine(colors)
+                }
+                if (state.spotifySavedTracks.size > 30) {
+                    Text(
+                        "Показаны первые 30 из " + state.spotifySavedTracks.size + " сохранённых композиций.",
+                        color = colors.muted,
+                        fontSize = 10.sp
+                    )
+                }
                 Spacer(Modifier.height(7.dp))
                 OutlinedTextField(
                     value = spotifyQuery,
