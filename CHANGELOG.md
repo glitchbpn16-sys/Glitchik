@@ -1,3 +1,9 @@
+## 0.16.0
+- Added paginated access to the signed-in Spotify user's saved tracks through the official Web API (user-library-read scope).
+- Added a saved-library status, progress updates, and a compact in-app preview with links back to Spotify.
+- Added bounded Retry-After handling for Spotify API rate limits; no protected audio is downloaded or passed into Media3.
+- Added provider-neutral adapter models, explicit capability declarations, and a registry that rejects duplicate provider IDs.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.
