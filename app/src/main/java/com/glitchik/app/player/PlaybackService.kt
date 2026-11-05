@@ -147,7 +147,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
-        persistPlaybackState()
+        if (queueRestoreFinished || userChangedQueueDuringRestore) {
+            persistPlaybackState()
+        }
         releaseEqualizer()
         equalizerSettings.publishStatus("Включи музыку, чтобы подключить системный эквалайзер", available = false)
         equalizerSettings.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
