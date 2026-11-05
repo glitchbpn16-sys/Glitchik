@@ -499,6 +499,7 @@ class MainActivity : ComponentActivity() {
                 onSpotifyConnect = ::connectSpotify,
                 onSpotifyDisconnect = ::disconnectSpotify,
                 onSpotifySearch = ::searchSpotify,
+                onUnifiedSearch = ::searchUnified,
                 onSpotifyLibraryLoad = ::loadSpotifySavedTracks,
                 onYouTubeAuthorize = ::authorizeYouTube,
                 onYouTubeSearch = ::searchYouTube,
@@ -613,6 +614,33 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun searchUnified(query: String) {
+        val normalized = query.trim()
+        if (normalized.isBlank()) return
+
+        val current = serviceUiState.value
+        if (current.spotifyConnected) {
+            searchSpotify(normalized)
+        } else {
+            serviceUiState.value = serviceUiState.value.copy(
+                spotifyStatus = "Spotify не подключён · подключи его в настройках",
+                spotifyResults = emptyList()
+            )
+        }
+
+        val youtubeKey = current.youtubeApiKey.trim()
+        if (youtubeKey.isNotBlank()) {
+            searchYouTube(youtubeKey, normalized)
+        } else {
+            serviceUiState.value = serviceUiState.value.copy(
+                youtubeStatus = "YouTube API key не задан · добавь его в настройках",
+                youtubeResults = emptyList()
+            )
+        }
+
+        searchPeerTube("https://peertube.tv", normalized)
     }
 
     private fun loadSpotifySavedTracks() {
@@ -1382,6 +1410,7 @@ private fun GlitchikApp(
     onSpotifyConnect: (String) -> Unit,
     onSpotifyDisconnect: () -> Unit,
     onSpotifySearch: (String) -> Unit,
+    onUnifiedSearch: (String) -> Unit,
     onSpotifyLibraryLoad: () -> Unit,
     onYouTubeAuthorize: () -> Unit,
     onYouTubeSearch: (String, String) -> Unit,
@@ -1670,9 +1699,17 @@ private fun GlitchikApp(
                             onPlayQueueItem = onPlayQueueItem
                         )
                         AppTab.SEARCH -> SearchScreen(
-                            modifier = Modifier.weight(1f), queue = library,
-                            query = searchQuery, onQueryChange = { searchQuery = it },
-                            colors = colors, preset = visualPreset, onPlay = onPlayLibraryItem, onAdd = onAddAudio
+                            modifier = Modifier.weight(1f),
+                            queue = library,
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            serviceState = serviceUiState,
+                            onUnifiedSearch = onUnifiedSearch,
+                            onOpenExternalUrl = onOpenExternalUrl,
+                            colors = colors,
+                            preset = visualPreset,
+                            onPlay = onPlayLibraryItem,
+                            onAdd = onAddAudio
                         )
                         AppTab.YOUTUBE -> YoutubeScreen(
                             modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
@@ -2885,11 +2922,15 @@ private fun MiniPlayerRail(
 }
 
 @Composable
+@Composable
 private fun SearchScreen(
     modifier: Modifier,
     queue: List<TrackEntry>,
     query: String,
     onQueryChange: (String) -> Unit,
+    serviceState: ServiceUiState,
+    onUnifiedSearch: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
     colors: GlitchPalette,
     preset: VisualPreset,
     onPlay: (Int) -> Unit,
@@ -2897,20 +2938,27 @@ private fun SearchScreen(
 ) {
     val matches = remember(queue, query) {
         queue.mapIndexed { index, track -> index to track }.filter { (_, track) ->
-            query.isBlank() || track.title.contains(query.trim(), ignoreCase = true) || track.artist.contains(query.trim(), ignoreCase = true) || track.album.orEmpty().contains(query.trim(), ignoreCase = true)
+            query.isBlank() ||
+                track.title.contains(query.trim(), ignoreCase = true) ||
+                track.artist.contains(query.trim(), ignoreCase = true) ||
+                track.album.orEmpty().contains(query.trim(), ignoreCase = true)
         }
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Text("Поиск", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Ищи музыку в своей медиатеке", color = colors.muted, fontSize = 12.sp)
+        Text("Единый поиск", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Локальная музыка, Spotify, YouTube и открытый PeerTube",
+            color = colors.muted,
+            fontSize = 11.sp
+        )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Название или исполнитель") },
+            placeholder = { Text("Название, исполнитель или видео") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             shape = RoundedCornerShape(if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) 24.dp else 20.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -2923,30 +2971,61 @@ private fun SearchScreen(
                 unfocusedLeadingIconColor = colors.muted
             )
         )
-        Spacer(Modifier.height(12.dp))
-        if (queue.isEmpty()) {
-            GlitchPanel(
-                modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
-                shape = RoundedCornerShape(25.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(38.dp))
-                    Spacer(Modifier.height(9.dp))
-                    Text("Медиатека пока пуста", color = colors.text, fontWeight = FontWeight.SemiBold)
-                    Text("Добавь аудиофайлы — поиск будет работать по ним", color = colors.muted, fontSize = 11.sp, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = onAdd) { Text("Добавить музыку") }
-                }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { onUnifiedSearch(query) },
+            enabled = query.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Искать во всех источниках")
+        }
+        Spacer(Modifier.height(10.dp))
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            item {
+                Text(
+                    "На устройстве · " + matches.size + " результатов",
+                    color = colors.primary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
-        } else if (matches.isEmpty()) {
-            Text("Ничего не найдено", color = colors.muted, modifier = Modifier.padding(top = 18.dp))
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(matches, key = { "${it.second.uri}#${it.first}" }) { (index, track) ->
+            if (queue.isEmpty()) {
+                item {
+                    GlitchPanel(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = colors,
+                        preset = preset,
+                        shape = RoundedCornerShape(22.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(34.dp))
+                            Text("Локальная медиатека пока пуста", color = colors.text, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Добавь аудиофайлы, чтобы искать по своей коллекции.",
+                                color = colors.muted,
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Button(onClick = onAdd) { Text("Добавить музыку") }
+                        }
+                    }
+                }
+            } else if (matches.isEmpty()) {
+                item {
+                    Text(
+                        if (query.isBlank()) "Введи запрос, чтобы найти музыку." else "В локальной медиатеке совпадений нет.",
+                        color = colors.muted
+                    )
+                }
+            } else {
+                items(matches, key = { "local-${it.second.uri}#${it.first}" }) { (index, track) ->
                     TrackRow(
                         track = track,
                         index = index,
@@ -2956,11 +3035,103 @@ private fun SearchScreen(
                     )
                 }
             }
+
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text("Spotify", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(serviceState.spotifyStatus, color = colors.muted, fontSize = 10.sp)
+            }
+            if (serviceState.spotifyResults.isEmpty() && serviceState.spotifyConnected) {
+                item {
+                    Text("Нажми «Искать во всех источниках», чтобы получить каталог Spotify.", color = colors.muted, fontSize = 11.sp)
+                }
+            }
+            items(serviceState.spotifyResults, key = { "spotify-${it.id}" }) { track ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(colors.surface.copy(alpha = 0.58f))
+                        .clickable { onOpenExternalUrl(track.spotifyUrl) }
+                        .padding(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!track.artworkUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = track.artworkUrl,
+                            contentDescription = null,
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary, modifier = Modifier.size(44.dp).padding(8.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist + " · " + track.album, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Открыть", color = colors.primary, fontSize = 10.sp)
+                }
+            }
+
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text("YouTube", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(serviceState.youtubeStatus, color = colors.muted, fontSize = 10.sp)
+            }
+            items(serviceState.youtubeResults, key = { "youtube-${it.videoId}" }) { video ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(colors.surface.copy(alpha = 0.58f))
+                        .clickable { onOpenExternalUrl(video.watchUrl) }
+                        .padding(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (video.thumbnailUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = video.thumbnailUrl,
+                            contentDescription = null,
+                            modifier = Modifier.size(width = 74.dp, height = 48.dp).clip(RoundedCornerShape(9.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(video.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(video.channelTitle, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Смотреть", color = colors.primary, fontSize = 10.sp)
+                }
+            }
+
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text("PeerTube", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(serviceState.peerTubeStatus, color = colors.muted, fontSize = 10.sp)
+            }
+            items(serviceState.peerTubeResults, key = { "peertube-${it.id}" }) { video ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(colors.surface.copy(alpha = 0.58f))
+                        .clickable { onOpenExternalUrl(video.watchUrl) }
+                        .padding(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = colors.primary, modifier = Modifier.size(42.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(video.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("Лицензия: " + video.licence.ifBlank { "не указана" }, color = colors.muted, fontSize = 10.sp)
+                    }
+                    Text("Открыть", color = colors.primary, fontSize = 10.sp)
+                }
+            }
         }
     }
 }
 
-@Composable
 private fun YoutubeScreen(
     modifier: Modifier,
     colors: GlitchPalette,
