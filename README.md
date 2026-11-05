@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.16.0
+# Глитчик (Glitchik) — 0.17.0
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -87,7 +87,7 @@ Native Android music player, package `com.glitchik.app`.
 
 ## Что ещё не реализовано
 
-Room, DataStore, расширенное чтение тегов для файлов, не индексируемых MediaStore, полноценный drag-and-drop редактор интерфейса, продвинутый менеджер загрузок, встроенный видеоплеер, автоматическое применение SponsorBlock к встроенному видеоплееру, SoundCloud backend/OAuth обмен, API-подключения Яндекс Музыки и VK, AI provider manager и Connect. Не показываются фиктивные аккаунты или рабочие подключения, для которых пока нет действующей авторизации.
+Расширенное чтение тегов для файлов, не индексируемых MediaStore, полноценный drag-and-drop редактор интерфейса, продвинутый менеджер загрузок, встроенный видеоплеер, автоматическое применение SponsorBlock к встроенному видеоплееру, SoundCloud backend/OAuth обмен, API-подключения Яндекс Музыки и VK, AI provider manager и Connect. Не показываются фиктивные аккаунты или рабочие подключения, для которых пока нет действующей авторизации.
 
 ## Сборка APK через GitHub Actions
 
@@ -142,8 +142,8 @@ Room, DataStore, расширенное чтение тегов для файл�
 
 ## Версия
 
-- `versionCode`: 18
-- `versionName`: `0.16.0`
+- `versionCode`: 19
+- `versionName`: `0.17.0`
 
 
 ## YouTube and mascot
