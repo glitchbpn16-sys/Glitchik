@@ -1187,9 +1187,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun savePlaylists(updated: List<StoredPlaylist>) {
-        playlistStore.saveAll(updated)
-        playlistsState.value = updated
+    private fun savePlaylists(updated: List<StoredPlaylist>, onSaved: (() -> Unit)? = null) {
+        persistenceScope.launch {
+            storageReady.await()
+            runCatching { playlistStore.saveAll(updated) }
+                .onSuccess {
+                    playlistsState.value = updated
+                    onSaved?.invoke()
+                }
+                .onFailure { error ->
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Не удалось сохранить плейлист: ${error.message ?: "ошибка Room"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        }
     }
 
     private fun createPlaylistFromQueue(rawName: String) {
@@ -1212,8 +1225,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
         )
-        savePlaylists(playlistsState.value + playlist)
-        Toast.makeText(this, "Плейлист «$name» сохранён", Toast.LENGTH_SHORT).show()
+        savePlaylists(playlistsState.value + playlist) {
+            Toast.makeText(this, "Плейлист «$name» сохранён", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun playSavedPlaylist(id: String) {
@@ -1280,32 +1294,40 @@ class MainActivity : ComponentActivity() {
         if (!::historyStore.isInitialized || !activePlayer.isPlaying) return
         val item = activePlayer.currentMediaItem ?: return
         val uri = item.localConfiguration?.uri ?: return
-        historyStore.record(
-            PlayedTrack(
-                uri = uri.toString(),
-                title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
-                    ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл",
-                artist = item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }
-                    ?: "Локальный файл",
-                album = item.mediaMetadata.albumTitle?.toString(),
-                artworkUri = item.mediaMetadata.artworkUri?.toString(),
-                playedAt = System.currentTimeMillis()
-            )
+        val playedTrack = PlayedTrack(
+            uri = uri.toString(),
+            title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл",
+            artist = item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }
+                ?: "Локальный файл",
+            album = item.mediaMetadata.albumTitle?.toString(),
+            artworkUri = item.mediaMetadata.artworkUri?.toString(),
+            playedAt = System.currentTimeMillis()
         )
-        refreshListeningHistory()
+        persistenceScope.launch {
+            storageReady.await()
+            runCatching { historyStore.record(playedTrack) }
+                .onSuccess { historyState.value = historyStore.loadRecent() }
+        }
     }
 
     private fun refreshListeningHistory() {
         if (::historyStore.isInitialized) {
-            historyState.value = historyStore.loadRecent()
+            persistenceScope.launch {
+                storageReady.await()
+                historyState.value = historyStore.loadRecent()
+            }
         }
     }
 
     private fun clearListeningHistory() {
         if (!::historyStore.isInitialized) return
-        historyStore.clear()
-        refreshListeningHistory()
-        Toast.makeText(this, "История прослушивания очищена", Toast.LENGTH_SHORT).show()
+        persistenceScope.launch {
+            storageReady.await()
+            historyStore.clear()
+            historyState.value = historyStore.loadRecent()
+            Toast.makeText(this@MainActivity, "История прослушивания очищена", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun playHistoryItem(item: PlayedTrack) {
