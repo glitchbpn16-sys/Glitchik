@@ -276,7 +276,8 @@ class PlaybackService : MediaSessionService() {
      * to mark the in-memory player state as authoritative.
      */
     private fun persistOrTrackQueueChange() {
-        if (!queueRestoreFinished && !applyingRestoredQueue) {
+        if (applyingRestoredQueue) return
+        if (!queueRestoreFinished) {
             userChangedQueueDuringRestore = true
         } else {
             persistPlaybackState()
@@ -377,6 +378,11 @@ class PlaybackService : MediaSessionService() {
                     target.prepare()
                     applyingRestoredQueue = false
                     queueRestoreFinished = true
+                }
+            }.onFailure {
+                withContext(Dispatchers.Main.immediate) {
+                    queueRestoreFinished = true
+                    if (userChangedQueueDuringRestore) persistPlaybackState()
                 }
             }
         }
