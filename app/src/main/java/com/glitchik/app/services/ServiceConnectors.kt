@@ -152,8 +152,7 @@ class SpotifyPkceConnector(
                     Intent(Intent.ACTION_VIEW, authorizationUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
 
-                val callbackCode: String
-                server.accept().use { socket ->
+                val callbackCode = server.accept().use { socket ->
                     socket.soTimeout = 20_000
                     val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
                     val requestLine = reader.readLine().orEmpty()
@@ -178,7 +177,7 @@ class SpotifyPkceConnector(
 
                     if (authError != null) throw IllegalStateException("Spotify отменил авторизацию: $authError")
                     if (returnedState != state) throw SecurityException("Проверка OAuth state не прошла")
-                    callbackCode = code ?: throw IllegalStateException("Spotify не вернул код авторизации")
+                    code ?: throw IllegalStateException("Spotify не вернул код авторизации")
                 }
 
                 val tokenJson = postForm(
@@ -504,3 +503,68 @@ class PeerTubeExtractor {
 }
 
 private fun formEncode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
+
+
+data class YouTubeSearchResult(
+    val videoId: String,
+    val title: String,
+    val channelTitle: String,
+    val thumbnailUrl: String,
+    val watchUrl: String
+)
+
+/**
+ * Official YouTube Data API v3 search. The API key is provided by the user
+ * and should be restricted to this app/package and YouTube Data API in Google Cloud.
+ * The result is metadata plus a watch URL; this API does not expose media files.
+ */
+class YouTubeDataApiClient {
+    fun search(apiKey: String, query: String): List<YouTubeSearchResult> {
+        require(apiKey.isNotBlank()) { "Укажи YouTube Data API key" }
+        require(query.isNotBlank()) { "Введи поисковый запрос" }
+        val uri = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
+            .appendQueryParameter("part", "snippet")
+            .appendQueryParameter("type", "video")
+            .appendQueryParameter("maxResults", "10")
+            .appendQueryParameter("q", query.trim())
+            .appendQueryParameter("key", apiKey.trim())
+            .build()
+        val connection = URL(uri.toString()).openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 20_000
+        connection.setRequestProperty("Accept", "application/json")
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val reason = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull()
+                throw IllegalStateException(reason?.takeIf { it.isNotBlank() } ?: "YouTube API HTTP $code")
+            }
+            val items = JSONObject(body).optJSONArray("items") ?: JSONArray()
+            return buildList {
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val videoId = item.optJSONObject("id")?.optString("videoId").orEmpty()
+                    if (videoId.isBlank()) continue
+                    val snippet = item.optJSONObject("snippet") ?: JSONObject()
+                    val thumbnails = snippet.optJSONObject("thumbnails")
+                    val thumbnail = sequenceOf("high", "medium", "default")
+                        .mapNotNull { key -> thumbnails?.optJSONObject(key)?.optString("url")?.takeIf { it.startsWith("https://") } }
+                        .firstOrNull().orEmpty()
+                    add(
+                        YouTubeSearchResult(
+                            videoId = videoId,
+                            title = snippet.optString("title").ifBlank { "YouTube video" },
+                            channelTitle = snippet.optString("channelTitle"),
+                            thumbnailUrl = thumbnail,
+                            watchUrl = "https://www.youtube.com/watch?v=$videoId"
+                        )
+                    )
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
