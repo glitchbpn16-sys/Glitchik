@@ -45,6 +45,9 @@ class PlaybackService : MediaSessionService() {
     private val database by lazy { GlitchikDatabase.get(applicationContext) }
     @Volatile
     private var lastQueueSnapshotJson: String = "[]"
+    private var queueRestoreFinished = false
+    private var applyingRestoredQueue = false
+    private var userChangedQueueDuringRestore = false
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettings: EqualizerSettingsStore
     private var equalizer: Equalizer? = null
@@ -68,7 +71,7 @@ class PlaybackService : MediaSessionService() {
 
     private val persistenceListener = object : Player.Listener {
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-            persistPlaybackState()
+            persistOrTrackQueueChange()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -267,6 +270,19 @@ class PlaybackService : MediaSessionService() {
         equalizer = null
     }
 
+    /**
+     * Do not let a slow Room restore overwrite a queue the user has already
+     * changed from the connected Activity. The first timeline change is enough
+     * to mark the in-memory player state as authoritative.
+     */
+    private fun persistOrTrackQueueChange() {
+        if (!queueRestoreFinished && !applyingRestoredQueue) {
+            userChangedQueueDuringRestore = true
+        } else {
+            persistPlaybackState()
+        }
+    }
+
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
@@ -291,7 +307,13 @@ class PlaybackService : MediaSessionService() {
             runCatching {
                 database.importLegacyData(applicationContext)
                 val saved = database.playbackQueue().get()
-                if (saved == null) return@launch
+                if (saved == null) {
+                    withContext(Dispatchers.Main.immediate) {
+                        queueRestoreFinished = true
+                        if (userChangedQueueDuringRestore) persistPlaybackState()
+                    }
+                    return@launch
+                }
                 val restoredItems = runCatching {
                     val json = JSONArray(saved.itemsJson)
                     buildList {
@@ -322,7 +344,13 @@ class PlaybackService : MediaSessionService() {
                 }.getOrElse { emptyList() }
 
                 lastQueueSnapshotJson = saved.itemsJson
-                if (restoredItems.isEmpty()) return@launch
+                if (restoredItems.isEmpty()) {
+                    withContext(Dispatchers.Main.immediate) {
+                        queueRestoreFinished = true
+                        if (userChangedQueueDuringRestore) persistPlaybackState()
+                    }
+                    return@launch
+                }
 
                 val startIndex = saved.currentIndex.coerceIn(0, restoredItems.lastIndex)
                 val startPosition = saved.positionMs.coerceAtLeast(0L)
@@ -333,11 +361,22 @@ class PlaybackService : MediaSessionService() {
                 } ?: Player.REPEAT_MODE_OFF
 
                 withContext(Dispatchers.Main.immediate) {
-                    if (player !== target) return@withContext
+                    if (player !== target) {
+                        queueRestoreFinished = true
+                        return@withContext
+                    }
+                    if (userChangedQueueDuringRestore) {
+                        queueRestoreFinished = true
+                        persistPlaybackState()
+                        return@withContext
+                    }
+                    applyingRestoredQueue = true
                     target.shuffleModeEnabled = saved.shuffleEnabled
                     target.repeatMode = repeatMode
                     target.setMediaItems(restoredItems, startIndex, startPosition)
                     target.prepare()
+                    applyingRestoredQueue = false
+                    queueRestoreFinished = true
                 }
             }
         }
