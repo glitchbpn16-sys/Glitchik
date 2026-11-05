@@ -535,12 +535,12 @@ class MainActivity : ComponentActivity() {
                 result.onSuccess { account ->
                     serviceUiState.value = serviceUiState.value.copy(
                         spotifyConnected = true,
-                        spotifyStatus = "Подключено: \${account.displayName}"
+                        spotifyStatus = "Подключено: ${account.displayName}"
                     )
                 }.onFailure { error ->
                     serviceUiState.value = serviceUiState.value.copy(
                         spotifyConnected = false,
-                        spotifyStatus = "Spotify: \${error.message ?: "не удалось подключиться"}"
+                        spotifyStatus = "Spotify: ${error.message ?: "не удалось подключиться"}"
                     )
                 }
             }
@@ -567,12 +567,12 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 result.onSuccess { tracks ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        spotifyStatus = if (tracks.isEmpty()) "Ничего не найдено" else "Найдено: \${tracks.size}",
+                        spotifyStatus = if (tracks.isEmpty()) "Ничего не найдено" else "Найдено: ${tracks.size}",
                         spotifyResults = tracks
                     )
                 }.onFailure { error ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        spotifyStatus = "Поиск Spotify: \${error.message ?: "ошибка"}"
+                        spotifyStatus = "Поиск Spotify: ${error.message ?: "ошибка"}"
                     )
                 }
             }
@@ -601,7 +601,7 @@ class MainActivity : ComponentActivity() {
             }
             .addOnFailureListener { error ->
                 serviceUiState.value = serviceUiState.value.copy(
-                    youtubeStatus = "Google AuthorizationClient: \${error.message ?: "недоступен на устройстве"}"
+                    youtubeStatus = "Google AuthorizationClient: ${error.message ?: "недоступен на устройстве"}"
                 )
             }
     }
@@ -643,12 +643,12 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 result.onSuccess { videos ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        youtubeStatus = if (videos.isEmpty()) "Публичных результатов нет" else "Найдено: \${videos.size}",
+                        youtubeStatus = if (videos.isEmpty()) "Публичных результатов нет" else "Найдено: ${videos.size}",
                         youtubeResults = videos
                     )
                 }.onFailure { error ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        youtubeStatus = "YouTube API: \${error.message ?: "ошибка запроса"}"
+                        youtubeStatus = "YouTube API: ${error.message ?: "ошибка запроса"}"
                     )
                 }
             }
@@ -665,12 +665,12 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 result.onSuccess { videos ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        peerTubeStatus = if (videos.isEmpty()) "Ничего не найдено" else "Найдено: \${videos.size} видео",
+                        peerTubeStatus = if (videos.isEmpty()) "Ничего не найдено" else "Найдено: ${videos.size} видео",
                         peerTubeResults = videos
                     )
                 }.onFailure { error ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        peerTubeStatus = "PeerTube: \${error.message ?: "ошибка запроса"}"
+                        peerTubeStatus = "PeerTube: ${error.message ?: "ошибка запроса"}"
                     )
                 }
             }
@@ -694,12 +694,12 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 result.onSuccess { segments ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        sponsorStatus = if (segments.isEmpty()) "Для этого ролика сегменты не найдены" else "Найдено сегментов: \${segments.size}",
+                        sponsorStatus = if (segments.isEmpty()) "Для этого ролика сегменты не найдены" else "Найдено сегментов: ${segments.size}",
                         sponsorSegments = segments
                     )
                 }.onFailure { error ->
                     serviceUiState.value = serviceUiState.value.copy(
-                        sponsorStatus = "SponsorBlock: \${error.message ?: "ошибка запроса"}"
+                        sponsorStatus = "SponsorBlock: ${error.message ?: "ошибка запроса"}"
                     )
                 }
             }
@@ -3172,6 +3172,7 @@ private fun SettingsScreen(
         ServiceIntegrationsPanel(
             state = serviceUiState,
             colors = colors,
+            preset = selectedPreset,
             onSpotifyConnect = onSpotifyConnect,
             onSpotifyDisconnect = onSpotifyDisconnect,
             onSpotifySearch = onSpotifySearch,
@@ -3187,8 +3188,8 @@ private fun SettingsScreen(
         Text("Что дальше", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
-        InfoTile("Сервисы", "Подключения будут добавляться отдельными адаптерами с проверкой разрешённых функций", Icons.Filled.FolderOpen, colors)
-        InfoTile("YouTube", "Поиск и просмотр открываются в официальном приложении или браузере; фон и скачивание не обходятся", Icons.Filled.PlayCircle, colors)
+        InfoTile("Интеграции", "Spotify PKCE · Google AuthorizationClient · YouTube Data API · PeerTube REST · SponsorBlock", Icons.Filled.FolderOpen, colors)
+        InfoTile("SoundCloud", "Официальный API ожидает защищённый backend для хранения Client Secret", Icons.Filled.PlayCircle, colors)
         Spacer(Modifier.height(12.dp))
         Text(
             "Оформление сохраняется на устройстве. Названия и логотипы сторонних сервисов не копируются; будущие подключения будут обозначаться как независимые интеграции. Скачивание сервисных потоков и обход ограничений не выполняются.",
