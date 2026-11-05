@@ -3198,6 +3198,323 @@ private fun SettingsScreen(
     }
 }
 
+
+@Composable
+private fun ServiceIntegrationsPanel(
+    state: ServiceUiState,
+    colors: GlitchPalette,
+    preset: VisualPreset,
+    onSpotifyConnect: (String) -> Unit,
+    onSpotifyDisconnect: () -> Unit,
+    onSpotifySearch: (String) -> Unit,
+    onYouTubeAuthorize: () -> Unit,
+    onYouTubeSearch: (String, String) -> Unit,
+    onPeerTubeSearch: (String, String) -> Unit,
+    onSponsorBlockLookup: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
+    onDownloadUrl: (String, Boolean) -> Unit
+) {
+    var spotifyClientId by remember { mutableStateOf(state.spotifyClientId) }
+    var spotifyQuery by remember { mutableStateOf("") }
+    var youtubeApiKey by remember { mutableStateOf(state.youtubeApiKey) }
+    var youtubeQuery by remember { mutableStateOf("") }
+    var peerTubeInstance by remember { mutableStateOf("https://peertube.tv") }
+    var peerTubeQuery by remember { mutableStateOf("") }
+    var sponsorInput by remember { mutableStateOf("") }
+    var peerTubeRightsConfirmed by remember { mutableStateOf(false) }
+    var peerTubeWifiOnly by remember { mutableStateOf(true) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("Источники и интеграции", color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Подключения работают через API конкретного сервиса. Глитчик не подменяет авторизацию и не выдаёт метаданные за аудиопоток.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(13.dp))
+
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Text("Spotify · официальный Web API", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Вход через Authorization Code + PKCE. Клиентский секрет в APK не хранится. API используется для профиля и поиска каталога; воспроизведение и офлайн-функции остаются в Spotify.",
+                    color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                Spacer(Modifier.height(9.dp))
+                OutlinedTextField(
+                    value = spotifyClientId,
+                    onValueChange = { spotifyClientId = it.trim() },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Spotify Client ID") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    colors = integrationFieldColors(colors)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = { onSpotifyConnect(spotifyClientId) },
+                        enabled = spotifyClientId.isNotBlank() && !state.spotifyConnected,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                    ) { Text("Подключить") }
+                    if (state.spotifyConnected) {
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = onSpotifyDisconnect) { Text("Отключить") }
+                    }
+                }
+                Text(state.spotifyStatus, color = if (state.spotifyConnected) colors.primary else colors.muted, fontSize = 11.sp)
+                Spacer(Modifier.height(7.dp))
+                OutlinedTextField(
+                    value = spotifyQuery,
+                    onValueChange = { spotifyQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Найти трек в Spotify") },
+                    colors = integrationFieldColors(colors)
+                )
+                Button(
+                    onClick = { onSpotifySearch(spotifyQuery) },
+                    enabled = state.spotifyConnected && spotifyQuery.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Искать каталог Spotify") }
+                state.spotifyResults.forEach { track ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenExternalUrl(track.spotifyUrl) }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(track.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${track.artist} · ${track.album}", color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("Открыть", color = colors.primary, fontSize = 10.sp)
+                    }
+                    DividerLine(colors)
+                }
+                Text(
+                    "Создай приложение в Spotify Developer Dashboard и зарегистрируй Redirect URI http://127.0.0.1. Доступность API зависит от аккаунта и правил Spotify.",
+                    color = colors.muted, fontSize = 9.sp, lineHeight = 13.sp
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Text("Google / YouTube · официальный API", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Google AuthorizationClient запрашивает только YouTube read-only. Для публичного поиска нужен свой YouTube Data API v3 key; ключ рекомендуется ограничить пакетом приложения и SHA-1 сертификата.",
+                    color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = onYouTubeAuthorize,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                ) {
+                    Text(if (state.youtubeAuthorized) "Обновить доступ Google" else "Авторизовать Google")
+                }
+                Text(state.youtubeStatus, color = if (state.youtubeAuthorized) colors.primary else colors.muted, fontSize = 11.sp)
+                Spacer(Modifier.height(7.dp))
+                OutlinedTextField(
+                    value = youtubeApiKey,
+                    onValueChange = { youtubeApiKey = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("YouTube Data API key") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    colors = integrationFieldColors(colors)
+                )
+                OutlinedTextField(
+                    value = youtubeQuery,
+                    onValueChange = { youtubeQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Что найти на YouTube?") },
+                    colors = integrationFieldColors(colors)
+                )
+                Button(
+                    onClick = { onYouTubeSearch(youtubeApiKey, youtubeQuery) },
+                    enabled = youtubeApiKey.isNotBlank() && youtubeQuery.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Найти публичные видео") }
+                state.youtubeResults.forEach { video ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenExternalUrl(video.watchUrl) }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(video.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(video.channelTitle, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("Смотреть", color = colors.primary, fontSize = 10.sp)
+                    }
+                    DividerLine(colors)
+                }
+                Text(
+                    "Официальный API даёт поиск и метаданные, но не URL защищённого аудио/видео для скачивания. Просмотр открывается в YouTube.",
+                    color = colors.muted, fontSize = 9.sp, lineHeight = 13.sp
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Text("PeerTube · открытый видеокаталог", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Адаптер документированного REST API: поиск публичных роликов, просмотр, лицензия и URL файлов, которые публикует сам экземпляр. Возможность скачивания определяется автором и лицензией.",
+                    color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = peerTubeInstance,
+                    onValueChange = { peerTubeInstance = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("HTTPS-адрес PeerTube-инстанса") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    colors = integrationFieldColors(colors)
+                )
+                OutlinedTextField(
+                    value = peerTubeQuery,
+                    onValueChange = { peerTubeQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Поисковый запрос") },
+                    colors = integrationFieldColors(colors)
+                )
+                Button(
+                    onClick = { onPeerTubeSearch(peerTubeInstance, peerTubeQuery) },
+                    enabled = peerTubeInstance.startsWith("https://") && peerTubeQuery.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Искать на PeerTube") }
+                Text(state.peerTubeStatus, color = colors.muted, fontSize = 11.sp)
+                state.peerTubeResults.forEach { video ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                        Text(video.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Лицензия: ${video.licence.ifBlank { "не указана" }}", color = colors.muted, fontSize = 10.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { onOpenExternalUrl(video.watchUrl) }) { Text("Открыть") }
+                            video.downloadUrl?.takeIf { it.isNotBlank() }?.let { fileUrl ->
+                                TextButton(
+                                    onClick = { onDownloadUrl(fileUrl, peerTubeWifiOnly) },
+                                    enabled = peerTubeRightsConfirmed
+                                ) { Text("Скачать файл") }
+                            }
+                        }
+                    }
+                    DividerLine(colors)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = peerTubeRightsConfirmed, onCheckedChange = { peerTubeRightsConfirmed = it })
+                    Text("У меня есть право скачать выбранное видео", color = colors.muted, fontSize = 10.sp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = peerTubeWifiOnly, onCheckedChange = { peerTubeWifiOnly = it })
+                    Text("Загружать только по Wi-Fi", color = colors.muted, fontSize = 10.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Text("SponsorBlock · сегменты сообщества", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Проверяет временные отметки сообщества для рекламных интеграций, интро, аутро и саморекламы.",
+                    color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = sponsorInput,
+                    onValueChange = { sponsorInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Ссылка или ID YouTube-видео") },
+                    colors = integrationFieldColors(colors)
+                )
+                Button(
+                    onClick = { onSponsorBlockLookup(sponsorInput) },
+                    enabled = sponsorInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Найти сегменты SponsorBlock") }
+                Text(state.sponsorStatus, color = colors.muted, fontSize = 11.sp)
+                state.sponsorSegments.forEach { segment ->
+                    val start = segment.startSeconds.toInt().coerceAtLeast(0)
+                    val end = segment.endSeconds.toInt().coerceAtLeast(0)
+                    val range = "%02d:%02d–%02d:%02d".format(start / 60, start % 60, end / 60, end % 60)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(range, color = colors.primary, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Text(segment.category, color = colors.muted, fontSize = 10.sp)
+                    }
+                }
+                Text(
+                    "YouTube сейчас воспроизводится во внешнем официальном приложении. Глитчик показывает найденные отметки, но не может автоматически перематывать внешний плеер.",
+                    color = colors.muted, fontSize = 9.sp, lineHeight = 13.sp
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Text("SoundCloud · официальный API", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "SoundCloud использует OAuth 2.1/PKCE, но текущий обмен токена требует Client Secret. Его нельзя безопасно хранить в APK. Для настоящего входа и поиска нужен отдельный HTTPS backend, который хранит секрет и управляет токенами.",
+                    color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                Text("Подключение честно отмечено как ожидающее backend — выдуманного входа здесь нет.", color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun integrationFieldColors(colors: GlitchPalette) =
+    OutlinedTextFieldDefaults.colors(
+        focusedTextColor = colors.text,
+        unfocusedTextColor = colors.text,
+        focusedBorderColor = colors.primary,
+        unfocusedBorderColor = colors.border,
+        focusedLabelColor = colors.primary,
+        unfocusedLabelColor = colors.muted,
+        cursorColor = colors.primary
+    )
+
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
     val isLiquid = preset == VisualPreset.LIQUID_GLASS
