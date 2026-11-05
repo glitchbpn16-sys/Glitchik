@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -45,6 +46,15 @@ dependencies {
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    // Room stores local playlists, listening history and the Media3 queue.
+    val roomVersion = "2.8.5"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
+
+    // Preferences DataStore replaces synchronous UI/settings SharedPreferences.
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
