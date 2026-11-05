@@ -554,8 +554,10 @@ class MainActivity : ComponentActivity() {
             serviceUiState.value = serviceUiState.value.copy(spotifyStatus = "Нужен Spotify Client ID")
             return
         }
-        getSharedPreferences("glitchik_integrations", MODE_PRIVATE).edit()
-            .putString("spotify_client_id", normalized).apply()
+        persistenceScope.launch {
+            storageReady.await()
+            settingsStore.setString("spotify_client_id", normalized)
+        }
         serviceUiState.value = serviceUiState.value.copy(
             spotifyClientId = normalized,
             spotifyStatus = "Ожидаю подтверждение в Spotify…",
@@ -709,8 +711,10 @@ class MainActivity : ComponentActivity() {
             serviceUiState.value = serviceUiState.value.copy(youtubeStatus = "Нужен YouTube Data API key")
             return
         }
-        getSharedPreferences("glitchik_integrations", MODE_PRIVATE).edit()
-            .putString("youtube_api_key", normalizedKey).apply()
+        persistenceScope.launch {
+            storageReady.await()
+            settingsStore.setString("youtube_api_key", normalizedKey)
+        }
         serviceUiState.value = serviceUiState.value.copy(
             youtubeApiKey = normalizedKey,
             youtubeStatus = "Ищу публичные видео в YouTube…",
@@ -847,28 +851,34 @@ class MainActivity : ComponentActivity() {
 
     private fun saveVisualPreset(preset: VisualPreset) {
         visualPresetState.value = preset
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit()
-            .putString("visual_preset", preset.name)
-            .apply()
+        persistenceScope.launch {
+            storageReady.await()
+            settingsStore.setString("visual_preset", preset.name)
+        }
     }
 
     private fun saveAccentChoice(choice: AccentChoice) {
         accentChoiceState.value = choice
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit().putString("accent_choice", choice.name).apply()
+        persistenceScope.launch {
+            storageReady.await()
+            settingsStore.setString("accent_choice", choice.name)
+        }
     }
 
     private fun saveSurfaceTreatment(treatment: SurfaceTreatment) {
         surfaceTreatmentState.value = treatment
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit().putString("surface_treatment", treatment.name).apply()
+        persistenceScope.launch {
+            storageReady.await()
+            settingsStore.setString("surface_treatment", treatment.name)
+        }
     }
 
     private fun saveMiniPlayerPlacement(placement: MiniPlayerPlacement) {
         miniPlayerPlacementState.value = placement
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit().putString("mini_player_placement", placement.name).apply()
+        persistenceScope.launch {
+            storageReady.await()
+            settingsStore.setString("mini_player_placement", placement.name)
+        }
     }
 
     private fun saveUiBuilder(config: UiBuilderConfig) {
@@ -877,15 +887,17 @@ class MainActivity : ComponentActivity() {
             densityScale = config.densityScale.coerceIn(0.82f, 1.22f)
         )
         uiBuilderState.value = safeConfig
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit()
-            .putFloat("ui_corner_radius_dp", safeConfig.cornerRadiusDp)
-            .putFloat("ui_density_scale", safeConfig.densityScale)
-            .putString("ui_navigation_style", safeConfig.navigationStyle.name)
-            .putString("ui_artwork_shape", safeConfig.artworkShape.name)
-            .putBoolean("ui_compact_miniplayer", safeConfig.compactMiniPlayer)
-            .putBoolean("ui_show_mascot", safeConfig.showMascot)
-            .apply()
+        persistenceScope.launch {
+            storageReady.await()
+            settingsStore.saveUiBuilder(
+                cornerRadiusDp = safeConfig.cornerRadiusDp,
+                densityScale = safeConfig.densityScale,
+                navigationStyle = safeConfig.navigationStyle.name,
+                artworkShape = safeConfig.artworkShape.name,
+                compactMiniPlayer = safeConfig.compactMiniPlayer,
+                showMascot = safeConfig.showMascot
+            )
+        }
     }
 
     /**
