@@ -2924,7 +2924,6 @@ private fun MiniPlayerRail(
 }
 
 @Composable
-@Composable
 private fun SearchScreen(
     modifier: Modifier,
     queue: List<TrackEntry>,
@@ -3134,6 +3133,7 @@ private fun SearchScreen(
     }
 }
 
+@Composable
 private fun YoutubeScreen(
     modifier: Modifier,
     colors: GlitchPalette,
