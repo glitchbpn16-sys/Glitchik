@@ -96,6 +96,16 @@ data class SpotifyAccount(
     val displayName: String
 )
 
+data class SpotifySavedTrack(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val artworkUrl: String?,
+    val spotifyUrl: String,
+    val addedAt: String?
+)
+
 /**
  * Spotify Web API connector for Android public clients.
  *
@@ -252,6 +262,90 @@ class SpotifyPkceConnector(
         }
     }
 
+    /**
+     * Reads the signed-in user's saved tracks through Spotify's official Web API.
+     * This returns metadata and source links only; it does not provide playable
+     * audio bytes or an offline-download path.
+     */
+    fun loadSavedTracks(
+        clientId: String,
+        onProgress: (loaded: Int, total: Int) -> Unit,
+        callback: (Result<List<SpotifySavedTrack>>) -> Unit
+    ) {
+        if (clientId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Укажи Spotify Client ID")))
+            return
+        }
+        executor.execute {
+            try {
+                val token = validAccessToken(clientId.trim())
+                val savedTracks = mutableListOf<SpotifySavedTrack>()
+                var offset = 0
+                var total = Int.MAX_VALUE
+                var pages = 0
+
+                while (offset < total && pages < MAX_SAVED_TRACK_PAGES) {
+                    val requestUrl = Uri.parse("https://api.spotify.com/v1/me/tracks").buildUpon()
+                        .appendQueryParameter("limit", SAVED_TRACK_PAGE_SIZE.toString())
+                        .appendQueryParameter("offset", offset.toString())
+                        .build()
+                    val page = getJson(requestUrl.toString(), token)
+                    val items = page.optJSONArray("items") ?: JSONArray()
+                    total = page.optInt("total", offset + items.length()).coerceAtLeast(0)
+                    if (items.length() == 0) break
+
+                    for (index in 0 until items.length()) {
+                        val wrapper = items.optJSONObject(index) ?: continue
+                        val track = wrapper.optJSONObject("track") ?: continue
+                        val id = track.optString("id").takeIf { it.matches(Regex("[A-Za-z0-9]{10,40}")) }
+                            ?: continue
+                        val title = track.optString("name").ifBlank { "Без названия" }
+                        val artists = track.optJSONArray("artists") ?: JSONArray()
+                        val artist = (0 until artists.length())
+                            .mapNotNull { artists.optJSONObject(it)?.optString("name") }
+                            .filter { it.isNotBlank() }
+                            .joinToString(", ")
+                            .ifBlank { "Неизвестный исполнитель" }
+                        val albumObject = track.optJSONObject("album")
+                        val images = albumObject?.optJSONArray("images")
+                        val artwork = (0 until (images?.length() ?: 0))
+                            .asSequence()
+                            .mapNotNull { images?.optJSONObject(it)?.optString("url") }
+                            .firstOrNull { it.startsWith("https://") }
+                        val spotifyUrl = track.optJSONObject("external_urls")
+                            ?.optString("spotify")
+                            ?.takeIf { it.startsWith("https://open.spotify.com/track/") }
+                            ?: "https://open.spotify.com/track/$id"
+
+                        savedTracks += SpotifySavedTrack(
+                            id = id,
+                            title = title,
+                            artist = artist,
+                            album = albumObject?.optString("name").orEmpty(),
+                            artworkUrl = artwork,
+                            spotifyUrl = spotifyUrl,
+                            addedAt = wrapper.optString("added_at").takeIf { it.isNotBlank() }
+                        )
+                    }
+
+                    offset += items.length()
+                    pages += 1
+                    onProgress(savedTracks.size, total)
+                }
+
+                if (offset < total && pages >= MAX_SAVED_TRACK_PAGES) {
+                    throw IllegalStateException(
+                        "Слишком большая медиатека: загружено " + savedTracks.size +
+                            " из " + total + ". Повтори синхронизацию позже."
+                    )
+                }
+                callback(Result.success(savedTracks.distinctBy { it.id }))
+            } catch (error: Exception) {
+                callback(Result.failure(error))
+            }
+        }
+    }
+
     private fun validAccessToken(clientId: String): String {
         val saved = vault.read(TOKEN_KEY) ?: throw IllegalStateException("Spotify не подключён")
         val access = saved.optString("access_token")
@@ -275,13 +369,32 @@ class SpotifyPkceConnector(
     }
 
     private fun getJson(url: String, token: String): JSONObject {
-        val connection = URL(url).openConnection() as java.net.HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = NETWORK_TIMEOUT_MS
-        connection.readTimeout = NETWORK_TIMEOUT_MS
-        connection.setRequestProperty("Authorization", "Bearer $token")
-        connection.setRequestProperty("Accept", "application/json")
-        return readJson(connection)
+        var retries = 0
+        while (true) {
+            val connection = URL(url).openConnection() as java.net.HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = NETWORK_TIMEOUT_MS
+            connection.readTimeout = NETWORK_TIMEOUT_MS
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Accept", "application/json")
+            val status = connection.responseCode
+            if (status == 429 && retries < MAX_RATE_LIMIT_RETRIES) {
+                val retryAfter = connection.getHeaderField("Retry-After")
+                    ?.toLongOrNull()
+                    ?.coerceIn(1L, MAX_RETRY_AFTER_SECONDS)
+                    ?: DEFAULT_RETRY_AFTER_SECONDS
+                connection.disconnect()
+                retries += 1
+                try {
+                    Thread.sleep(retryAfter * 1_000L)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IllegalStateException("Запрос Spotify был прерван.")
+                }
+                continue
+            }
+            return readJson(connection)
+        }
     }
 
     private fun postForm(url: String, values: List<Pair<String, String>>): JSONObject {
@@ -331,6 +444,11 @@ class SpotifyPkceConnector(
         const val NETWORK_TIMEOUT_MS = 20_000
         const val AUTH_TIMEOUT_MS = 240_000
         const val TOKEN_REFRESH_MARGIN_MS = 60_000L
+        const val SAVED_TRACK_PAGE_SIZE = 50
+        const val MAX_SAVED_TRACK_PAGES = 100
+        const val MAX_RATE_LIMIT_RETRIES = 2
+        const val DEFAULT_RETRY_AFTER_SECONDS = 2L
+        const val MAX_RETRY_AFTER_SECONDS = 30L
     }
 }
 
