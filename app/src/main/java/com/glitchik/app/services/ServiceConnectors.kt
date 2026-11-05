@@ -292,7 +292,12 @@ class SpotifyPkceConnector(
                     val page = getJson(requestUrl.toString(), token)
                     val items = page.optJSONArray("items") ?: JSONArray()
                     total = page.optInt("total", offset + items.length()).coerceAtLeast(0)
-                    if (items.length() == 0) break
+                    if (items.length() == 0) {
+                        if (offset < total) {
+                            throw IllegalStateException("Spotify вернул неполную страницу медиатеки. Повтори синхронизацию.")
+                        }
+                        break
+                    }
 
                     for (index in 0 until items.length()) {
                         val wrapper = items.optJSONObject(index) ?: continue
@@ -377,23 +382,26 @@ class SpotifyPkceConnector(
             connection.readTimeout = NETWORK_TIMEOUT_MS
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Accept", "application/json")
-            val status = connection.responseCode
-            if (status == 429 && retries < MAX_RATE_LIMIT_RETRIES) {
-                val retryAfter = connection.getHeaderField("Retry-After")
-                    ?.toLongOrNull()
-                    ?.coerceIn(1L, MAX_RETRY_AFTER_SECONDS)
-                    ?: DEFAULT_RETRY_AFTER_SECONDS
-                connection.disconnect()
-                retries += 1
-                try {
-                    Thread.sleep(retryAfter * 1_000L)
-                } catch (interrupted: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    throw IllegalStateException("Запрос Spotify был прерван.")
+            try {
+                val status = connection.responseCode
+                if (status == 429 && retries < MAX_RATE_LIMIT_RETRIES) {
+                    val retryAfter = connection.getHeaderField("Retry-After")
+                        ?.toLongOrNull()
+                        ?.coerceIn(1L, MAX_RETRY_AFTER_SECONDS)
+                        ?: DEFAULT_RETRY_AFTER_SECONDS
+                    retries += 1
+                    try {
+                        Thread.sleep(retryAfter * 1_000L)
+                    } catch (interrupted: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw IllegalStateException("Запрос Spotify был прерван.")
+                    }
+                    continue
                 }
-                continue
+                return readJson(connection)
+            } finally {
+                connection.disconnect()
             }
-            return readJson(connection)
         }
     }
 
@@ -418,7 +426,12 @@ class SpotifyPkceConnector(
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val detail = runCatching { JSONObject(body).optString("error_description") }.getOrNull()
+                val detail = runCatching {
+                    val errorBody = JSONObject(body)
+                    errorBody.optString("error_description").ifBlank {
+                        errorBody.optJSONObject("error")?.optString("message").orEmpty()
+                    }
+                }.getOrNull()
                 throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: "HTTP $code")
             }
             return JSONObject(body)
