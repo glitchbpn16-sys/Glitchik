@@ -156,8 +156,15 @@ import com.glitchik.app.services.SpotifyTrackResult
 import com.glitchik.app.services.YouTubeDataApiClient
 import com.glitchik.app.services.YouTubeSearchResult
 import com.glitchik.app.services.parseYouTubeVideoId
+import com.glitchik.app.settings.GlitchikSettingsStore
+import com.glitchik.app.storage.GlitchikDatabase
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -341,8 +348,11 @@ class MainActivity : ComponentActivity() {
     private val libraryState = mutableStateOf<List<TrackEntry>>(emptyList())
     private val playlistsState = mutableStateOf<List<StoredPlaylist>>(emptyList())
     private val historyState = mutableStateOf<List<PlayedTrack>>(emptyList())
+    private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val storageReady = CompletableDeferred<Unit>()
     private lateinit var playlistStore: LocalPlaylistStore
     private lateinit var historyStore: ListeningHistoryStore
+    private lateinit var settingsStore: GlitchikSettingsStore
     private lateinit var equalizerSettingsStore: EqualizerSettingsStore
     private lateinit var oauthTokenVault: OAuthTokenVault
     private lateinit var spotifyConnector: SpotifyPkceConnector
@@ -396,60 +406,76 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         playlistStore = LocalPlaylistStore(applicationContext)
-        playlistsState.value = playlistStore.loadAll()
         historyStore = ListeningHistoryStore(applicationContext)
-        refreshListeningHistory()
+        settingsStore = GlitchikSettingsStore(applicationContext)
         equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
         equalizerUiState.value = equalizerSettingsStore.readUiState()
         oauthTokenVault = OAuthTokenVault(applicationContext)
         spotifyConnector = SpotifyPkceConnector(applicationContext, oauthTokenVault)
         sponsorBlockClient = SponsorBlockClient()
-        val integrationPrefs = getSharedPreferences("glitchik_integrations", MODE_PRIVATE)
+
         serviceUiState.value = ServiceUiState(
-            spotifyClientId = integrationPrefs.getString("spotify_client_id", "").orEmpty(),
             spotifyConnected = spotifyConnector.isConnected(),
             spotifyStatus = if (spotifyConnector.isConnected()) "Spotify подключён" else "Spotify не подключён",
-            youtubeApiKey = integrationPrefs.getString("youtube_api_key", "").orEmpty(),
-            youtubeAuthorized = oauthTokenVault.read("youtube_readonly")?.optString("access_token").orEmpty().isNotBlank(),
-            youtubeStatus = if (oauthTokenVault.read("youtube_readonly")?.optString("access_token").orEmpty().isNotBlank()) {
+            youtubeAuthorized = oauthTokenVault.read("youtube_readonly")
+                ?.optString("access_token").orEmpty().isNotBlank(),
+            youtubeStatus = if (oauthTokenVault.read("youtube_readonly")
+                    ?.optString("access_token").orEmpty().isNotBlank()
+            ) {
                 "Google-аккаунт авторизован для YouTube Data API"
             } else {
                 "Google / YouTube не авторизованы"
             }
         )
+
+        // Import legacy data before exposing writable playlist/history state.
+        // The old JSON preferences remain untouched as a recovery copy.
+        persistenceScope.launch {
+            runCatching {
+                GlitchikDatabase.get(applicationContext).importLegacyData(applicationContext)
+                playlistsState.value = playlistStore.loadAll()
+                historyState.value = historyStore.loadRecent()
+                settingsStore.migrateLegacyPreferences()
+                val saved = settingsStore.readSnapshot()
+
+                visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == saved.visualPreset }
+                    ?: VisualPreset.MATERIAL3_EXPRESSIVE
+                accentChoiceState.value = AccentChoice.entries.firstOrNull { it.name == saved.accentChoice }
+                    ?: AccentChoice.ROSE
+                surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull { it.name == saved.surfaceTreatment }
+                    ?: SurfaceTreatment.SOFT
+                miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull { it.name == saved.miniPlayerPlacement }
+                    ?: MiniPlayerPlacement.BOTTOM
+                uiBuilderState.value = UiBuilderConfig(
+                    cornerRadiusDp = saved.uiCornerRadiusDp,
+                    densityScale = saved.uiDensityScale,
+                    navigationStyle = UiNavigationStyle.entries.firstOrNull { it.name == saved.uiNavigationStyle }
+                        ?: UiNavigationStyle.FLOATING_DOCK,
+                    artworkShape = UiArtworkShape.entries.firstOrNull { it.name == saved.uiArtworkShape }
+                        ?: UiArtworkShape.ROUNDED,
+                    compactMiniPlayer = saved.uiCompactMiniPlayer,
+                    showMascot = saved.uiShowMascot
+                )
+                serviceUiState.value = serviceUiState.value.copy(
+                    spotifyClientId = saved.spotifyClientId,
+                    youtubeApiKey = saved.youtubeApiKey
+                )
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    "Не удалось загрузить локальные данные: ${error.message ?: "ошибка хранилища"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            storageReady.complete(Unit)
+        }
+
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         mascotTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 mascotTts?.language = Locale("ru", "RU")
             }
         }
-        val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
-        visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
-            ?: VisualPreset.MATERIAL3_EXPRESSIVE
-        val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-        accentChoiceState.value = AccentChoice.entries.firstOrNull {
-            it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
-        } ?: AccentChoice.ROSE
-        surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull {
-            it.name == prefs.getString("surface_treatment", SurfaceTreatment.SOFT.name)
-        } ?: SurfaceTreatment.SOFT
-        miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
-            it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
-        } ?: MiniPlayerPlacement.BOTTOM
-
-        uiBuilderState.value = UiBuilderConfig(
-            cornerRadiusDp = prefs.getFloat("ui_corner_radius_dp", 24f).coerceIn(8f, 36f),
-            densityScale = prefs.getFloat("ui_density_scale", 1f).coerceIn(0.82f, 1.22f),
-            navigationStyle = UiNavigationStyle.entries.firstOrNull {
-                it.name == prefs.getString("ui_navigation_style", UiNavigationStyle.FLOATING_DOCK.name)
-            } ?: UiNavigationStyle.FLOATING_DOCK,
-            artworkShape = UiArtworkShape.entries.firstOrNull {
-                it.name == prefs.getString("ui_artwork_shape", UiArtworkShape.ROUNDED.name)
-            } ?: UiArtworkShape.ROUNDED,
-            compactMiniPlayer = prefs.getBoolean("ui_compact_miniplayer", false),
-            showMascot = prefs.getBoolean("ui_show_mascot", true)
-        )
 
         setContent {
             GlitchikApp(
