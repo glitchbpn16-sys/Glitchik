@@ -1,3 +1,9 @@
+## 0.17.0
+- Migrated local playlists, listening history, and persistent Media3 queue state to Room.
+- Added a transactional one-time importer for legacy SharedPreferences/JSON data; legacy files remain untouched as a recovery copy.
+- Moved appearance and API configuration preferences to Preferences DataStore.
+- Added unified search across local files, connected Spotify catalog metadata, YouTube Data API metadata, and public PeerTube search. Online results retain their source links and do not become unauthorized Media3 streams.
+
 ## 0.16.0
 - Added paginated access to the signed-in Spotify user's saved tracks through the official Web API (user-library-read scope).
 - Added a saved-library status, progress updates, and a compact in-app preview with links back to Spotify.
