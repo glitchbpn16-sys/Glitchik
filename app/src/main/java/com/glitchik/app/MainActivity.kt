@@ -1306,15 +1306,17 @@ class MainActivity : ComponentActivity() {
         }
         savePlaylists(playlistsState.value.map {
             if (it.id == id) it.copy(tracks = mergedTracks) else it
-        })
-        Toast.makeText(this, "Плейлист обновлён", Toast.LENGTH_SHORT).show()
+        }) {
+            Toast.makeText(this, "Плейлист обновлён", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun deletePlaylist(id: String) {
         val updated = playlistsState.value.filterNot { it.id == id }
         if (updated.size != playlistsState.value.size) {
-            savePlaylists(updated)
-            Toast.makeText(this, "Плейлист удалён", Toast.LENGTH_SHORT).show()
+            savePlaylists(updated) {
+                Toast.makeText(this, "Плейлист удалён", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
