@@ -17,6 +17,11 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import org.json.JSONObject
 import coil3.compose.AsyncImage
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -139,6 +144,17 @@ import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
+import com.glitchik.app.services.OAuthTokenVault
+import com.glitchik.app.services.PeerTubeExtractor
+import com.glitchik.app.services.PeerTubeVideo
+import com.glitchik.app.services.SponsorBlockClient
+import com.glitchik.app.services.SponsorSegment
+import com.glitchik.app.services.SpotifyAccount
+import com.glitchik.app.services.SpotifyPkceConnector
+import com.glitchik.app.services.SpotifyTrackResult
+import com.glitchik.app.services.YouTubeDataApiClient
+import com.glitchik.app.services.YouTubeSearchResult
+import com.glitchik.app.services.parseYouTubeVideoId
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -300,6 +316,21 @@ private enum class LibrarySection {
     TRACKS, PLAYLISTS, HISTORY
 }
 
+private data class ServiceUiState(
+    val spotifyClientId: String = "",
+    val spotifyConnected: Boolean = false,
+    val spotifyStatus: String = "Spotify не подключён",
+    val spotifyResults: List<SpotifyTrackResult> = emptyList(),
+    val youtubeApiKey: String = "",
+    val youtubeAuthorized: Boolean = false,
+    val youtubeStatus: String = "Google / YouTube не авторизованы",
+    val youtubeResults: List<YouTubeSearchResult> = emptyList(),
+    val peerTubeStatus: String = "Укажи адрес PeerTube-инстанса и запрос",
+    val peerTubeResults: List<PeerTubeVideo> = emptyList(),
+    val sponsorStatus: String = "Вставь ссылку на видео YouTube",
+    val sponsorSegments: List<SponsorSegment> = emptyList()
+)
+
 class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
@@ -309,6 +340,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var playlistStore: LocalPlaylistStore
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettingsStore: EqualizerSettingsStore
+    private lateinit var oauthTokenVault: OAuthTokenVault
+    private lateinit var spotifyConnector: SpotifyPkceConnector
+    private lateinit var sponsorBlockClient: SponsorBlockClient
+    private val serviceApiExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val serviceUiState = mutableStateOf(ServiceUiState())
     private val equalizerUiState = mutableStateOf(EqualizerUiState())
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         runOnUiThread { refreshEqualizerUiState() }
@@ -336,6 +372,23 @@ class MainActivity : ComponentActivity() {
         if (uris.isNotEmpty()) addTracks(uris.map(::trackFromUri))
     }
 
+    private val youtubeAuthorizationLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK || result.data == null) {
+            serviceUiState.value = serviceUiState.value.copy(youtubeStatus = "Авторизация Google отменена")
+        } else {
+            runCatching {
+                Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data!!)
+            }.onSuccess(::saveYouTubeAuthorizationResult)
+                .onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        youtubeStatus = "Не удалось получить доступ: ${error.message ?: "ошибка авторизации"}"
+                    )
+                }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         playlistStore = LocalPlaylistStore(applicationContext)
@@ -344,6 +397,22 @@ class MainActivity : ComponentActivity() {
         refreshListeningHistory()
         equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
         equalizerUiState.value = equalizerSettingsStore.readUiState()
+        oauthTokenVault = OAuthTokenVault(applicationContext)
+        spotifyConnector = SpotifyPkceConnector(applicationContext, oauthTokenVault)
+        sponsorBlockClient = SponsorBlockClient()
+        val integrationPrefs = getSharedPreferences("glitchik_integrations", MODE_PRIVATE)
+        serviceUiState.value = ServiceUiState(
+            spotifyClientId = integrationPrefs.getString("spotify_client_id", "").orEmpty(),
+            spotifyConnected = spotifyConnector.isConnected(),
+            spotifyStatus = if (spotifyConnector.isConnected()) "Spotify подключён" else "Spotify не подключён",
+            youtubeApiKey = integrationPrefs.getString("youtube_api_key", "").orEmpty(),
+            youtubeAuthorized = oauthTokenVault.read("youtube_readonly")?.optString("access_token").orEmpty().isNotBlank(),
+            youtubeStatus = if (oauthTokenVault.read("youtube_readonly")?.optString("access_token").orEmpty().isNotBlank()) {
+                "Google-аккаунт авторизован для YouTube Data API"
+            } else {
+                "Google / YouTube не авторизованы"
+            }
+        )
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         mascotTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
@@ -396,6 +465,15 @@ class MainActivity : ComponentActivity() {
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = ::downloadAuthorizedMedia,
+                serviceUiState = serviceUiState.value,
+                onSpotifyConnect = ::connectSpotify,
+                onSpotifyDisconnect = ::disconnectSpotify,
+                onSpotifySearch = ::searchSpotify,
+                onYouTubeAuthorize = ::authorizeYouTube,
+                onYouTubeSearch = ::searchYouTube,
+                onPeerTubeSearch = ::searchPeerTube,
+                onSponsorBlockLookup = ::lookupSponsorBlock,
+                onOpenExternalUrl = ::openExternalUrl,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
                 onPlayLibraryItem = ::playLibraryItem,
@@ -432,7 +510,213 @@ class MainActivity : ComponentActivity() {
         mascotTts?.shutdown()
         mascotTts = null
         equalizerSettingsStore.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
+        if (::spotifyConnector.isInitialized) spotifyConnector.close()
+        if (::sponsorBlockClient.isInitialized) sponsorBlockClient.close()
+        serviceApiExecutor.shutdownNow()
         super.onDestroy()
+    }
+
+
+    private fun connectSpotify(clientId: String) {
+        val normalized = clientId.trim()
+        if (normalized.isBlank()) {
+            serviceUiState.value = serviceUiState.value.copy(spotifyStatus = "Нужен Spotify Client ID")
+            return
+        }
+        getSharedPreferences("glitchik_integrations", MODE_PRIVATE).edit()
+            .putString("spotify_client_id", normalized).apply()
+        serviceUiState.value = serviceUiState.value.copy(
+            spotifyClientId = normalized,
+            spotifyStatus = "Ожидаю подтверждение в Spotify…",
+            spotifyResults = emptyList()
+        )
+        spotifyConnector.connect(normalized) { result ->
+            runOnUiThread {
+                result.onSuccess { account ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        spotifyConnected = true,
+                        spotifyStatus = "Подключено: \${account.displayName}"
+                    )
+                }.onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        spotifyConnected = false,
+                        spotifyStatus = "Spotify: \${error.message ?: "не удалось подключиться"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun disconnectSpotify() {
+        spotifyConnector.disconnect()
+        serviceUiState.value = serviceUiState.value.copy(
+            spotifyConnected = false,
+            spotifyResults = emptyList(),
+            spotifyStatus = "Spotify отключён на этом устройстве"
+        )
+    }
+
+    private fun searchSpotify(query: String) {
+        val current = serviceUiState.value
+        if (!current.spotifyConnected) {
+            serviceUiState.value = current.copy(spotifyStatus = "Сначала подключи Spotify")
+            return
+        }
+        serviceUiState.value = current.copy(spotifyStatus = "Ищу в Spotify…", spotifyResults = emptyList())
+        spotifyConnector.searchTracks(current.spotifyClientId, query) { result ->
+            runOnUiThread {
+                result.onSuccess { tracks ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        spotifyStatus = if (tracks.isEmpty()) "Ничего не найдено" else "Найдено: \${tracks.size}",
+                        spotifyResults = tracks
+                    )
+                }.onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        spotifyStatus = "Поиск Spotify: \${error.message ?: "ошибка"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun authorizeYouTube() {
+        serviceUiState.value = serviceUiState.value.copy(youtubeStatus = "Запрашиваю разрешение Google…")
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/youtube.readonly")))
+            .build()
+        Identity.getAuthorizationClient(this).authorize(request)
+            .addOnSuccessListener { result ->
+                if (result.hasResolution()) {
+                    val pendingIntent = result.pendingIntent
+                    if (pendingIntent == null) {
+                        serviceUiState.value = serviceUiState.value.copy(youtubeStatus = "Google не вернул окно подтверждения")
+                    } else {
+                        youtubeAuthorizationLauncher.launch(
+                            IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                        )
+                    }
+                } else {
+                    saveYouTubeAuthorizationResult(result)
+                }
+            }
+            .addOnFailureListener { error ->
+                serviceUiState.value = serviceUiState.value.copy(
+                    youtubeStatus = "Google AuthorizationClient: \${error.message ?: "недоступен на устройстве"}"
+                )
+            }
+    }
+
+    private fun saveYouTubeAuthorizationResult(result: com.google.android.gms.auth.api.identity.AuthorizationResult) {
+        val accessToken = result.accessToken
+        if (accessToken.isNullOrBlank()) {
+            serviceUiState.value = serviceUiState.value.copy(youtubeStatus = "Google не выдал токен доступа")
+            return
+        }
+        oauthTokenVault.save(
+            "youtube_readonly",
+            JSONObject()
+                .put("access_token", accessToken)
+                .put("saved_at_ms", System.currentTimeMillis())
+                .put("granted_scopes", result.grantedScopes.joinToString(" "))
+        )
+        serviceUiState.value = serviceUiState.value.copy(
+            youtubeAuthorized = true,
+            youtubeStatus = "Google-аккаунт авторизован · YouTube read-only"
+        )
+    }
+
+    private fun searchYouTube(apiKey: String, query: String) {
+        val normalizedKey = apiKey.trim()
+        if (normalizedKey.isBlank()) {
+            serviceUiState.value = serviceUiState.value.copy(youtubeStatus = "Нужен YouTube Data API key")
+            return
+        }
+        getSharedPreferences("glitchik_integrations", MODE_PRIVATE).edit()
+            .putString("youtube_api_key", normalizedKey).apply()
+        serviceUiState.value = serviceUiState.value.copy(
+            youtubeApiKey = normalizedKey,
+            youtubeStatus = "Ищу публичные видео в YouTube…",
+            youtubeResults = emptyList()
+        )
+        serviceApiExecutor.execute {
+            val result = runCatching { YouTubeDataApiClient().search(normalizedKey, query) }
+            runOnUiThread {
+                result.onSuccess { videos ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        youtubeStatus = if (videos.isEmpty()) "Публичных результатов нет" else "Найдено: \${videos.size}",
+                        youtubeResults = videos
+                    )
+                }.onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        youtubeStatus = "YouTube API: \${error.message ?: "ошибка запроса"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun searchPeerTube(instance: String, query: String) {
+        serviceUiState.value = serviceUiState.value.copy(
+            peerTubeStatus = "Ищу на PeerTube…",
+            peerTubeResults = emptyList()
+        )
+        serviceApiExecutor.execute {
+            val result = runCatching { PeerTubeExtractor().search(instance, query) }
+            runOnUiThread {
+                result.onSuccess { videos ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        peerTubeStatus = if (videos.isEmpty()) "Ничего не найдено" else "Найдено: \${videos.size} видео",
+                        peerTubeResults = videos
+                    )
+                }.onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        peerTubeStatus = "PeerTube: \${error.message ?: "ошибка запроса"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun lookupSponsorBlock(input: String) {
+        val videoId = parseYouTubeVideoId(input)
+        if (videoId == null) {
+            serviceUiState.value = serviceUiState.value.copy(
+                sponsorStatus = "Не распознал ссылку или ID YouTube-видео",
+                sponsorSegments = emptyList()
+            )
+            return
+        }
+        serviceUiState.value = serviceUiState.value.copy(
+            sponsorStatus = "Проверяю сегменты сообщества SponsorBlock…",
+            sponsorSegments = emptyList()
+        )
+        sponsorBlockClient.fetch(videoId) { result ->
+            runOnUiThread {
+                result.onSuccess { segments ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        sponsorStatus = if (segments.isEmpty()) "Для этого ролика сегменты не найдены" else "Найдено сегментов: \${segments.size}",
+                        sponsorSegments = segments
+                    )
+                }.onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        sponsorStatus = "SponsorBlock: \${error.message ?: "ошибка запроса"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun openExternalUrl(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
+            Toast.makeText(this, "Некорректная HTTPS-ссылка", Toast.LENGTH_LONG).show()
+            return
+        }
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+        }.onFailure {
+            Toast.makeText(this, "Не удалось открыть ссылку", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun speakMascot() {
@@ -982,6 +1266,15 @@ private fun GlitchikApp(
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
+    serviceUiState: ServiceUiState,
+    onSpotifyConnect: (String) -> Unit,
+    onSpotifyDisconnect: () -> Unit,
+    onSpotifySearch: (String) -> Unit,
+    onYouTubeAuthorize: () -> Unit,
+    onYouTubeSearch: (String, String) -> Unit,
+    onPeerTubeSearch: (String, String) -> Unit,
+    onSponsorBlockLookup: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onPlayLibraryItem: (Int) -> Unit,
@@ -1303,7 +1596,16 @@ private fun GlitchikApp(
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             uiBuilder = uiBuilder,
                             onUiBuilderChange = onUiBuilderChange,
-                            onDownloadUrl = onDownloadUrl
+                            onDownloadUrl = onDownloadUrl,
+                            serviceUiState = serviceUiState,
+                            onSpotifyConnect = onSpotifyConnect,
+                            onSpotifyDisconnect = onSpotifyDisconnect,
+                            onSpotifySearch = onSpotifySearch,
+                            onYouTubeAuthorize = onYouTubeAuthorize,
+                            onYouTubeSearch = onYouTubeSearch,
+                            onPeerTubeSearch = onPeerTubeSearch,
+                            onSponsorBlockLookup = onSponsorBlockLookup,
+                            onOpenExternalUrl = onOpenExternalUrl
                         )
                     }
                     }
@@ -2706,7 +3008,16 @@ private fun SettingsScreen(
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
     uiBuilder: UiBuilderConfig,
     onUiBuilderChange: (UiBuilderConfig) -> Unit,
-    onDownloadUrl: (String, Boolean) -> Unit
+    onDownloadUrl: (String, Boolean) -> Unit,
+    serviceUiState: ServiceUiState,
+    onSpotifyConnect: (String) -> Unit,
+    onSpotifyDisconnect: () -> Unit,
+    onSpotifySearch: (String) -> Unit,
+    onYouTubeAuthorize: () -> Unit,
+    onYouTubeSearch: (String, String) -> Unit,
+    onPeerTubeSearch: (String, String) -> Unit,
+    onSponsorBlockLookup: (String) -> Unit,
+    onOpenExternalUrl: (String) -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
@@ -2855,6 +3166,21 @@ private fun SettingsScreen(
         Text(
             "Spotify, YouTube, SoundCloud, Яндекс Музыка и VK: нельзя скачивать защищённые потоки или извлекать из них медиа. Официальные офлайн-функции сервиса остаются внутри самого сервиса.",
             color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+        )
+
+        Spacer(Modifier.height(22.dp))
+        ServiceIntegrationsPanel(
+            state = serviceUiState,
+            colors = colors,
+            onSpotifyConnect = onSpotifyConnect,
+            onSpotifyDisconnect = onSpotifyDisconnect,
+            onSpotifySearch = onSpotifySearch,
+            onYouTubeAuthorize = onYouTubeAuthorize,
+            onYouTubeSearch = onYouTubeSearch,
+            onPeerTubeSearch = onPeerTubeSearch,
+            onSponsorBlockLookup = onSponsorBlockLookup,
+            onOpenExternalUrl = onOpenExternalUrl,
+            onDownloadUrl = onDownloadUrl
         )
 
         Spacer(Modifier.height(17.dp))
