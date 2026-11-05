@@ -2979,7 +2979,7 @@ private fun SearchScreen(
         ) {
             Icon(Icons.Filled.Search, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Искать во всех источниках")
+            Text("Искать в доступных источниках")
         }
         Spacer(Modifier.height(10.dp))
 
