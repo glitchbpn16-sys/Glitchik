@@ -1590,6 +1590,7 @@ private fun GlitchikApp(
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
+                            queue = queue, currentIndex = currentIndex,
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri, isPlaying = isPlaying,
                             isShuffle = isShuffle, repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
@@ -1604,7 +1605,9 @@ private fun GlitchikApp(
                             onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
-                            onMascotSpeak = onMascotSpeak
+                            onMascotSpeak = onMascotSpeak,
+                            onOpenQueue = { selectedTab = AppTab.QUEUE },
+                            onPlayQueueItem = onPlayQueueItem
                         )
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f), queue = library,
@@ -2367,6 +2370,8 @@ private fun LibraryScreen(
 private fun PlayerScreen(
     modifier: Modifier,
     player: Player?,
+    queue: List<TrackEntry>,
+    currentIndex: Int,
     title: String,
     artist: String,
     artworkUri: Uri?,
@@ -2389,7 +2394,9 @@ private fun PlayerScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onPlayQueueItem: (Int) -> Unit
 ) {
     val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
     val playMotion = if (isExpressive) {
@@ -2551,6 +2558,106 @@ private fun PlayerScreen(
             fontSize = 12.sp,
             textAlign = TextAlign.Center
         )
+
+        Spacer(Modifier.height(16.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Очередь воспроизведения",
+                            color = colors.text,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (queue.isEmpty()) "Пока нет добавленных композиций" else queue.size.toString() + " треков",
+                            color = colors.muted,
+                            fontSize = 10.sp
+                        )
+                    }
+                    TextButton(onClick = onOpenQueue) {
+                        Text("Вся очередь")
+                    }
+                }
+
+                if (queue.isEmpty()) {
+                    Text(
+                        "Добавь аудиофайлы — они появятся здесь.",
+                        color = colors.muted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                } else {
+                    queue.take(20).forEachIndexed { index, track ->
+                        val isCurrent = index == currentIndex
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (isCurrent) colors.primary.copy(alpha = 0.12f)
+                                    else Color.Transparent
+                                )
+                                .clickable(role = Role.Button) { onPlayQueueItem(index) }
+                                .padding(horizontal = 7.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TrackArtwork(track, 42.dp, colors)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    track.title,
+                                    color = if (isCurrent) colors.primary else colors.text,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    track.artist,
+                                    color = colors.muted,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (isCurrent) {
+                                Icon(
+                                    Icons.Filled.GraphicEq,
+                                    contentDescription = "Сейчас играет",
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            } else {
+                                Text(
+                                    (index + 1).toString(),
+                                    color = colors.muted,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                    if (queue.size > 20) {
+                        Text(
+                            "Показаны ближайшие 20 треков из " + queue.size + ". Открой всю очередь для остальных.",
+                            color = colors.muted,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 7.dp)
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(18.dp))
     }
 }
