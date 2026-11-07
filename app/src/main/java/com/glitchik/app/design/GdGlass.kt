@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -239,6 +240,11 @@ fun GdBackground(spec: GdSpec, track: GdTrack?, animate: Boolean, modifier: Modi
                 ),
             )
             GdStyle.SOUNDCLOUD -> Unit
+            GdStyle.TELEGRAM,
+            GdStyle.DISCORD,
+            GdStyle.STEAM,
+            GdStyle.MYSPOTI,
+            GdStyle.MATERIAL_YOU -> Unit
             GdStyle.EXPRESSIVE -> Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(0f to c.container.copy(alpha = 0.55f), 0.5f to Color.Transparent),
