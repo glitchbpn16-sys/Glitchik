@@ -25,6 +25,7 @@ import com.glitchik.app.design.GdPlaylist
 import com.glitchik.app.design.GdRepeat
 import com.glitchik.app.design.GdSource
 import com.glitchik.app.design.GdTrack
+import com.glitchik.app.design.rememberGdSettings
 import kotlinx.coroutines.delay
 
 /**
@@ -212,7 +213,7 @@ internal fun GlitchikGdShell(
         durationMs = duration,
         shuffle = player?.shuffleModeEnabled == true,
         repeat = repeat,
-        liked = currentTrack?.id in favoriteIds,
+        liked = currentTrack?.id?.let(favoriteIds::contains) == true,
         queue = nextQueue
     )
     val gdLibrary = GdLibrary(
@@ -255,11 +256,12 @@ internal fun GlitchikGdShell(
         search = onSearch
     )
 
+    val (gdSettings, updateGdSettings) = rememberGdSettings()
     GdApp(
         player = gdPlayer,
         library = gdLibrary,
-        settings = com.glitchik.app.design.rememberGdSettings().first,
-        onSettings = { com.glitchik.app.design.GdSettingsStore.save(context, it) },
+        settings = gdSettings,
+        onSettings = updateGdSettings,
         actions = actions,
         onExit = onExit
     )
