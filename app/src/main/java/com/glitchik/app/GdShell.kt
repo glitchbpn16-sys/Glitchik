@@ -200,10 +200,15 @@ internal fun GlitchikGdShell(
     }
     var pendingDownload by remember { mutableStateOf<GdTrack?>(null) }
 
+    val observedPositionTick = playbackPulse
+    val positionSnapshot = remember(player, observedPositionTick) {
+        player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+    }
+
     val gdPlayer = GdPlayer(
         track = currentTrack,
         playing = isPlaying,
-        positionMs = position,
+        positionMs = positionSnapshot,
         durationMs = duration,
         shuffle = player?.shuffleModeEnabled == true,
         repeat = repeat,
@@ -226,12 +231,14 @@ internal fun GlitchikGdShell(
         shuffle = onShuffle,
         repeat = onRepeat,
         like = {
-            val id = currentTrack?.id ?: return@GdActions
-            val updated = favoriteIds.toMutableSet().apply {
-                if (!add(id)) remove(id)
+            val id = currentTrack?.id
+            if (id != null) {
+                val updated = favoriteIds.toMutableSet().apply {
+                    if (!add(id)) remove(id)
+                }
+                favoritesPrefs.edit().putStringSet("ids", updated).apply()
+                favoriteIds = updated
             }
-            favoritesPrefs.edit().putStringSet("ids", updated).apply()
-            favoriteIds = updated
         },
         play = onPlay,
         download = { track ->
