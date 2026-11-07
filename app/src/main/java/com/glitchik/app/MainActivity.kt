@@ -3728,9 +3728,9 @@ private fun ServiceIntegrationsPanel(
     onOpenExternalUrl: (String) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
-    var spotifyClientId by remember { mutableStateOf(state.spotifyClientId) }
+    var spotifyClientId by remember(state.spotifyClientId) { mutableStateOf(state.spotifyClientId) }
     var spotifyQuery by remember { mutableStateOf("") }
-    var youtubeApiKey by remember { mutableStateOf(state.youtubeApiKey) }
+    var youtubeApiKey by remember(state.youtubeApiKey) { mutableStateOf(state.youtubeApiKey) }
     var youtubeQuery by remember { mutableStateOf("") }
     var peerTubeInstance by remember { mutableStateOf("https://peertube.tv") }
     var peerTubeQuery by remember { mutableStateOf("") }
