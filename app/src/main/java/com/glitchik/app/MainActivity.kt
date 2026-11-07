@@ -144,6 +144,8 @@ import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
+import com.glitchik.app.design.GdSource
+import com.glitchik.app.design.GdTrack
 import com.glitchik.app.services.OAuthTokenVault
 import com.glitchik.app.services.PeerTubeExtractor
 import com.glitchik.app.services.PeerTubeVideo
@@ -170,7 +172,7 @@ import java.util.UUID
 import java.util.concurrent.Executor
 import kotlin.math.roundToInt
 
-private data class TrackEntry(
+internal data class TrackEntry(
     val uri: Uri,
     val title: String,
     val artist: String = "Локальный файл",
@@ -324,7 +326,7 @@ private enum class LibrarySection {
     TRACKS, PLAYLISTS, HISTORY
 }
 
-private data class ServiceUiState(
+internal data class ServiceUiState(
     val spotifyClientId: String = "",
     val spotifyConnected: Boolean = false,
     val spotifyStatus: String = "Spotify не подключён",
@@ -368,6 +370,7 @@ class MainActivity : ComponentActivity() {
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
     private val uiBuilderState = mutableStateOf(UiBuilderConfig())
+    private val useGdShellState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -478,6 +481,42 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            if (useGdShellState.value) {
+                GlitchikGdShell(
+                    player = controllerState.value,
+                    queue = queueState.value,
+                    library = libraryState.value,
+                    playlists = playlistsState.value,
+                    history = historyState.value,
+                    services = serviceUiState.value,
+                    onExit = { useGdShellState.value = false },
+                    onPlay = ::playGdTrack,
+                    onPlayPause = {
+                        controllerState.value?.let { active ->
+                            if (active.isPlaying) active.pause() else active.play()
+                        }
+                    },
+                    onNext = { controllerState.value?.seekToNextMediaItem() },
+                    onPrevious = { controllerState.value?.seekToPreviousMediaItem() },
+                    onSeek = { position -> controllerState.value?.seekTo(position) },
+                    onShuffle = {
+                        controllerState.value?.let { active ->
+                            active.shuffleModeEnabled = !active.shuffleModeEnabled
+                        }
+                    },
+                    onRepeat = {
+                        controllerState.value?.let { active ->
+                            active.repeatMode = when (active.repeatMode) {
+                                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                else -> Player.REPEAT_MODE_OFF
+                            }
+                        }
+                    },
+                    onSearch = ::searchGdProvider,
+                    onDownload = ::downloadAuthorizedMedia
+                )
+            } else {
             GlitchikApp(
                 player = controllerState.value,
                 queue = queueState.value,
@@ -523,8 +562,10 @@ class MainActivity : ComponentActivity() {
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
-                onMascotSpeak = ::speakMascot
+                onMascotSpeak = ::speakMascot,
+                onOpenGdDesign = { useGdShellState.value = true }
             )
+            }
         }
     }
 
@@ -1383,6 +1424,71 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun playGdTrack(track: GdTrack, candidates: List<GdTrack>) {
+        if (track.source != GdSource.LOCAL) {
+            val sourceUrl = track.permalink ?: when (track.source) {
+                GdSource.SPOTIFY -> "https://open.spotify.com/track/" +
+                    track.id.removePrefix("spotify-search-").removePrefix("spotify-saved-")
+                GdSource.YOUTUBE -> "https://www.youtube.com/watch?v=" + track.id.removePrefix("youtube-")
+                else -> null
+            }
+            if (sourceUrl.isNullOrBlank()) {
+                Toast.makeText(this, "У этого результата нет ссылки на источник", Toast.LENGTH_SHORT).show()
+            } else {
+                openExternalUrl(sourceUrl)
+            }
+            return
+        }
+
+        val controller = controllerState.value
+        if (controller == null) {
+            Toast.makeText(this, "Плеер ещё подключается", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val localCandidates = (candidates.filter { it.source == GdSource.LOCAL } + track)
+            .distinctBy { it.id }
+            .map { item ->
+                TrackEntry(
+                    uri = Uri.parse(item.id),
+                    title = item.title,
+                    artist = item.artist,
+                    album = item.album.takeIf { it.isNotBlank() },
+                    artworkUri = item.artwork as? Uri
+                )
+            }
+        val startIndex = localCandidates.indexOfFirst { it.uri.toString() == track.id }
+        if (startIndex < 0) {
+            Toast.makeText(this, "Локальный файл недоступен", Toast.LENGTH_SHORT).show()
+            return
+        }
+        queueState.value = localCandidates
+        controller.setMediaItems(localCandidates.map(TrackEntry::toMediaItem), startIndex, 0L)
+        controller.prepare()
+        controller.play()
+    }
+
+    private fun searchGdProvider(query: String, source: GdSource?) {
+        val normalized = query.trim()
+        if (normalized.length < 2) return
+        when (source) {
+            null -> searchUnified(normalized)
+            GdSource.LOCAL -> Unit
+            GdSource.SPOTIFY -> searchSpotify(normalized)
+            GdSource.YOUTUBE -> {
+                val key = serviceUiState.value.youtubeApiKey
+                if (key.isBlank()) {
+                    Toast.makeText(this, "Добавь YouTube API key в старых настройках интеграций", Toast.LENGTH_LONG).show()
+                } else searchYouTube(key, normalized)
+            }
+            GdSource.PEERTUBE -> searchPeerTube("https://peertube.tv", normalized)
+            GdSource.SOUNDCLOUD -> {
+                serviceUiState.value = serviceUiState.value.copy(
+                    spotifyStatus = "Для SoundCloud требуется официальный OAuth/backend; поиск пока не подключён"
+                )
+            }
+        }
+    }
+
     private fun clearQueue() {
         controllerState.value?.clearMediaItems()
         queueState.value = emptyList()
@@ -1435,7 +1541,8 @@ private fun GlitchikApp(
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: () -> Unit,
+    onOpenGdDesign: () -> Unit
 ) {
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
@@ -1761,7 +1868,8 @@ private fun GlitchikApp(
                             onYouTubeSearch = onYouTubeSearch,
                             onPeerTubeSearch = onPeerTubeSearch,
                             onSponsorBlockLookup = onSponsorBlockLookup,
-                            onOpenExternalUrl = onOpenExternalUrl
+                            onOpenExternalUrl = onOpenExternalUrl,
+                            onOpenGdDesign = onOpenGdDesign
                         )
                     }
                     }
@@ -3412,7 +3520,8 @@ private fun SettingsScreen(
     onYouTubeSearch: (String, String) -> Unit,
     onPeerTubeSearch: (String, String) -> Unit,
     onSponsorBlockLookup: (String) -> Unit,
-    onOpenExternalUrl: (String) -> Unit
+    onOpenExternalUrl: (String) -> Unit,
+    onOpenGdDesign: () -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
@@ -3431,6 +3540,13 @@ private fun SettingsScreen(
             borderColor = colors.border,
             onChange = onUiBuilderChange
         )
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = onOpenGdDesign,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Открыть новый интерфейс GD")
+        }
         Spacer(Modifier.height(18.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
