@@ -56,5 +56,5 @@ dependencies {
     // Preferences DataStore replaces synchronous UI/settings SharedPreferences.
     implementation("androidx.datastore:datastore-preferences:1.3.0")
 
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")\n\n    debugImplementation("androidx.compose.ui:ui-tooling")
 }
