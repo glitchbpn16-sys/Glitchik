@@ -42,6 +42,8 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/AndroidManifest.xml
+      - name: Run unit tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - uses: actions/upload-artifact@v4
