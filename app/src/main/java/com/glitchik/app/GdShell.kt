@@ -223,7 +223,7 @@ internal fun GlitchikGdShell(
         tracks = localTracks,
         playlists = storedPlaylists,
         history = historyTracks,
-        downloads = emptyList(),
+        downloads = localTracks.filter { it.download == GdDownload.DONE },
         online = onlineTracks
     )
     val actions = GdActions(
@@ -299,5 +299,6 @@ private fun TrackEntry.toGdTrack(): GdTrack = GdTrack(
     title = title,
     artist = artist,
     album = album.orEmpty(),
-    artwork = artworkUri
+    artwork = artworkUri,
+    download = if (isDownloaded) GdDownload.DONE else GdDownload.NONE
 )
