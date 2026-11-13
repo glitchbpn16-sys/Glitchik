@@ -34,10 +34,10 @@ class ProviderSearchCoordinatorTest {
     @Test
     fun slowProviderTimesOutIndependently() = runBlocking {
         val fast = FakeProvider(ProviderId.SPOTIFY)
-        val slow = FakeProvider(ProviderId.PEERTUBE, delayMs = 500)
+        val slow = FakeProvider(ProviderId.PEERTUBE, delayMs = 1_500)
         val result = ProviderSearchCoordinator(
             ProviderRegistry(listOf(fast, slow)),
-            perProviderTimeoutMs = 50
+            perProviderTimeoutMs = ProviderSearchCoordinator.MIN_TIMEOUT_MS
         ).search("ambient")
 
         assertEquals(1, result.tracks.size)
