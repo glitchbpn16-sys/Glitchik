@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -44,9 +44,17 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Glitchik-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publish APK as a draft release asset
+        if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/integration/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          TAG="glitchik-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$TAG" "$APK" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "Glitchik debug APK — ${GITHUB_RUN_NUMBER}" \
+            --notes "Автоматическая debug-сборка Glitchik. Commit: $GITHUB_SHA. Это черновой релиз, не production-релиз."
+          echo "APK draft release: $(gh release view "$TAG" --json url --jq .url)"
