@@ -1405,9 +1405,16 @@ private fun GlitchPanel(
     content: @Composable () -> Unit
 ) {
     val isLiquid = preset == VisualPreset.LIQUID_GLASS || preset == VisualPreset.WINDOWS_FLUENT
+    val panelShape = when (preset) {
+        VisualPreset.ONE_UI_9 -> RoundedCornerShape(32.dp)
+        VisualPreset.YOUTUBE, VisualPreset.SPOTIFY -> RoundedCornerShape(16.dp)
+        VisualPreset.WINDOWS_FLUENT -> RoundedCornerShape(14.dp)
+        VisualPreset.LINUX_ADWAITA -> RoundedCornerShape(18.dp)
+        else -> shape
+    }
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(panelShape)
             .background(
                 if (isLiquid) {
                     Brush.linearGradient(
@@ -1421,7 +1428,7 @@ private fun GlitchPanel(
                     Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
                 }
             )
-            .border(1.dp, colors.border, shape),
+            .border(1.dp, colors.border, panelShape),
     ) {
         if (isLiquid) {
             // A restrained specular sheen creates a glass impression without an
