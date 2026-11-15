@@ -1193,6 +1193,9 @@ private fun GlitchikApp(
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
                             colors = colors, preset = visualPreset, hasTrack = hasTrack,
+                            queue = queue, currentQueueIndex = currentIndex,
+                            onPlayQueueItem = onPlayQueueItem,
+                            onOpenQueue = { selectedTab = AppTab.QUEUE },
                             onScrubStart = { isScrubbing = true; scrubPosition = positionMs },
                             onScrub = { scrubPosition = it },
                             onScrubEnd = { player?.seekTo(scrubPosition.toLong()); positionMs = scrubPosition; isScrubbing = false },
@@ -1951,6 +1954,10 @@ private fun PlayerScreen(
     colors: GlitchPalette,
     preset: VisualPreset,
     hasTrack: Boolean,
+    queue: List<TrackEntry>,
+    currentQueueIndex: Int,
+    onPlayQueueItem: (Int) -> Unit,
+    onOpenQueue: () -> Unit,
     onScrubStart: () -> Unit,
     onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit,
@@ -2123,6 +2130,74 @@ private fun PlayerScreen(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(18.dp))
+
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Очередь воспроизведения", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${queue.size} ${trackWord(queue.size)}",
+                            color = colors.muted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    TextButton(onClick = onOpenQueue, enabled = queue.isNotEmpty()) {
+                        Text("Открыть")
+                    }
+                }
+
+                if (queue.isEmpty()) {
+                    Text(
+                        "Добавь локальные аудиофайлы, чтобы собрать очередь.",
+                        color = colors.muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                } else {
+                    val queueStart = (currentQueueIndex - 2).coerceIn(0, queue.lastIndex)
+                    val visibleQueue = queue.drop(queueStart).take(8)
+                    visibleQueue.forEachIndexed { offset, track ->
+                        val queueIndex = queueStart + offset
+                        TrackRow(
+                            track = track,
+                            index = queueIndex,
+                            selected = queueIndex == currentQueueIndex,
+                            colors = colors,
+                            onClick = { onPlayQueueItem(queueIndex) },
+                            trailing = {
+                                Text(
+                                    "${queueIndex + 1}",
+                                    color = if (queueIndex == currentQueueIndex) colors.primary else colors.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                            }
+                        )
+                    }
+                    if (queueStart + visibleQueue.size < queue.size) {
+                        Text(
+                            "Показана часть очереди · ${queue.size} ${trackWord(queue.size)} всего",
+                            color = colors.muted,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
     }
 }
 
