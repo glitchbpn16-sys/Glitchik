@@ -157,6 +157,9 @@ import com.glitchik.app.services.SpotifySavedTrack
 import com.glitchik.app.services.SpotifyTrackResult
 import com.glitchik.app.services.YouTubeDataApiClient
 import com.glitchik.app.services.YouTubeSearchResult
+import com.glitchik.app.services.AudiusTrackResult
+import com.glitchik.app.services.RadioBrowserStation
+import com.glitchik.app.services.OpenCatalogConnectors
 import com.glitchik.app.services.parseYouTubeVideoId
 import com.glitchik.app.settings.GlitchikSettingsStore
 import com.glitchik.app.storage.GlitchikDatabase
@@ -435,6 +438,10 @@ internal data class ServiceUiState(
     val youtubeResults: List<YouTubeSearchResult> = emptyList(),
     val peerTubeStatus: String = "Укажи адрес PeerTube-инстанса и запрос",
     val peerTubeResults: List<PeerTubeVideo> = emptyList(),
+    val audiusStatus: String = "Audius: готов к поиску открытого каталога",
+    val audiusResults: List<AudiusTrackResult> = emptyList(),
+    val radioStatus: String = "Radio Browser: найди радиостанцию по названию или жанру",
+    val radioResults: List<RadioBrowserStation> = emptyList(),
     val sponsorStatus: String = "Вставь ссылку на видео YouTube",
     val sponsorSegments: List<SponsorSegment> = emptyList()
 )
@@ -455,6 +462,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var spotifyConnector: SpotifyPkceConnector
     private lateinit var sponsorBlockClient: SponsorBlockClient
     private val serviceApiExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val openCatalogConnectors = OpenCatalogConnectors()
     private val serviceUiState = mutableStateOf(ServiceUiState())
     private val equalizerUiState = mutableStateOf(EqualizerUiState())
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -640,6 +648,8 @@ class MainActivity : ComponentActivity() {
                 onPeerTubeSearch = ::searchPeerTube,
                 onSponsorBlockLookup = ::lookupSponsorBlock,
                 onOpenExternalUrl = ::openExternalUrl,
+                onAudiusTrackPlay = ::playAudiusTrack,
+                onRadioStationPlay = ::playRadioStation,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
                 onPlayLibraryItem = ::playLibraryItem,
@@ -777,6 +787,117 @@ class MainActivity : ComponentActivity() {
         }
 
         searchPeerTube("https://peertube.tv", normalized)
+        searchAudius(normalized)
+        searchRadioBrowser(normalized)
+    }
+
+    private fun searchAudius(query: String) {
+        val normalized = query.trim()
+        if (normalized.isBlank()) return
+        serviceUiState.value = serviceUiState.value.copy(
+            audiusStatus = "Ищу открытый каталог Audius…",
+            audiusResults = emptyList()
+        )
+        serviceApiExecutor.execute {
+            val result = runCatching { openCatalogConnectors.searchAudius(normalized) }
+            runOnUiThread {
+                result.onSuccess { tracks ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        audiusStatus = if (tracks.isEmpty()) "Audius: совпадений не найдено" else "Audius: найдено ${tracks.size}",
+                        audiusResults = tracks
+                    )
+                }.onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        audiusStatus = "Audius: ${error.message ?: "ошибка API"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun searchRadioBrowser(query: String) {
+        val normalized = query.trim()
+        if (normalized.isBlank()) return
+        serviceUiState.value = serviceUiState.value.copy(
+            radioStatus = "Ищу интернет-радиостанции…",
+            radioResults = emptyList()
+        )
+        serviceApiExecutor.execute {
+            val result = runCatching { openCatalogConnectors.searchRadioStations(normalized) }
+            runOnUiThread {
+                result.onSuccess { stations ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        radioStatus = if (stations.isEmpty()) "Radio Browser: станций не найдено" else "Radio Browser: найдено ${stations.size}",
+                        radioResults = stations
+                    )
+                }.onFailure { error ->
+                    serviceUiState.value = serviceUiState.value.copy(
+                        radioStatus = "Radio Browser: ${error.message ?: "ошибка API"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun playAudiusTrack(track: AudiusTrackResult) {
+        playRemoteStream(
+            streamUrl = track.streamUrl,
+            title = track.title,
+            artist = track.artist,
+            album = track.album ?: "Audius",
+            artworkUrl = track.artworkUrl
+        )
+    }
+
+    private fun playRadioStation(station: RadioBrowserStation) {
+        Toast.makeText(this, "Подключаю ${station.name}…", Toast.LENGTH_SHORT).show()
+        serviceApiExecutor.execute {
+            val result = runCatching { openCatalogConnectors.resolveRadioStation(station) }
+            runOnUiThread {
+                result.onSuccess { streamUrl ->
+                    playRemoteStream(
+                        streamUrl = streamUrl,
+                        title = station.name,
+                        artist = station.country.ifBlank { "Интернет-радио" },
+                        album = listOf(station.codec, station.bitrateKbps.takeIf { it > 0 }?.let { "${it} kbps" })
+                            .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Radio Browser" },
+                        artworkUrl = station.faviconUrl
+                    )
+                }.onFailure { error ->
+                    Toast.makeText(this, "Радио не запустилось: ${error.message ?: "ошибка потока"}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun playRemoteStream(
+        streamUrl: String,
+        title: String,
+        artist: String,
+        album: String?,
+        artworkUrl: String?
+    ) {
+        val uri = runCatching { Uri.parse(streamUrl) }.getOrNull()
+        if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
+            Toast.makeText(this, "Источник не предоставил безопасный HTTPS-поток", Toast.LENGTH_LONG).show()
+            return
+        }
+        val controller = controllerState.value
+        if (controller == null) {
+            Toast.makeText(this, "Плеер ещё подключается", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val entry = TrackEntry(
+            uri = uri,
+            title = title,
+            artist = artist,
+            album = album,
+            artworkUri = artworkUrl?.let(Uri::parse)
+        )
+        queueState.value = listOf(entry)
+        controller.setMediaItems(listOf(entry.toMediaItem()), 0, 0L)
+        controller.prepare()
+        controller.play()
     }
 
     private fun loadSpotifySavedTracks() {
@@ -1632,6 +1753,8 @@ private fun GlitchikApp(
     onPeerTubeSearch: (String, String) -> Unit,
     onSponsorBlockLookup: (String) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
+    onAudiusTrackPlay: (AudiusTrackResult) -> Unit,
+    onRadioStationPlay: (RadioBrowserStation) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onPlayLibraryItem: (Int) -> Unit,
@@ -1922,6 +2045,8 @@ private fun GlitchikApp(
                             serviceState = serviceUiState,
                             onUnifiedSearch = onUnifiedSearch,
                             onOpenExternalUrl = onOpenExternalUrl,
+                            onAudiusTrackPlay = onAudiusTrackPlay,
+                            onRadioStationPlay = onRadioStationPlay,
                             colors = colors,
                             preset = visualPreset,
                             onPlay = onPlayLibraryItem,
@@ -3154,6 +3279,8 @@ private fun SearchScreen(
     serviceState: ServiceUiState,
     onUnifiedSearch: (String) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
+    onAudiusTrackPlay: (AudiusTrackResult) -> Unit,
+    onRadioStationPlay: (RadioBrowserStation) -> Unit,
     colors: GlitchPalette,
     preset: VisualPreset,
     onPlay: (Int) -> Unit,
@@ -3171,7 +3298,7 @@ private fun SearchScreen(
     Column(modifier = modifier.fillMaxWidth()) {
         Text("Единый поиск", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Локальная музыка, Spotify, YouTube и открытый PeerTube",
+            "Локальная музыка · Spotify · YouTube · PeerTube · Audius · интернет-радио",
             color = colors.muted,
             fontSize = 11.sp
         )
@@ -3349,6 +3476,74 @@ private fun SearchScreen(
                         Text("Лицензия: " + video.licence.ifBlank { "не указана" }, color = colors.muted, fontSize = 10.sp)
                     }
                     Text("Открыть", color = colors.primary, fontSize = 10.sp)
+                }
+            }
+
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text("Audius · открытая музыка", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(serviceState.audiusStatus, color = colors.muted, fontSize = 10.sp)
+            }
+            items(serviceState.audiusResults, key = { "audius-${it.id}" }) { track ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(colors.surface.copy(alpha = 0.58f))
+                        .clickable { onAudiusTrackPlay(track) }
+                        .padding(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!track.artworkUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = track.artworkUrl,
+                            contentDescription = "Обложка ${track.title}",
+                            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary, modifier = Modifier.size(46.dp).padding(8.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist + " · Audius", color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Слушать", color = colors.primary, fontSize = 10.sp)
+                }
+            }
+
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text("Radio Browser · интернет-радио", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(serviceState.radioStatus, color = colors.muted, fontSize = 10.sp)
+            }
+            items(serviceState.radioResults, key = { "radio-${it.id}" }) { station ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(colors.surface.copy(alpha = 0.58f))
+                        .clickable { onRadioStationPlay(station) }
+                        .padding(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!station.faviconUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = station.faviconUrl,
+                            contentDescription = null,
+                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(Icons.Filled.Radio, contentDescription = null, tint = colors.primary, modifier = Modifier.size(42.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(station.name, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val details = listOf(station.country, station.codec, station.bitrateKbps.takeIf { it > 0 }?.let { "${it} kbps" })
+                            .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
+                        Text(details.ifBlank { station.tags }, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Слушать", color = colors.primary, fontSize = 10.sp)
                 }
             }
         }
@@ -3814,7 +4009,8 @@ private fun SettingsScreen(
         Text("Что дальше", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
-        InfoTile("Интеграции", "Spotify PKCE · Google AuthorizationClient · YouTube Data API · PeerTube REST · SponsorBlock", Icons.Filled.FolderOpen, colors)
+        InfoTile("Интеграции", "Spotify PKCE · YouTube Data API · PeerTube REST · SponsorBlock · Audius · Radio Browser", Icons.Filled.FolderOpen, colors)
+        InfoTile("Открытые каталоги", "Audius — поток музыки из каталога; Radio Browser — HTTPS интернет-радио", Icons.Filled.Radio, colors)
         InfoTile("SoundCloud", "Официальный API ожидает защищённый backend для хранения Client Secret", Icons.Filled.PlayCircle, colors)
         Spacer(Modifier.height(12.dp))
         Text(
@@ -4152,6 +4348,12 @@ private fun ServiceIntegrationsPanel(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
         ) {
             Column {
+                Text("Audius и Radio Browser · подключены без аккаунта", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Audius: поиск открытого каталога и воспроизведение через официальный stream endpoint. Radio Browser: поиск станций и запуск проверенных HTTPS-потоков. HLS и небезопасные HTTP-потоки исключены.",
+                    color = colors.muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                Spacer(Modifier.height(14.dp))
                 Text("SoundCloud · официальный API", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "SoundCloud использует OAuth 2.1/PKCE, но текущий обмен токена требует Client Secret. Его нельзя безопасно хранить в APK. Для настоящего входа и поиска нужен отдельный HTTPS backend, который хранит секрет и управляет токенами.",
