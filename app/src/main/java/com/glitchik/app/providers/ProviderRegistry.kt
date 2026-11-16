@@ -1,12 +1,18 @@
 package com.glitchik.app.providers
 
 /**
- * Small registry used by the future Provider Hub screen and unified search.
+ * Small registry used by the provider hub and unified search.
  * Providers are injected explicitly; no provider is silently fabricated.
  */
 class ProviderRegistry(providers: Collection<MusicProvider>) {
     private val providersById: Map<ProviderId, MusicProvider> =
         providers.associateBy { it.id }
+
+    init {
+        require(providers.size == providersById.size) {
+            "Each provider ID must be registered at most once."
+        }
+    }
 
     fun get(id: ProviderId): MusicProvider? = providersById[id]
 
