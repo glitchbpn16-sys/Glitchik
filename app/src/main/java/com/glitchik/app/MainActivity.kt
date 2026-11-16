@@ -5,6 +5,8 @@ import android.app.DownloadManager
 import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.content.ComponentName
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
@@ -12,6 +14,7 @@ import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
@@ -324,7 +327,16 @@ class MainActivity : ComponentActivity() {
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
     private val reduceMotionState = mutableStateOf(false)
+    private val systemPowerSaverState = mutableStateOf(false)
     private var showWelcomeOnLaunch = false
+    private var powerSaveReceiverRegistered = false
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) {
+                updateSystemPowerSaverState()
+            }
+        }
+    }
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -404,6 +416,7 @@ class MainActivity : ComponentActivity() {
                 miniPlayerPlacement = miniPlayerPlacementState.value,
                 reduceMotion = reduceMotionState.value,
                 showWelcomeOnLaunch = showWelcomeOnLaunch,
+                systemPowerSaver = systemPowerSaverState.value,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
@@ -435,12 +448,39 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        registerPowerSaveReceiver()
         refreshListeningHistory()
         connectController()
         if (hasAudioPermission() && !hasScannedLocalAudioThisProcess) {
             hasScannedLocalAudioThisProcess = true
             scanLocalAudio(showToast = false)
         }
+    }
+
+    override fun onStop() {
+        if (powerSaveReceiverRegistered) {
+            runCatching { unregisterReceiver(powerSaveReceiver) }
+            powerSaveReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
+    private fun registerPowerSaveReceiver() {
+        updateSystemPowerSaverState()
+        if (powerSaveReceiverRegistered) return
+        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(powerSaveReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(powerSaveReceiver, filter)
+        }
+        powerSaveReceiverRegistered = true
+    }
+
+    private fun updateSystemPowerSaverState() {
+        val powerManager = getSystemService(PowerManager::class.java)
+        systemPowerSaverState.value = powerManager?.isPowerSaveMode == true
     }
 
     override fun onDestroy() {
@@ -1015,6 +1055,7 @@ private fun GlitchikApp(
     miniPlayerPlacement: MiniPlayerPlacement,
     reduceMotion: Boolean,
     showWelcomeOnLaunch: Boolean,
+    systemPowerSaver: Boolean,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
@@ -1135,27 +1176,30 @@ private fun GlitchikApp(
         }
     }
 
-    CompositionLocalProvider(LocalGlitchReducedMotion provides reduceMotion) {
-      GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && !reduceMotion) {
+    val lowPowerUi = reduceMotion || systemPowerSaver
+    CompositionLocalProvider(LocalGlitchReducedMotion provides lowPowerUi) {
+      GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && !lowPowerUi) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(colors.backgroundTop, colors.backgroundBottom)))
         ) {
-            if (visualPreset == VisualPreset.LIQUID_GLASS) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
-                )
-                Box(
-                    Modifier.align(Alignment.BottomStart).offset(x = (-115).dp, y = 65.dp).size(280.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x4463458F), Color.Transparent)), CircleShape)
-                )
-            } else {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 105.dp, y = (-105).dp).size(260.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x557653B4), Color.Transparent)), CircleShape)
-                )
+            if (!lowPowerUi) {
+                if (visualPreset == VisualPreset.LIQUID_GLASS) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
+                            .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
+                    )
+                    Box(
+                        Modifier.align(Alignment.BottomStart).offset(x = (-115).dp, y = 65.dp).size(280.dp)
+                            .background(Brush.radialGradient(listOf(Color(0x4463458F), Color.Transparent)), CircleShape)
+                    )
+                } else {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 105.dp, y = (-105).dp).size(260.dp)
+                            .background(Brush.radialGradient(listOf(Color(0x557653B4), Color.Transparent)), CircleShape)
+                    )
+                }
             }
 
             Scaffold(
@@ -1343,6 +1387,7 @@ private fun GlitchikApp(
                             miniPlayerPlacement = miniPlayerPlacement,
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             reduceMotion = reduceMotion,
+                            systemPowerSaver = systemPowerSaver,
                             onReduceMotionSelected = onReduceMotionChange,
                             onDownloadUrl = onDownloadUrl
                         )
@@ -2878,6 +2923,7 @@ private fun SettingsScreen(
     miniPlayerPlacement: MiniPlayerPlacement,
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
     reduceMotion: Boolean,
+    systemPowerSaver: Boolean,
     onReduceMotionSelected: (Boolean) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
@@ -2904,6 +2950,13 @@ private fun SettingsScreen(
                 Switch(checked = reduceMotion, onCheckedChange = onReduceMotionSelected)
             }
         }
+        Text(
+            if (systemPowerSaver) "Системное энергосбережение включено: визуальные эффекты автоматически упрощены." else "Системное энергосбережение выключено.",
+            color = colors.muted,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            modifier = Modifier.padding(top = 8.dp)
+        )
         Spacer(Modifier.height(18.dp))
         Text("Внешний вид", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(9.dp))
