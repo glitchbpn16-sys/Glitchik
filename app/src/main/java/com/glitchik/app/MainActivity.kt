@@ -684,6 +684,7 @@ class MainActivity : ComponentActivity() {
      * SAF imports remain available independently of this optional permission.
      */
     private fun scanLocalAudio(showToast: Boolean = true) {
+        hasScannedLocalAudioThisProcess = true
         libraryScanThread?.interrupt()
         libraryScanThread = Thread({
             val scanned = runCatching {
@@ -2965,13 +2966,3 @@ private fun InfoTile(
 private fun formatHistoryTime(timestamp: Long): String =
     java.text.SimpleDateFormat("dd.MM · HH:mm", Locale.getDefault()).format(java.util.Date(timestamp))
 
-private fun formatTime(milliseconds: Float): String {
-    val totalSeconds = (milliseconds.coerceAtLeast(0f) / 1000f).toLong()
-    return String.format(Locale.getDefault(), "%d:%02d", totalSeconds / 60, totalSeconds % 60)
-}
-
-private fun trackWord(count: Int): String = when {
-    count % 10 == 1 && count % 100 != 11 -> "трек"
-    count % 10 in 2..4 && count % 100 !in 12..14 -> "трека"
-    else -> "треков"
-}
