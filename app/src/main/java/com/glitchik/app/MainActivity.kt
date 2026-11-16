@@ -5,12 +5,16 @@ import android.app.DownloadManager
 import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.content.ComponentName
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
@@ -97,6 +101,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -143,7 +149,10 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+
+private val LocalGlitchReducedMotion = staticCompositionLocalOf { false }
 
 private data class TrackEntry(
     val uri: Uri,
@@ -292,7 +301,8 @@ private enum class AppTab(val title: String) {
     QUEUE("Очередь"),
     YOUTUBE("YouTube"),
     SETTINGS("Настройки"),
-    EQUALIZER("Эквалайзер")
+    EQUALIZER("Эквалайзер"),
+    WELCOME("Приветствие")
 }
 
 private enum class LibrarySection {
@@ -316,6 +326,17 @@ class MainActivity : ComponentActivity() {
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
+    private val reduceMotionState = mutableStateOf(false)
+    private val systemPowerSaverState = mutableStateOf(false)
+    private var showWelcomeOnLaunch = false
+    private var powerSaveReceiverRegistered = false
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) {
+                updateSystemPowerSaverState()
+            }
+        }
+    }
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -328,10 +349,27 @@ class MainActivity : ComponentActivity() {
         else Toast.makeText(this, "Разрешение на доступ к музыке не выдано", Toast.LENGTH_LONG).show()
     }
 
+    private val audioImportExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "Glitchik-Audio-Import").apply { isDaemon = true }
+    }
+    private var hasScannedLocalAudioThisProcess = false
+
     private val openAudio = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        if (uris.isNotEmpty()) addTracks(uris.map(::trackFromUri))
+        if (uris.isNotEmpty()) {
+            audioImportExecutor.execute {
+                val imported = uris.mapNotNull { uri ->
+                    if (Thread.currentThread().isInterrupted) null
+                    else runCatching { trackFromUri(uri) }.getOrNull()
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && imported.isNotEmpty()) {
+                        addTracks(imported)
+                    }
+                }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -362,6 +400,8 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
             it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
         } ?: MiniPlayerPlacement.BOTTOM
+        reduceMotionState.value = prefs.getBoolean("reduce_motion", false)
+        showWelcomeOnLaunch = !prefs.getBoolean("welcome_completed", false)
 
         setContent {
             GlitchikApp(
@@ -374,10 +414,15 @@ class MainActivity : ComponentActivity() {
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
+                reduceMotion = reduceMotionState.value,
+                showWelcomeOnLaunch = showWelcomeOnLaunch,
+                systemPowerSaver = systemPowerSaverState.value,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
+                onReduceMotionChange = ::saveReduceMotion,
+                onCompleteWelcome = ::completeWelcome,
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
@@ -403,14 +448,37 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        registerPowerSaveReceiver()
         refreshListeningHistory()
         connectController()
-        if (hasAudioPermission()) scanLocalAudio()
+        if (hasAudioPermission() && !hasScannedLocalAudioThisProcess) {
+            hasScannedLocalAudioThisProcess = true
+            scanLocalAudio(showToast = false)
+        }
+    }
+
+    private fun registerPowerSaveReceiver() {
+        updateSystemPowerSaverState()
+        if (powerSaveReceiverRegistered) return
+        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(powerSaveReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(powerSaveReceiver, filter)
+        }
+        powerSaveReceiverRegistered = true
+    }
+
+    private fun updateSystemPowerSaverState() {
+        val powerManager = getSystemService(PowerManager::class.java)
+        systemPowerSaverState.value = powerManager?.isPowerSaveMode == true
     }
 
     override fun onDestroy() {
         libraryScanThread?.interrupt()
         libraryScanThread = null
+        audioImportExecutor.shutdownNow()
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
@@ -444,6 +512,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        if (powerSaveReceiverRegistered) {
+            runCatching { unregisterReceiver(powerSaveReceiver) }
+            powerSaveReceiverRegistered = false
+        }
         controllerFuture?.let(MediaController::releaseFuture)
         controllerFuture = null
         controllerState.value = null
@@ -490,6 +562,18 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = placement
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .edit().putString("mini_player_placement", placement.name).apply()
+    }
+
+    private fun saveReduceMotion(enabled: Boolean) {
+        reduceMotionState.value = enabled
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putBoolean("reduce_motion", enabled).apply()
+    }
+
+    private fun completeWelcome() {
+        showWelcomeOnLaunch = false
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putBoolean("welcome_completed", true).apply()
     }
 
     /**
@@ -660,7 +744,8 @@ class MainActivity : ComponentActivity() {
      * Reads the shared Android audio catalogue off the main thread.
      * SAF imports remain available independently of this optional permission.
      */
-    private fun scanLocalAudio() {
+    private fun scanLocalAudio(showToast: Boolean = true) {
+        hasScannedLocalAudioThisProcess = true
         libraryScanThread?.interrupt()
         libraryScanThread = Thread({
             val scanned = runCatching {
@@ -708,11 +793,13 @@ class MainActivity : ComponentActivity() {
             if (!Thread.currentThread().isInterrupted) {
                 runOnUiThread {
                     libraryState.value = (scanned + libraryState.value).distinctBy { it.uri.toString() }
-                    Toast.makeText(
-                        this,
-                        if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    if (showToast) {
+                        Toast.makeText(
+                            this,
+                            if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }, "Glitchik-MediaStore-Scan").also {
@@ -755,8 +842,29 @@ class MainActivity : ComponentActivity() {
         }
         val fallback = uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл"
         val rawName = displayName?.takeIf { it.isNotBlank() } ?: fallback
-        val title = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
-        return TrackEntry(uri = uri, title = title)
+        val fallbackTitle = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
+
+        val metadata = runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(this, uri)
+                Triple(
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                )
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }.getOrNull()
+
+        return TrackEntry(
+            uri = uri,
+            title = metadata?.first?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+            artist = metadata?.second?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                ?: "Локальный файл",
+            album = metadata?.third?.takeIf { it.isNotBlank() && it != "<unknown>" }
+        )
     }
 
     private fun addTracks(tracks: List<TrackEntry>) {
@@ -941,10 +1049,15 @@ private fun GlitchikApp(
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
     miniPlayerPlacement: MiniPlayerPlacement,
+    reduceMotion: Boolean,
+    showWelcomeOnLaunch: Boolean,
+    systemPowerSaver: Boolean,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
+    onReduceMotionChange: (Boolean) -> Unit,
+    onCompleteWelcome: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
@@ -986,7 +1099,7 @@ private fun GlitchikApp(
     val colors = remember(baseColors, accentChoice, surfaceTreatment) {
         applyDesignTokens(baseColors, accentChoice, surfaceTreatment)
     }
-    var selectedTab by remember { mutableStateOf(AppTab.HOME) }
+    var selectedTab by remember { mutableStateOf(if (showWelcomeOnLaunch) AppTab.WELCOME else AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
 
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
@@ -1059,31 +1172,36 @@ private fun GlitchikApp(
         }
     }
 
-    GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+    val lowPowerUi = reduceMotion || systemPowerSaver
+    CompositionLocalProvider(LocalGlitchReducedMotion provides lowPowerUi) {
+      GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && !lowPowerUi) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(colors.backgroundTop, colors.backgroundBottom)))
         ) {
-            if (visualPreset == VisualPreset.LIQUID_GLASS) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
-                )
-                Box(
-                    Modifier.align(Alignment.BottomStart).offset(x = (-115).dp, y = 65.dp).size(280.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x4463458F), Color.Transparent)), CircleShape)
-                )
-            } else {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 105.dp, y = (-105).dp).size(260.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x557653B4), Color.Transparent)), CircleShape)
-                )
+            if (!lowPowerUi) {
+                if (visualPreset == VisualPreset.LIQUID_GLASS) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
+                            .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
+                    )
+                    Box(
+                        Modifier.align(Alignment.BottomStart).offset(x = (-115).dp, y = 65.dp).size(280.dp)
+                            .background(Brush.radialGradient(listOf(Color(0x4463458F), Color.Transparent)), CircleShape)
+                    )
+                } else {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 105.dp, y = (-105).dp).size(260.dp)
+                            .background(Brush.radialGradient(listOf(Color(0x557653B4), Color.Transparent)), CircleShape)
+                    )
+                }
             }
 
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
+                  if (selectedTab != AppTab.WELCOME) {
                     Column {
                         if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
@@ -1119,6 +1237,7 @@ private fun GlitchikApp(
                                                 AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
                                                 AppTab.EQUALIZER -> Icons.Filled.GraphicEq
+                                                AppTab.WELCOME -> Icons.Filled.MusicNote
                                                 AppTab.YOUTUBE -> Icons.Filled.PlayCircle
                                             },
                                             contentDescription = tab.title
@@ -1130,13 +1249,14 @@ private fun GlitchikApp(
                             }
                         }
                     }
+                  }
                 }
             ) { innerPadding ->
                 Row(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
+                    if (selectedTab != AppTab.NOW_PLAYING && selectedTab != AppTab.WELCOME && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
@@ -1148,7 +1268,7 @@ private fun GlitchikApp(
                     Column(
                         modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp)
                     ) {
-                    Header(
+                    if (selectedTab != AppTab.WELCOME) Header(
                         colors = colors,
                         preset = visualPreset,
                         queueCount = queue.size,
@@ -1162,8 +1282,8 @@ private fun GlitchikApp(
                             selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
                         }
                     )
-                    Spacer(Modifier.height(10.dp))
-                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
+                    if (selectedTab != AppTab.WELCOME) Spacer(Modifier.height(10.dp))
+                    if (selectedTab != AppTab.NOW_PLAYING && selectedTab != AppTab.WELCOME && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
                         MiniPlayerBar(
                             title = trackTitle,
                             artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
@@ -1179,6 +1299,20 @@ private fun GlitchikApp(
                         Spacer(Modifier.height(8.dp))
                     }
                     when (selectedTab) {
+                        AppTab.WELCOME -> WelcomeScreen(
+                            modifier = Modifier.weight(1f),
+                            colors = colors,
+                            preset = visualPreset,
+                            onFinish = {
+                                onCompleteWelcome()
+                                selectedTab = AppTab.HOME
+                            },
+                            onAddMusic = {
+                                onCompleteWelcome()
+                                selectedTab = AppTab.LIBRARY
+                                onPickAudio()
+                            }
+                        )
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), queue = library,
                             currentIndex = libraryCurrentIndex, colors = colors, preset = visualPreset,
@@ -1193,6 +1327,9 @@ private fun GlitchikApp(
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
                             colors = colors, preset = visualPreset, hasTrack = hasTrack,
+                            queue = queue, currentQueueIndex = currentIndex,
+                            onPlayQueueItem = onPlayQueueItem,
+                            onOpenQueue = { selectedTab = AppTab.QUEUE },
                             onScrubStart = { isScrubbing = true; scrubPosition = positionMs },
                             onScrub = { scrubPosition = it },
                             onScrubEnd = { player?.seekTo(scrubPosition.toLong()); positionMs = scrubPosition; isScrubbing = false },
@@ -1239,17 +1376,20 @@ private fun GlitchikApp(
                             title = "Очередь воспроизведения"
                         )
                         AppTab.SETTINGS -> SettingsScreen(
-                            modifier = Modifier.weight(1f), colors = colors,
+                            modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
                             selectedPreset = visualPreset, onPresetSelected = onVisualPresetChange,
                             accentChoice = accentChoice, onAccentChoiceSelected = onAccentChoiceChange,
                             surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
                             miniPlayerPlacement = miniPlayerPlacement,
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
+                            reduceMotion = reduceMotion,
+                            systemPowerSaver = systemPowerSaver,
+                            onReduceMotionSelected = onReduceMotionChange,
                             onDownloadUrl = onDownloadUrl
                         )
                     }
                     }
-                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.RIGHT) {
+                    if (selectedTab != AppTab.NOW_PLAYING && selectedTab != AppTab.WELCOME && miniPlayerPlacement == MiniPlayerPlacement.RIGHT) {
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
@@ -1261,6 +1401,7 @@ private fun GlitchikApp(
                 }
             }
         }
+      }
     }
 }
 
@@ -1437,19 +1578,29 @@ private fun BlobbyMascot(
     size: androidx.compose.ui.unit.Dp,
     onTap: () -> Unit = {}
 ) {
-    val motion = rememberInfiniteTransition(label = "blobby-idle")
-    val bob by motion.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 2.0f,
-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
-        label = "blobby-bob"
-    )
-    val breathe by motion.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
-        label = "blobby-breathe"
-    )
+    val reducedMotion = LocalGlitchReducedMotion.current
+    val bob: Float
+    val breathe: Float
+    if (reducedMotion) {
+        bob = 0f
+        breathe = 1f
+    } else {
+        val motion = rememberInfiniteTransition(label = "blobby-idle")
+        val animatedBob by motion.animateFloat(
+            initialValue = -1.5f,
+            targetValue = 2.0f,
+            animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
+            label = "blobby-bob"
+        )
+        val animatedBreathe by motion.animateFloat(
+            initialValue = 0.985f,
+            targetValue = 1.025f,
+            animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
+            label = "blobby-breathe"
+        )
+        bob = animatedBob
+        breathe = animatedBreathe
+    }
     Box(
         modifier = Modifier
             .size(size)
@@ -1561,6 +1712,88 @@ private fun DividerLine(colors: GlitchPalette) {
         Modifier.fillMaxWidth().padding(start = 60.dp).height(1.dp)
             .background(colors.border.copy(alpha = 0.50f))
     )
+}
+
+@Composable
+private fun WelcomeScreen(
+    modifier: Modifier,
+    colors: GlitchPalette,
+    preset: VisualPreset,
+    onFinish: () -> Unit,
+    onAddMusic: () -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(18.dp))
+        BlobbyMascot(size = 116.dp)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Привет! Это Глитчик.",
+            color = colors.text,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(7.dp))
+        Text(
+            "Твоя музыка, локальная библиотека и управление воспроизведением — в одном приложении.",
+            color = colors.muted,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(22.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(26.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Твоя медиатека", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text("Локальные файлы остаются на устройстве", color = colors.muted, fontSize = 11.sp)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.QueueMusic, contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Очередь и плейлисты", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text("Сохраняй подборки и продолжай с нужного трека", color = colors.muted, fontSize = 11.sp)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Настрой под себя", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text("Темы, материалы поверхностей и экономия анимаций", color = colors.muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = onAddMusic,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Добавить музыку")
+        }
+        TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+            Text("Сначала посмотреть приложение", color = colors.muted)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
 }
 
 @Composable
@@ -1951,6 +2184,10 @@ private fun PlayerScreen(
     colors: GlitchPalette,
     preset: VisualPreset,
     hasTrack: Boolean,
+    queue: List<TrackEntry>,
+    currentQueueIndex: Int,
+    onPlayQueueItem: (Int) -> Unit,
+    onOpenQueue: () -> Unit,
     onScrubStart: () -> Unit,
     onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit,
@@ -1970,7 +2207,7 @@ private fun PlayerScreen(
     }
     val playScale by animateFloatAsState(
         targetValue = if (isPlaying) 1.04f else 1f,
-        animationSpec = playMotion,
+        animationSpec = if (LocalGlitchReducedMotion.current) androidx.compose.animation.core.snap() else playMotion,
         label = "play-button-spring"
     )
 
@@ -2123,6 +2360,74 @@ private fun PlayerScreen(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(18.dp))
+
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Очередь воспроизведения", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${queue.size} ${trackWord(queue.size)}",
+                            color = colors.muted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    TextButton(onClick = onOpenQueue, enabled = queue.isNotEmpty()) {
+                        Text("Открыть")
+                    }
+                }
+
+                if (queue.isEmpty()) {
+                    Text(
+                        "Добавь локальные аудиофайлы, чтобы собрать очередь.",
+                        color = colors.muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                } else {
+                    val queueStart = (currentQueueIndex - 2).coerceIn(0, queue.lastIndex)
+                    val visibleQueue = queue.drop(queueStart).take(8)
+                    visibleQueue.forEachIndexed { offset, track ->
+                        val queueIndex = queueStart + offset
+                        TrackRow(
+                            track = track,
+                            index = queueIndex,
+                            selected = queueIndex == currentQueueIndex,
+                            colors = colors,
+                            onClick = { onPlayQueueItem(queueIndex) },
+                            trailing = {
+                                Text(
+                                    "${queueIndex + 1}",
+                                    color = if (queueIndex == currentQueueIndex) colors.primary else colors.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                            }
+                        )
+                    }
+                    if (queueStart + visibleQueue.size < queue.size) {
+                        Text(
+                            "Показана часть очереди · ${queue.size} ${trackWord(queue.size)} всего",
+                            color = colors.muted,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -2604,6 +2909,7 @@ private fun QueueScreen(
 private fun SettingsScreen(
     modifier: Modifier,
     colors: GlitchPalette,
+    preset: VisualPreset,
     selectedPreset: VisualPreset,
     onPresetSelected: (VisualPreset) -> Unit,
     accentChoice: AccentChoice,
@@ -2612,16 +2918,44 @@ private fun SettingsScreen(
     onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
     miniPlayerPlacement: MiniPlayerPlacement,
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
+    reduceMotion: Boolean,
+    systemPowerSaver: Boolean,
+    onReduceMotionSelected: (Boolean) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Настройки Глитчика", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
-        Text("Собирай собственный стиль из независимых элементов", color = colors.muted, fontSize = 12.sp)
-        Spacer(Modifier.height(20.dp))
+        Text("Оформление, поведение и удобство воспроизведения", color = colors.muted, fontSize = 12.sp)
+        Spacer(Modifier.height(18.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = preset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Сниженная анимация", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Останавливает постоянную idle-анимацию Блобби и упрощает движение элементов интерфейса.", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                Switch(checked = reduceMotion, onCheckedChange = onReduceMotionSelected)
+            }
+        }
+        Text(
+            if (systemPowerSaver) "Системное энергосбережение включено: визуальные эффекты автоматически упрощены." else "Системное энергосбережение выключено.",
+            color = colors.muted,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        Spacer(Modifier.height(18.dp))
+        Text("Внешний вид", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(9.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Palette, contentDescription = null, tint = colors.primary)
@@ -2844,13 +3178,3 @@ private fun InfoTile(
 private fun formatHistoryTime(timestamp: Long): String =
     java.text.SimpleDateFormat("dd.MM · HH:mm", Locale.getDefault()).format(java.util.Date(timestamp))
 
-private fun formatTime(milliseconds: Float): String {
-    val totalSeconds = (milliseconds.coerceAtLeast(0f) / 1000f).toLong()
-    return String.format(Locale.getDefault(), "%d:%02d", totalSeconds / 60, totalSeconds % 60)
-}
-
-private fun trackWord(count: Int): String = when {
-    count % 10 == 1 && count % 100 != 11 -> "трек"
-    count % 10 in 2..4 && count % 100 !in 12..14 -> "трека"
-    else -> "треков"
-}
