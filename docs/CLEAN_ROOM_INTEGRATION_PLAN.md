@@ -30,6 +30,8 @@ not regress local playback or background playback.
 | Spotify | Catalog metadata, user library features, and permitted remote control | Web API playback control targets an active Spotify client; it is not a general right to receive Spotify audio in Glitchik |
 | YouTube / YouTube Music | Official catalog/search metadata where authorized; hand off playback to official YouTube surfaces | YouTube Data API is not a YouTube Music audio-streaming API |
 | SoundCloud | Search, account/library features, and playback only where the registered app and API access explicitly permit it | OAuth 2.1 PKCE, app registration, rate limits, and endpoint permissions apply |
+| Audius | Public catalogue search and track streaming via the documented API | Public read endpoints do not need a private secret; user-write actions require Audius credentials and OAuth scopes |
+| Radio Browser | Public radio station discovery and stream playback | Respect the click-counter endpoint; only HTTPS, non-HLS streams are admitted by the current Android adapter |
 
 A source may be searchable without being playable inside Glitchik. A source
 may support remote playback control without exposing audio bytes to Glitchik.
