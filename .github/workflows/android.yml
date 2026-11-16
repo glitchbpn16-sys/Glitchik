@@ -80,16 +80,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="glitchik-ui-builder-preview-2026.11"
+          TAG="glitchik-0.19.0-preview"
           APK="dist/Glitchik-UI-Builder-debug.apk"
           test -s "dist/app-debug.apk"
           cp "dist/app-debug.apk" "$APK"
-          NOTES="Preview build of Glitchik 0.18.0 from feature/ui-builder-clean-room. Debug APK for device testing; not production-signed."
+          NOTES="Preview build of Glitchik 0.19.0 from feature/ui-builder-clean-room. Includes Audius catalog streaming and Radio Browser HTTPS stations. Debug APK for device testing; not production-signed."
           if gh release view "$TAG" --repo "glitchbpn16-sys/Glitchik" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber --repo "glitchbpn16-sys/Glitchik"
           else
             gh release create "$TAG" "$APK" \
-              --title "Glitchik 0.18.0 Preview" \
+              --title "Glitchik 0.19.0 Preview" \
               --notes "$NOTES" \
               --prerelease \
               --target "$GITHUB_SHA" \
