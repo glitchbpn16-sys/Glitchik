@@ -43,7 +43,7 @@ jobs:
         run: |
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
-          test -f app/src/main/java/com/glitchik/app/ providers/ProviderRegistry.kt || true
+          test -f app/src/main/java/com/glitchik/app/providers/ProviderRegistry.kt
           test -f app/src/main/AndroidManifest.xml
       - name: Run unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
