@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
@@ -143,6 +144,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 private data class TrackEntry(
@@ -328,10 +330,27 @@ class MainActivity : ComponentActivity() {
         else Toast.makeText(this, "Разрешение на доступ к музыке не выдано", Toast.LENGTH_LONG).show()
     }
 
+    private val audioImportExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "Glitchik-Audio-Import").apply { isDaemon = true }
+    }
+    private var hasScannedLocalAudioThisProcess = false
+
     private val openAudio = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        if (uris.isNotEmpty()) addTracks(uris.map(::trackFromUri))
+        if (uris.isNotEmpty()) {
+            audioImportExecutor.execute {
+                val imported = uris.mapNotNull { uri ->
+                    if (Thread.currentThread().isInterrupted) null
+                    else runCatching { trackFromUri(uri) }.getOrNull()
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && imported.isNotEmpty()) {
+                        addTracks(imported)
+                    }
+                }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -405,12 +424,16 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         refreshListeningHistory()
         connectController()
-        if (hasAudioPermission()) scanLocalAudio()
+        if (hasAudioPermission() && !hasScannedLocalAudioThisProcess) {
+            hasScannedLocalAudioThisProcess = true
+            scanLocalAudio(showToast = false)
+        }
     }
 
     override fun onDestroy() {
         libraryScanThread?.interrupt()
         libraryScanThread = null
+        audioImportExecutor.shutdownNow()
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
@@ -660,7 +683,7 @@ class MainActivity : ComponentActivity() {
      * Reads the shared Android audio catalogue off the main thread.
      * SAF imports remain available independently of this optional permission.
      */
-    private fun scanLocalAudio() {
+    private fun scanLocalAudio(showToast: Boolean = true) {
         libraryScanThread?.interrupt()
         libraryScanThread = Thread({
             val scanned = runCatching {
@@ -708,11 +731,13 @@ class MainActivity : ComponentActivity() {
             if (!Thread.currentThread().isInterrupted) {
                 runOnUiThread {
                     libraryState.value = (scanned + libraryState.value).distinctBy { it.uri.toString() }
-                    Toast.makeText(
-                        this,
-                        if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    if (showToast) {
+                        Toast.makeText(
+                            this,
+                            if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }, "Glitchik-MediaStore-Scan").also {
@@ -755,8 +780,29 @@ class MainActivity : ComponentActivity() {
         }
         val fallback = uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл"
         val rawName = displayName?.takeIf { it.isNotBlank() } ?: fallback
-        val title = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
-        return TrackEntry(uri = uri, title = title)
+        val fallbackTitle = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
+
+        val metadata = runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(this, uri)
+                Triple(
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                )
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }.getOrNull()
+
+        return TrackEntry(
+            uri = uri,
+            title = metadata?.first?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+            artist = metadata?.second?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                ?: "Локальный файл",
+            album = metadata?.third?.takeIf { it.isNotBlank() && it != "<unknown>" }
+        )
     }
 
     private fun addTracks(tracks: List<TrackEntry>) {
