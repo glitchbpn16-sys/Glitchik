@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.14.1
+# Глитчик (Glitchik) — 0.14.2
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -48,6 +48,12 @@ Native Android music player, package `com.glitchik.app`.
 - YouTube: вкладка поиска открывает официальный клиент YouTube или системный браузер. Управление, реклама и воспроизведение остаются в YouTube; не извлекать аудио, не скачивать видео, не обходить рекламу/ограничения и не реализовывать фоновое воспроизведение через YouTube API.
 - SoundCloud, Яндекс Музыка и VK: реализовывать только те сценарии поиска, воспроизведения, управления и сохранения, которые документированы и разрешены соответствующим провайдером.
 - Офлайн-сохранение через интеграцию возможно только если конкретный провайдер официально разрешает его для используемого API/тарифа. Иначе доступны локальные файлы и прямые аудиофайлы, право на сохранение которых есть у пользователя.
+
+## Сборочная совместимость в 0.14.2
+
+- Compose Compiler Gradle plugin согласован с Kotlin, встроенным в Android Gradle Plugin 9.2.0: версия `2.2.10`.
+- Android Gradle Plugin 9.2.0 требует Gradle 9.4.1 и JDK 17; CI использует эти версии и API 37.0.
+- CI выполняет Android Lint и Unit Test task до упаковки APK.
 
 ## Очередь в полноэкранном плеере в 0.14.1
 
@@ -99,7 +105,7 @@ Room, DataStore, расширенное чтение тегов для файл�
 
 - Android Gradle Plugin: 9.2.0
 - Gradle: 9.3.1
-- AGP built-in Kotlin + Compose compiler plugin: 2.3.10
+- AGP built-in Kotlin + Compose compiler plugin: 2.2.10
 - Compose BOM: 2026.09.00
 - Material 3: 1.5.0-beta02 (официальные Expressive theme/motion API)
 - AndroidX Media3: 1.11.1
@@ -141,8 +147,8 @@ Room, DataStore, расширенное чтение тегов для файл�
 
 ## Версия
 
-- `versionCode`: 17
-- `versionName`: `0.14.1`
+- `versionCode`: 18
+- `versionName`: `0.14.2`
 
 
 ## YouTube and mascot
