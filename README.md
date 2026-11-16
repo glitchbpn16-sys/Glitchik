@@ -1,14 +1,14 @@
-# Глитчик (Glitchik) — 0.17.0
+# Глитчик (Glitchik) — 0.18.0
 
 Native Android music player, package `com.glitchik.app`.
 
 ## Что в этой версии реализовано
 
 - Kotlin, Jetpack Compose, Material 3, AndroidX Media3 ExoPlayer и Coil 3.4.0 (Apache-2.0) для отображения встроенных обложек аудиофайлов.
-- Два независимых визуальных основания: Liquid Glass и Material 3 Expressive.
+- Десять оригинальных визуальных пресетов: Material 3 Expressive, Liquid Glass, One UI concept, YouTube Music-inspired, YouTube-inspired, Spotify-inspired, MySpoti, SoundCloud-inspired, Windows Fluent и Linux/Adwaita-inspired.
 - Первые элементы Design Studio: выбор акцентного цвета (5 вариантов) и материала поверхностей (стекло, мягкая матовая, плотная поверхность). Выбор сохраняется на устройстве.
 - Изменение токенов влияет на общую палитру приложения, а не только на карточку предпросмотра.
-- Импорт локальных аудиофайлов через системный picker.
+- Импорт локальных аудиофайлов через системный picker; встроенные теги выбранных файлов читаются через Android MediaMetadataRetriever вне главного потока.
 - Отдельная медиатека: сканирование аудио через Android MediaStore с названием, исполнителем, альбомом и доступной обложкой. Разрешение запрашивается только при запуске сканирования.
 - Главная показывает последние добавленные композиции из медиатеки, а очередь воспроизведения открывается отдельно.
 - Фоновое воспроизведение через `MediaSessionService` и системные медиакнопки.
@@ -38,7 +38,7 @@ Native Android music player, package `com.glitchik.app`.
 - Для больших файлов есть режим «Только Wi-Fi». Системный `DownloadManager` выполняет длительные HTTP-загрузки в фоне и повторяет их после сетевых сбоев/смены подключения/перезагрузки устройства, насколько это поддерживает источник.
 - На Android 10+ аудио попадает в `Music/Glitchik`, видео — в `Movies/Glitchik`; на более старых версиях — в приватное хранилище приложения.
 - Для начала загрузки пользователь подтверждает право сохранять файл. Ссылки на страницы Spotify, YouTube, SoundCloud, Яндекс Музыки и VK не принимаются. DRM-потоки, HLS/DASH-манифесты, извлечение аудио/видео из страниц сервисов и обход ограничений не поддерживаются.
-- GitHub Actions workflow для сборки debug APK на облачном runner.
+- Сборка debug APK в GitHub Actions с unit-тестами и Android Lint; APK и отчёты проверки публикуются как артефакты.
 
 ## Design Studio и оригинальность интерфейса
 
@@ -103,7 +103,7 @@ Native Android music player, package `com.glitchik.app`.
 ## Техническая конфигурация
 
 - Android Gradle Plugin: 9.2.0
-- Gradle: 9.3.1
+- Gradle: 9.4.1 (required by Android Gradle Plugin 9.2.0)
 - AGP built-in Kotlin + Compose compiler plugin: 2.3.10
 - Compose BOM: 2026.09.00
 - Material 3: 1.5.0-beta02 (официальные Expressive theme/motion API)
@@ -146,8 +146,8 @@ Native Android music player, package `com.glitchik.app`.
 
 ## Версия
 
-- `versionCode`: 19
-- `versionName`: `0.17.0`
+- `versionCode`: 21
+- `versionName`: `0.18.0`
 
 
 ## YouTube and mascot
