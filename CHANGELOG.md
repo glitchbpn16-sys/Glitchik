@@ -6,8 +6,8 @@
 - Documented the current persistence boundary accurately: legacy UI stores remain active while Room receives a retained migration copy; no user data is deleted.
 
 ## 0.17.0
-- Migrated local playlists, listening history, and persistent Media3 queue state to Room.
-- Added a transactional one-time importer for legacy SharedPreferences/JSON data; legacy files remain untouched as a recovery copy.
+- Added a Room schema and transactional, one-time importer that copies legacy playlist, history, and queue data into a retained recovery database.
+- The active UI stores still read and write the legacy SharedPreferences/JSON files; switching the runtime repositories to Room remains unfinished. Legacy values are not deleted.
 - Moved appearance and API configuration preferences to Preferences DataStore.
 - Added unified search across local files, connected Spotify catalog metadata, YouTube Data API metadata, and public PeerTube search. Online results retain their source links and do not become unauthorized Media3 streams.
 
