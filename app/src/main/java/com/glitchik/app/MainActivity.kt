@@ -457,20 +457,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStop() {
-        if (powerSaveReceiverRegistered) {
-            runCatching { unregisterReceiver(powerSaveReceiver) }
-            powerSaveReceiverRegistered = false
-        }
-        super.onStop()
-    }
-
     private fun registerPowerSaveReceiver() {
         updateSystemPowerSaverState()
         if (powerSaveReceiverRegistered) return
         val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(powerSaveReceiver, filter, RECEIVER_NOT_EXPORTED)
+            registerReceiver(powerSaveReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(powerSaveReceiver, filter)
@@ -520,6 +512,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        if (powerSaveReceiverRegistered) {
+            runCatching { unregisterReceiver(powerSaveReceiver) }
+            powerSaveReceiverRegistered = false
+        }
         controllerFuture?.let(MediaController::releaseFuture)
         controllerFuture = null
         controllerState.value = null
