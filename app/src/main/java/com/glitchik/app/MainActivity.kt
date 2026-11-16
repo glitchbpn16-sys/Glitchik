@@ -878,7 +878,7 @@ class MainActivity : ComponentActivity() {
         artworkUrl: String?
     ) {
         val uri = runCatching { Uri.parse(streamUrl) }.getOrNull()
-        if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
             Toast.makeText(this, "Источник не предоставил безопасный HTTPS-поток", Toast.LENGTH_LONG).show()
             return
         }
@@ -3534,7 +3534,7 @@ private fun SearchScreen(
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        Icon(Icons.Filled.Radio, contentDescription = null, tint = colors.primary, modifier = Modifier.size(42.dp))
+                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary, modifier = Modifier.size(42.dp))
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
