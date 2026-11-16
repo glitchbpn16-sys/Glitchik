@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.media.MediaMetadataRetriever
 import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.widget.Toast
@@ -465,6 +466,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var spotifyConnector: SpotifyPkceConnector
     private lateinit var sponsorBlockClient: SponsorBlockClient
     private val serviceApiExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val audioImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "Glitchik-Audio-Import").apply { isDaemon = true }
+    }
     private val openCatalogConnectors = OpenCatalogConnectors()
     private val extractorPluginRegistry = OpenCatalogExtractorPlugins.createRegistry(openCatalogConnectors)
     private val serviceUiState = mutableStateOf(ServiceUiState())
@@ -493,7 +497,19 @@ class MainActivity : ComponentActivity() {
     private val openAudio = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        if (uris.isNotEmpty()) addTracks(uris.map(::trackFromUri))
+        if (uris.isNotEmpty()) {
+            audioImportExecutor.execute {
+                val imported = uris.mapNotNull { uri ->
+                    if (Thread.currentThread().isInterrupted) null
+                    else runCatching { trackFromUri(uri) }.getOrNull()
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && imported.isNotEmpty()) {
+                        addTracks(imported)
+                    }
+                }
+            }
+        }
     }
 
     private val youtubeAuthorizationLauncher = registerForActivityResult(
@@ -694,6 +710,7 @@ class MainActivity : ComponentActivity() {
         equalizerSettingsStore.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         if (::spotifyConnector.isInitialized) spotifyConnector.close()
         if (::sponsorBlockClient.isInitialized) sponsorBlockClient.close()
+        audioImportExecutor.shutdownNow()
         serviceApiExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -1516,8 +1533,29 @@ class MainActivity : ComponentActivity() {
         }
         val fallback = uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл"
         val rawName = displayName?.takeIf { it.isNotBlank() } ?: fallback
-        val title = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
-        return TrackEntry(uri = uri, title = title)
+        val fallbackTitle = rawName.substringBeforeLast('.', rawName).ifBlank { "Аудиофайл" }
+
+        val metadata = runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(this, uri)
+                Triple(
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                )
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }.getOrNull()
+
+        return TrackEntry(
+            uri = uri,
+            title = metadata?.first?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+            artist = metadata?.second?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                ?: "Локальный файл",
+            album = metadata?.third?.takeIf { it.isNotBlank() && it != "<unknown>" }
+        )
     }
 
     private fun addTracks(tracks: List<TrackEntry>) {
