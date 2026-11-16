@@ -93,6 +93,7 @@ class PlaybackService : MediaSessionService() {
     private val persistenceListener = object : Player.Listener {
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             persistOrTrackQueueChange()
+            scheduleNextCachePreload()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -119,9 +120,12 @@ class PlaybackService : MediaSessionService() {
             connectEqualizerToSession(audioSessionId)
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            publishPlayerEvent(if (playWhenReady) PlayerEventType.PLAY else PlayerEventType.PAUSE)
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             persistPlaybackState()
-            publishPlayerEvent(if (isPlaying) PlayerEventType.PLAY else PlayerEventType.PAUSE)
             if (isPlaying) {
                 recordCurrentTrack()
                 player?.let { connectEqualizerToSession(it.audioSessionId) }
@@ -510,6 +514,10 @@ class PlaybackService : MediaSessionService() {
 
     private fun scheduleNextCachePreload() {
         val activePlayer = player ?: return
+        if (!activePlayer.playWhenReady) {
+            cacheManager?.cancelPreload()
+            return
+        }
         val nextIndex = activePlayer.nextMediaItemIndex
         if (nextIndex == C.INDEX_UNSET || nextIndex !in 0 until activePlayer.mediaItemCount) {
             cacheManager?.cancelPreload()

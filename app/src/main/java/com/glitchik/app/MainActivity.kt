@@ -137,6 +137,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
+import com.glitchik.app.extractor.OpenCatalogExtractorPlugins
+import com.glitchik.app.extractor.ExtractorTrack
 import com.glitchik.app.playlists.LocalPlaylistStore
 import com.glitchik.app.playlists.StoredPlaylist
 import com.glitchik.app.playlists.StoredPlaylistTrack
@@ -170,6 +172,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -463,6 +466,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var sponsorBlockClient: SponsorBlockClient
     private val serviceApiExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
     private val openCatalogConnectors = OpenCatalogConnectors()
+    private val extractorPluginRegistry = OpenCatalogExtractorPlugins.createRegistry(openCatalogConnectors)
     private val serviceUiState = mutableStateOf(ServiceUiState())
     private val equalizerUiState = mutableStateOf(EqualizerUiState())
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -799,7 +803,22 @@ class MainActivity : ComponentActivity() {
             audiusResults = emptyList()
         )
         serviceApiExecutor.execute {
-            val result = runCatching { openCatalogConnectors.searchAudius(normalized) }
+            val result = runCatching {
+                runBlocking(Dispatchers.IO) {
+                    extractorPluginRegistry.searchPlugin("audius", normalized, 25).map { item ->
+                        AudiusTrackResult(
+                            id = item.id,
+                            title = item.title,
+                            artist = item.artist.orEmpty(),
+                            album = item.album,
+                            artworkUrl = item.artworkUrl,
+                            durationMs = item.durationMs,
+                            permalink = item.canonicalUrl.orEmpty(),
+                            streamUrl = item.directStreamUrl.orEmpty()
+                        )
+                    }
+                }
+            }
             runOnUiThread {
                 result.onSuccess { tracks ->
                     serviceUiState.value = serviceUiState.value.copy(
@@ -823,7 +842,23 @@ class MainActivity : ComponentActivity() {
             radioResults = emptyList()
         )
         serviceApiExecutor.execute {
-            val result = runCatching { openCatalogConnectors.searchRadioStations(normalized) }
+            val result = runCatching {
+                runBlocking(Dispatchers.IO) {
+                    extractorPluginRegistry.searchPlugin("radio-browser", normalized, 25).map { item ->
+                        RadioBrowserStation(
+                            id = item.id,
+                            name = item.title,
+                            country = item.artist.orEmpty(),
+                            tags = item.album.orEmpty(),
+                            codec = item.metadata["codec"].orEmpty(),
+                            bitrateKbps = item.metadata["bitrate"]?.toIntOrNull() ?: 0,
+                            faviconUrl = item.artworkUrl,
+                            homepageUrl = item.canonicalUrl,
+                            streamUrl = item.directStreamUrl.orEmpty()
+                        )
+                    }
+                }
+            }
             runOnUiThread {
                 result.onSuccess { stations ->
                     serviceUiState.value = serviceUiState.value.copy(
@@ -852,7 +887,28 @@ class MainActivity : ComponentActivity() {
     private fun playRadioStation(station: RadioBrowserStation) {
         Toast.makeText(this, "Подключаю ${station.name}…", Toast.LENGTH_SHORT).show()
         serviceApiExecutor.execute {
-            val result = runCatching { openCatalogConnectors.resolveRadioStation(station) }
+            val extractorTrack = ExtractorTrack(
+                id = station.id,
+                pluginId = "radio-browser",
+                title = station.name,
+                artist = station.country,
+                album = station.tags,
+                artworkUrl = station.faviconUrl,
+                durationMs = null,
+                canonicalUrl = station.homepageUrl,
+                directStreamUrl = station.streamUrl,
+                metadata = mapOf(
+                    "country" to station.country,
+                    "tags" to station.tags,
+                    "codec" to station.codec,
+                    "bitrate" to station.bitrateKbps.toString()
+                )
+            )
+            val result = runCatching {
+                runBlocking(Dispatchers.IO) {
+                    extractorPluginRegistry.resolve(extractorTrack).uri.toString()
+                }
+            }
             runOnUiThread {
                 result.onSuccess { streamUrl ->
                     playRemoteStream(

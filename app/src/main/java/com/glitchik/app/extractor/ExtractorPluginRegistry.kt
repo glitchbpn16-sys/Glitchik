@@ -76,6 +76,25 @@ class ExtractorPluginRegistry(
         }
     }
 
+    suspend fun searchPlugin(
+        pluginId: String,
+        query: String,
+        limit: Int = DEFAULT_LIMIT,
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS
+    ): List<ExtractorTrack> {
+        val normalizedQuery = query.trim()
+        if (normalizedQuery.isEmpty()) return emptyList()
+        require(timeoutMs in 1_000L..60_000L)
+        val plugin = synchronized(lock) { pluginsById[pluginId.trim().lowercase()] }
+            ?: throw IllegalArgumentException("Плагин не зарегистрирован: " + pluginId)
+        require(ExtractorCapability.CATALOG_SEARCH in plugin.capabilities) {
+            "Плагин не поддерживает поиск каталога"
+        }
+        return withTimeout(timeoutMs) {
+            plugin.search(normalizedQuery, limit.coerceIn(1, MAX_LIMIT))
+        }
+    }
+
     suspend fun resolve(track: ExtractorTrack): ResolvedAudioStream {
         val plugin = synchronized(lock) { pluginsById[track.pluginId.lowercase()] }
             ?: throw IllegalArgumentException("Плагин не зарегистрирован: " + track.pluginId)
