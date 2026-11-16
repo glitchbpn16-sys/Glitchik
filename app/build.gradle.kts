@@ -12,8 +12,8 @@ android {
         applicationId = "com.glitchik.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.17.0"
+        versionCode = 21
+        versionName = "0.18.0"
     }
 
     buildFeatures {
