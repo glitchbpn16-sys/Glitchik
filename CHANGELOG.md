@@ -1,3 +1,10 @@
+## 0.18.0
+- Expanded Design Studio to ten independent visual presets with distinct color systems, surface treatment, and preview cards.
+- Added the local-download marker to the library view for audio stored under Music/Glitchik.
+- Added a unit test for the provider-search timeout and independent failure behavior.
+- CI now installs the stable Android SDK 37 package and runs unit tests, Android Lint, and the debug APK build.
+- Documented the current persistence boundary accurately: legacy UI stores remain active while Room receives a retained migration copy; no user data is deleted.
+
 ## 0.17.0
 - Migrated local playlists, listening history, and persistent Media3 queue state to Room.
 - Added a transactional one-time importer for legacy SharedPreferences/JSON data; legacy files remain untouched as a recovery copy.
