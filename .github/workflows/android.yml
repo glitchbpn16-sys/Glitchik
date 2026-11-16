@@ -66,7 +66,7 @@ jobs:
   publish-preview:
     name: Publish UI Builder preview release
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ui-builder-clean-room'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/feature/ui-builder-clean-room'
     runs-on: ubuntu-latest
     permissions:
       contents: write
