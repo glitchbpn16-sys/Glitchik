@@ -1,3 +1,9 @@
+## 0.19.0
+- Added Audius public catalog search and native Media3 streaming through the official track stream endpoint.
+- Added Radio Browser station search, HTTPS-only non-HLS filtering, and station-click reporting before playback.
+- Integrated Audius and internet radio into unified search and the provider settings overview.
+- Bumped Android version to 0.19.0; CI continues to run unit tests, lint and APK assembly.
+
 ## 0.18.0
 - Expanded Design Studio to ten independent visual presets with distinct color systems, surface treatment, and preview cards.
 - Added the local-download marker to the library view for audio stored under Music/Glitchik.
