@@ -50,7 +50,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
@@ -629,7 +628,6 @@ fun GdNowPlaying(
                             Text("Сейчас играет", style = spec.t.caption, color = c.muted)
                             Text(t.source.title, style = spec.t.label, color = c.text)
                         }
-                        GdIconButton(Icons.Rounded.MoreVert, c.text, {})
                     }
                     Crossfade(mode, Modifier.weight(1f).fillMaxWidth(), label = "mode") { m ->
                         when (m) {

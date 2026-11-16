@@ -177,7 +177,8 @@ internal data class TrackEntry(
     val title: String,
     val artist: String = "Локальный файл",
     val album: String? = null,
-    val artworkUri: Uri? = null
+    val artworkUri: Uri? = null,
+    val isDownloaded: Boolean = false
 ) {
     fun toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(uri.toString())
@@ -1141,13 +1142,17 @@ class MainActivity : ComponentActivity() {
         libraryScanThread?.interrupt()
         libraryScanThread = Thread({
             val scanned = runCatching {
-                val projection = arrayOf(
+                val projection = mutableListOf(
                     MediaStore.Audio.Media._ID,
                     MediaStore.Audio.Media.TITLE,
                     MediaStore.Audio.Media.ARTIST,
                     MediaStore.Audio.Media.ALBUM,
                     MediaStore.Audio.Media.ALBUM_ID
-                )
+                ).apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        add(MediaStore.Audio.Media.RELATIVE_PATH)
+                    }
+                }.toTypedArray()
                 contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     projection,
@@ -1160,6 +1165,9 @@ class MainActivity : ComponentActivity() {
                     val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                     val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                     val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                    val relativePathColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+                    } else -1
                     buildList {
                         while (!Thread.currentThread().isInterrupted && cursor.moveToNext()) {
                             val id = cursor.getLong(idColumn)
@@ -1174,7 +1182,12 @@ class MainActivity : ComponentActivity() {
                                     title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: "Без названия",
                                     artist = cursor.getString(artistColumn)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Неизвестный исполнитель",
                                     album = cursor.getString(albumColumn)?.takeIf { it.isNotBlank() && it != "<unknown>" },
-                                    artworkUri = art
+                                    artworkUri = art,
+                                    isDownloaded = relativePathColumn >= 0 &&
+                                        cursor.getString(relativePathColumn).orEmpty().startsWith(
+                                            "${Environment.DIRECTORY_MUSIC}/Glitchik/",
+                                            ignoreCase = true
+                                        )
                                 )
                             )
                         }
