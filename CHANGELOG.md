@@ -1,3 +1,13 @@
+## 0.20.0
+- Added bounded Media3 SimpleCache storage with LRU eviction and shared CacheDataSource for playback and cache warming.
+- Enabled five-second Media3 playlist preloading for the next item and bounded HTTPS prefix warming.
+- Added an extractor plugin interface and registry; Audius and Radio Browser adapters use their existing public endpoints.
+- Added metadata-only cross-service matching and a HybridTrack model for local files, downloads, cached streams and live streams.
+- Added LRC parsing with metadata, offsets, repeated timestamps and binary-search synchronization.
+- Added a SponsorBlock timecode skip controller for supported MediaItems; separate official YouTube playback remains outside Glitchik's control.
+- Added player hooks for play, pause, buffering, track changes and skips.
+- Added unit tests for lyrics parsing, track matching and SponsorBlock segment control.
+
 ## 0.19.0
 - Added Audius public catalog search and native Media3 streaming through the official track stream endpoint.
 - Added Radio Browser station search, HTTPS-only non-HLS filtering, and station-click reporting before playback.

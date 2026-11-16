@@ -156,3 +156,13 @@ Native Android music player, package `com.glitchik.app`.
 ## YouTube and mascot
 
 Glitchik includes a YouTube search shortcut that opens the official YouTube app or browser. YouTube playback and offline features remain inside YouTube. The original Blobby mascot appears in the home screen, player and mini-player; tapping it plays a short Russian Android TTS greeting.
+
+## Playback core update (0.20.0)
+
+Playback now uses a bounded Media3 SimpleCache (512 MiB LRU default) as its shared data source. Media3 preloads five seconds of the next playlist item; a separate worker can warm up to 512 KiB of the next HTTPS resource in the same cache. Local content URIs are not copied into the streaming cache.
+
+The extractor extension point is in app/src/main/java/com/glitchik/app/extractor/. Built-in adapters wrap Glitchik's existing Audius and Radio Browser public catalogue clients. The plugin contract requires HTTPS stream URLs and does not expose DRM removal, private endpoint scraping or credential capture. Spotify and YouTube catalogue metadata remain source links and are not turned into protected audio streams.
+
+The LRC parser and SponsorBlock timecode controller are reusable playback-core components. Automatic SponsorBlock seeking requires a playable MediaItem to carry the metadata extra com.glitchik.extra.SPONSORBLOCK_SEGMENTS with SponsorBlock's JSON segment array. Glitchik cannot control playback inside the separate official YouTube app/browser.
+
+Room queue/history migration and existing UI stores are unchanged by this update.

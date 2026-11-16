@@ -12,8 +12,8 @@ android {
         applicationId = "com.glitchik.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.19.0"
+        versionCode = 23
+        versionName = "0.20.0"
     }
 
     buildFeatures {
@@ -42,6 +42,7 @@ dependencies {
 
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-database:1.11.1")
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 

@@ -12,6 +12,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.glitchik.app.extractor.ExtractorPluginRegistry
+import com.glitchik.app.extractor.OpenCatalogExtractorPlugins
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.glitchik.app.history.ListeningHistoryStore
@@ -39,6 +42,10 @@ import org.json.JSONObject
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private var cacheManager: CacheManager? = null
+    internal val playerEventBus = PlayerEventBus()
+    private lateinit var extractorPlugins: ExtractorPluginRegistry
+    private val sponsorBlockSkipController = SponsorBlockSkipController()
     private var mediaSession: MediaSession? = null
     private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val persistenceMutex = Mutex()
@@ -60,6 +67,20 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val persistenceHandler = Handler(Looper.getMainLooper())
+    private val sponsorSkipHandler = Handler(Looper.getMainLooper())
+    private val sponsorSkipRunnable = object : Runnable {
+        override fun run() {
+            val activePlayer = player ?: return
+            val seekTarget = sponsorBlockSkipController.targetAt(activePlayer.currentPosition)
+            if (seekTarget != null) {
+                activePlayer.seekTo(seekTarget)
+                publishPlayerEvent(PlayerEventType.SKIP)
+            }
+            if (activePlayer.isPlaying && sponsorBlockSkipController.hasSegments) {
+                sponsorSkipHandler.postDelayed(this, SPONSOR_POLL_INTERVAL_MS)
+            }
+        }
+    }
     private val persistenceRunnable = object : Runnable {
         override fun run() {
             persistPlaybackPosition()
@@ -74,9 +95,24 @@ class PlaybackService : MediaSessionService() {
             persistOrTrackQueueChange()
         }
 
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_BUFFERING) {
+                publishPlayerEvent(PlayerEventType.BUFFERING)
+            }
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             persistPlaybackState()
             if (player?.isPlaying == true) recordCurrentTrack()
+            sponsorBlockSkipController.setFromJson(
+                mediaItem?.mediaMetadata?.extras?.getString(SponsorBlockSkipController.EXTRA_SEGMENTS_JSON)
+            )
+            refreshSponsorSkipTicker()
+            scheduleNextCachePreload()
+            publishPlayerEvent(PlayerEventType.TRACK_CHANGE)
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                publishPlayerEvent(PlayerEventType.SKIP)
+            }
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -85,6 +121,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             persistPlaybackState()
+            publishPlayerEvent(if (isPlaying) PlayerEventType.PLAY else PlayerEventType.PAUSE)
             if (isPlaying) {
                 recordCurrentTrack()
                 player?.let { connectEqualizerToSession(it.audioSessionId) }
@@ -93,6 +130,8 @@ class PlaybackService : MediaSessionService() {
             if (isPlaying) {
                 persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
             }
+            refreshSponsorSkipTicker()
+            if (isPlaying) scheduleNextCachePreload() else cacheManager?.cancelPreload()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -118,10 +157,15 @@ class PlaybackService : MediaSessionService() {
         equalizerSettings = EqualizerSettingsStore(applicationContext)
         equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
+        val activeCacheManager = CacheManager(applicationContext)
+        cacheManager = activeCacheManager
+        extractorPlugins = OpenCatalogExtractorPlugins.createRegistry()
         val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(activeCacheManager.cacheDataSourceFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
+                setPreloadConfiguration(activeCacheManager.preloadConfiguration)
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
@@ -136,6 +180,7 @@ class PlaybackService : MediaSessionService() {
         exoPlayer.addListener(persistenceListener)
         connectEqualizerToSession(exoPlayer.audioSessionId)
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        eventBus = playerEventBus
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -147,6 +192,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
+        sponsorSkipHandler.removeCallbacks(sponsorSkipRunnable)
+        sponsorBlockSkipController.clear()
+        cacheManager?.cancelPreload()
         if (queueRestoreFinished || userChangedQueueDuringRestore) {
             persistPlaybackState()
         }
@@ -158,6 +206,9 @@ class PlaybackService : MediaSessionService() {
         mediaSession = null
         player?.release()
         player = null
+        cacheManager?.close()
+        cacheManager = null
+        eventBus = null
         super.onDestroy()
     }
 
@@ -437,13 +488,50 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private companion object {
+
+    private fun publishPlayerEvent(type: PlayerEventType) {
+        val activePlayer = player
+        playerEventBus.publish(
+            PlayerEvent(
+                type = type,
+                mediaId = activePlayer?.currentMediaItem?.mediaId,
+                positionMs = activePlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            )
+        )
+    }
+
+    private fun refreshSponsorSkipTicker() {
+        sponsorSkipHandler.removeCallbacks(sponsorSkipRunnable)
+        val activePlayer = player
+        if (activePlayer?.isPlaying == true && sponsorBlockSkipController.hasSegments) {
+            sponsorSkipHandler.postDelayed(sponsorSkipRunnable, SPONSOR_POLL_INTERVAL_MS)
+        }
+    }
+
+    private fun scheduleNextCachePreload() {
+        val activePlayer = player ?: return
+        val nextIndex = activePlayer.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET || nextIndex !in 0 until activePlayer.mediaItemCount) {
+            cacheManager?.cancelPreload()
+            return
+        }
+        val nextUri = activePlayer.getMediaItemAt(nextIndex).localConfiguration?.uri
+        if (nextUri == null) {
+            cacheManager?.cancelPreload()
+            return
+        }
+        cacheManager?.preloadNext(nextUri)
+    }
+
+    companion object {
         const val FIELD_URI = "uri"
         const val FIELD_TITLE = "title"
         const val FIELD_ARTIST = "artist"
         const val FIELD_ALBUM = "album"
         const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 15_000L
+        const val SPONSOR_POLL_INTERVAL_MS = 300L
+        @Volatile internal var eventBus: PlayerEventBus? = null
         const val MAX_EQUALIZER_BANDS = 32
     }
 }
