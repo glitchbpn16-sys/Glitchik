@@ -97,7 +97,7 @@ class AiProviderStore(context: Context) {
         val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return false
         val host = uri.host.orEmpty().removePrefix("[").removeSuffix("]").lowercase()
         return uri.scheme.equals("http", ignoreCase = true) &&
-            (host == "localhost" || host == "127.0.0.1" || host == "::1") &&
+            (host == "localhost" || host == "127.0.0.1") &&
             uri.userInfo == null && uri.rawQuery == null && uri.fragment == null
     }
 
@@ -298,7 +298,7 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val uri = url.toURI()
         val host = uri.host.orEmpty().removePrefix("[").removeSuffix("]")
         val localHost = host.equals("localhost", ignoreCase = true) ||
-            host == "127.0.0.1" || host == "::1"
+            host == "127.0.0.1"
         require(uri.userInfo == null && uri.fragment == null) {
             "URL провайдера не должна содержать логин, пароль или fragment"
         }
