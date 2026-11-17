@@ -666,7 +666,6 @@ class MainActivity : ComponentActivity() {
                     onSearch = ::searchGdProvider,
                     onDownload = ::downloadAuthorizedMedia,
                     onStop = { controllerState.value?.stop() },
-                    onEnqueueTrack = ::queueGdTrack,
                     onSetRepeat = { mode ->
                         controllerState.value?.repeatMode = when (mode) {
                             GdRepeat.OFF -> Player.REPEAT_MODE_OFF
@@ -1796,48 +1795,6 @@ class MainActivity : ComponentActivity() {
         controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
         controller.prepare()
         controller.play()
-    }
-
-    private fun queueGdTrack(track: GdTrack, playNext: Boolean) {
-        if (track.source != GdSource.LOCAL) {
-            Toast.makeText(
-                this,
-                "В очередь Glitchik добавляются локальные аудиофайлы, доступные приложению",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-
-        val controller = controllerState.value
-        if (controller == null) {
-            Toast.makeText(this, "Плеер ещё подключается", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val uri = Uri.parse(track.id)
-        val entry = (libraryState.value + queueState.value)
-            .firstOrNull { it.uri == uri }
-            ?: TrackEntry(
-                uri = uri,
-                title = track.title,
-                artist = track.artist,
-                album = track.album.takeIf { it.isNotBlank() },
-                artworkUri = track.artwork as? Uri
-            )
-
-        if (controller.mediaItemCount == 0) {
-            controller.setMediaItems(listOf(entry.toMediaItem()), 0, 0L)
-            controller.prepare()
-            controller.play()
-        } else if (playNext) {
-            val insertAt = (controller.currentMediaItemIndex + 1)
-                .coerceAtLeast(0)
-                .coerceAtMost(controller.mediaItemCount)
-            controller.addMediaItem(insertAt, entry.toMediaItem())
-        } else {
-            controller.addMediaItem(entry.toMediaItem())
-        }
-        syncQueueFromController(controller)
     }
 
     private fun playQueueItem(index: Int) {
