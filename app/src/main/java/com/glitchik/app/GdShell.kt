@@ -329,8 +329,6 @@ internal fun GlitchikGdShell(
         currentArtist = currentTrack?.artist,
         positionMs = positionSnapshot,
         durationMs = duration,
-        shuffle = player?.shuffleModeEnabled == true,
-        repeatMode = repeat.name,
         playbackToken = currentUri ?: player?.currentMediaItem?.mediaId
     )
 
@@ -446,33 +444,6 @@ internal fun GlitchikGdShell(
                     if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
                     activePlayer.play()
                     "Трек начат сначала"
-                }
-            }
-            "shuffle" -> {
-                if (activePlayer == null) {
-                    "Плеер недоступен"
-                } else {
-                    if (activePlayer.shuffleModeEnabled != command.enabled) onShuffle()
-                    if (command.enabled == true) "Случайное воспроизведение включено"
-                    else "Случайное воспроизведение выключено"
-                }
-            }
-            "repeat" -> {
-                if (activePlayer == null) {
-                    "Плеер недоступен"
-                } else {
-                    onSetRepeat(
-                        when (command.mode) {
-                            "ONE" -> GdRepeat.ONE
-                            "ALL" -> GdRepeat.ALL
-                            else -> GdRepeat.OFF
-                        }
-                    )
-                    when (command.mode) {
-                        "ONE" -> "Повтор текущего трека включён"
-                        "ALL" -> "Повтор очереди включён"
-                        else -> "Повтор выключен"
-                    }
                 }
             }
             else -> "Команда не поддерживается"
