@@ -241,7 +241,19 @@ private enum class VisualPreset(val title: String, val description: String) {
     LINUX_ADWAITA(
         title = "Linux · Adwaita inspired",
         description = "Нейтральная графитовая поверхность и ясные системные акценты"
-    )
+    ),
+    OLED_MINT(title = "Pure OLED · Mint", description = "Абсолютный чёрный фон и мятный акцент для AMOLED"),
+    SOFT_BLUE(title = "Soft Blue", description = "Спокойная синяя палитра и мягкие панели"),
+    EDGE_CYAN(title = "Edge Cyan", description = "Холодный графит и голубая подсветка"),
+    RETRO_EMBER(title = "Retro Ember", description = "Тёплая винтажная палитра с янтарно-коралловым акцентом"),
+    SYMPHONY_VIOLET(title = "Symphony Violet", description = "Ночной фиолетовый градиент"),
+    CARBON_INDIGO(title = "Carbon Indigo", description = "Угольный фон и индиго"),
+    PIXEL_LAVENDER(title = "Pixel Lavender", description = "Нейтральные поверхности и лавандовый акцент"),
+    MONO_TYPE(title = "Mono Type", description = "Минимальная чёрно-белая типографика"),
+    TEAL_MINIMAL(title = "Teal Minimal", description = "Компактная бирюзовая палитра"),
+    NEON_CORAL(title = "Neon Coral", description = "Тёмная сцена и коралловый акцент"),
+    SQUARE_AMBER(title = "Square Amber", description = "Геометричная графитовая палитра с янтарным акцентом"),
+    MATRIX_GREEN(title = "Matrix Green", description = "Тёмный металлический фон и матричный зелёный")
 }
 
 // These are independent Glitchik design tokens, not copies of third-party screens or assets.
@@ -377,6 +389,18 @@ private fun paletteFor(preset: VisualPreset): GlitchPalette {
             0xFFB9C1CA, 0xFF515D69, 0xFF547AA8, 0xFF557D8D,
             0xFF34465F, 0xFF1C222A
         )
+        VisualPreset.OLED_MINT -> palette(0xFF000000, 0xFF000000, 0xFF0D0D0F, 0xFF16161A, 0xFF00FFA3, 0xFF00251A, 0xFF80FFD1, 0xFFF4F4F6, 0xFF8E8E93, 0xFF29292D, 0xFF004B38, 0xFF0A553F, 0xFF001E19, 0xFF080809)
+        VisualPreset.SOFT_BLUE -> palette(0xFF101722, 0xFF0A1019, 0xFF192432, 0xFF253246, 0xFFA8C7FA, 0xFF172B49, 0xFFB5D8FF, 0xFFEAF2FC, 0xFF9EADC1, 0xFF394A60, 0xFF42658F, 0xFF3D7890, 0xFF273C5D, 0xFF111A27)
+        VisualPreset.EDGE_CYAN -> palette(0xFF0E1116, 0xFF080C11, 0xFF151B23, 0xFF202A35, 0xFF7DD3FC, 0xFF103044, 0xFF9BE8F5, 0xFFF1F7FA, 0xFF94A3B8, 0xFF334554, 0xFF28617A, 0xFF24566D, 0xFF1D3548, 0xFF0E151D)
+        VisualPreset.RETRO_EMBER -> palette(0xFF171014, 0xFF0C090D, 0xFF211820, 0xFF30212B, 0xFFFFB4AB, 0xFF4B211E, 0xFFFFD0A8, 0xFFF8EDEB, 0xFFD0B8B8, 0xFF59404A, 0xFF8A3F47, 0xFF8A593A, 0xFF3F2635, 0xFF171017)
+        VisualPreset.SYMPHONY_VIOLET -> palette(0xFF0B0E14, 0xFF070910, 0xFF131822, 0xFF1D2433, 0xFFC084FC, 0xFF35175B, 0xFFB8A0F5, 0xFFF8FAFC, 0xFF94A3B8, 0xFF39314E, 0xFF65429A, 0xFF4A477D, 0xFF282D54, 0xFF101321)
+        VisualPreset.CARBON_INDIGO -> palette(0xFF090A0F, 0xFF05060A, 0xFF12141D, 0xFF1B1F2E, 0xFF818CF8, 0xFF24245F, 0xFFA5B4FC, 0xFFFFFFFF, 0xFF9CA3AF, 0xFF34384D, 0xFF3E4195, 0xFF303C77, 0xFF1B244E, 0xFF0B0D16)
+        VisualPreset.PIXEL_LAVENDER -> palette(0xFF111318, 0xFF090B10, 0xFF191C22, 0xFF242831, 0xFFD0BCFF, 0xFF30224C, 0xFFE1D4FF, 0xFFE6E1E5, 0xFFCAC4D0, 0xFF46414F, 0xFF62528D, 0xFF4B638A, 0xFF33364F, 0xFF171A20)
+        VisualPreset.MONO_TYPE -> palette(0xFF080808, 0xFF000000, 0xFF111111, 0xFF1A1A1A, 0xFFE5E5E5, 0xFF202020, 0xFFBDBDBD, 0xFFFFFFFF, 0xFF858585, 0xFF393939, 0xFF454545, 0xFF292929, 0xFF161616, 0xFF090909)
+        VisualPreset.TEAL_MINIMAL -> palette(0xFF0A0F12, 0xFF060A0D, 0xFF11191E, 0xFF18242B, 0xFF2DD4BF, 0xFF073B36, 0xFF8EE7DB, 0xFFF0FDFA, 0xFF88A3B0, 0xFF314A50, 0xFF236C67, 0xFF245A64, 0xFF173A44, 0xFF0C1418)
+        VisualPreset.NEON_CORAL -> palette(0xFF0B090A, 0xFF050405, 0xFF161214, 0xFF241D20, 0xFFF43F5E, 0xFF4A1020, 0xFFFF9AAE, 0xFFFFF1F2, 0xFFA1888E, 0xFF53323B, 0xFF9F2948, 0xFF6D2849, 0xFF351D32, 0xFF100B0D)
+        VisualPreset.SQUARE_AMBER -> palette(0xFF050505, 0xFF000000, 0xFF0F0F0F, 0xFF1A1A1A, 0xFFFACC15, 0xFF443400, 0xFFFFE082, 0xFFFFFFFF, 0xFF888888, 0xFF383838, 0xFF765D10, 0xFF4B421C, 0xFF262313, 0xFF080808)
+        VisualPreset.MATRIX_GREEN -> palette(0xFF191923, 0xFF0D0D13, 0xFF252533, 0xFF323244, 0xFF00FF00, 0xFF003300, 0xFF80FF80, 0xFFDAFFDA, 0xFF9E9EB3, 0xFF3D3D50, 0xFF386B38, 0xFF254C36, 0xFF172B25, 0xFF15151D)
     }
 }
 
