@@ -174,7 +174,9 @@ fun AiOperatorPanel(
                 enabled = !busy && !listening,
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                    if (speechRecognizer.value == null) {
+                        status = "На устройстве не найдена служба распознавания речи. Введи команду текстом."
+                    } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                         PackageManager.PERMISSION_GRANTED
                     ) {
                         startPlaybackSpeechRecognition(speechRecognizer.value) { listening = it }
