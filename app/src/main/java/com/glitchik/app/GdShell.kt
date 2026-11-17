@@ -34,6 +34,9 @@ import com.glitchik.app.ai.AiOperatorTrack
 import com.glitchik.app.lyrics.LrcLineUi
 import com.glitchik.app.design.GdApp
 import com.glitchik.app.design.GdDownload
+import com.glitchik.app.design.GdCover
+import com.glitchik.app.design.GdSettings
+import com.glitchik.app.design.GdTheme
 import com.glitchik.app.design.GdLibrary
 import com.glitchik.app.design.GdPlayer
 import com.glitchik.app.design.GdPlaylist
@@ -283,7 +286,32 @@ internal fun GlitchikGdShell(
         search = onSearch
     )
 
-    val (gdSettings, updateGdSettings) = rememberGdSettings()
+    val (storedGdSettings, persistGdSettings) = rememberGdSettings()
+    val gdSettings = storedGdSettings.copy(
+        corners = (uiBuilderConfig.cornerRadiusDp / 24f).coerceIn(0.4f, 1.6f),
+        density = uiBuilderConfig.densityScale.coerceIn(0.85f, 1.2f),
+        cover = when (uiBuilderConfig.artworkShape) {
+            UiArtworkShape.ROUNDED -> GdCover.ROUNDED
+            UiArtworkShape.CIRCLE -> GdCover.CIRCLE
+            UiArtworkShape.SQUARE -> GdCover.SQUARE
+        },
+        compactMini = uiBuilderConfig.compactMiniPlayer
+    )
+    val updateGdSettings: (GdSettings) -> Unit = { next ->
+        persistGdSettings(next)
+        onUiBuilderChange(
+            uiBuilderConfig.copy(
+                cornerRadiusDp = (next.corners * 24f).coerceIn(8f, 36f),
+                densityScale = next.density.coerceIn(0.82f, 1.22f),
+                artworkShape = when (next.cover) {
+                    GdCover.CIRCLE -> UiArtworkShape.CIRCLE
+                    GdCover.SQUARE -> UiArtworkShape.SQUARE
+                    else -> UiArtworkShape.ROUNDED
+                },
+                compactMiniPlayer = next.compactMini
+            )
+        )
+    }
     val operatorSnapshot = AiOperatorSnapshot(
         isPlaying = isPlaying,
         currentTitle = currentTrack?.title,
@@ -414,20 +442,22 @@ internal fun GlitchikGdShell(
         }
 
         if (toolsOpen) {
-            ModalBottomSheet(onDismissRequest = { toolsOpen = false }) {
-                GdShellToolsSheet(
-                    uiBuilderConfig = uiBuilderConfig,
-                    onUiBuilderChange = onUiBuilderChange,
-                    currentTrackTitle = currentTrack?.title ?: "Нет активного трека",
-                    currentArtist = currentTrack?.artist.orEmpty(),
-                    trackKey = currentTrack?.id ?: "no-active-track",
-                    lyrics = lyrics,
-                    onLyricsChange = { lyrics = it },
-                    currentPositionMs = positionSnapshot,
-                    onSeekTo = onSeek,
-                    operatorSnapshot = operatorSnapshot,
-                    onOperatorCommand = executeOperatorCommand
-                )
+            GdTheme(gdSettings) {
+                ModalBottomSheet(onDismissRequest = { toolsOpen = false }) {
+                    GdShellToolsSheet(
+                        uiBuilderConfig = uiBuilderConfig,
+                        onUiBuilderChange = onUiBuilderChange,
+                        currentTrackTitle = currentTrack?.title ?: "Нет активного трека",
+                        currentArtist = currentTrack?.artist.orEmpty(),
+                        trackKey = currentTrack?.id ?: "no-active-track",
+                        lyrics = lyrics,
+                        onLyricsChange = { lyrics = it },
+                        currentPositionMs = positionSnapshot,
+                        onSeekTo = onSeek,
+                        operatorSnapshot = operatorSnapshot,
+                        onOperatorCommand = executeOperatorCommand
+                    )
+                }
             }
         }
     }
