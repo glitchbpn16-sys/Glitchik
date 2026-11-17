@@ -16,15 +16,13 @@ class AiOperatorPlanParserTest {
     )
 
     @Test
-    fun acceptsPlaybackCommandsOnly() {
+    fun acceptsOnePlaybackCommand() {
         val plan = AiOperatorPlanParser.parse(
             """
                 {
                   "reply": "Ставлю на паузу.",
                   "actions": [
-                    {"type": "pause"},
-                    {"type": "search", "query": "не разрешено"},
-                    {"type": "run_shell", "command": "not allowed"}
+                    {"type": "pause"}
                   ]
                 }
             """.trimIndent(),
@@ -33,6 +31,18 @@ class AiOperatorPlanParserTest {
 
         assertEquals("Ставлю на паузу.", plan.reply)
         assertEquals(listOf("pause"), plan.commands.map { it.type })
+        assertTrue(!plan.rejectedAction)
+    }
+
+    @Test
+    fun rejectsUnsupportedSingleAction() {
+        val plan = AiOperatorPlanParser.parse(
+            """{"reply":"Недоступно.","actions":[{"type":"search","query":"не разрешено"}]}""",
+            snapshot
+        )
+
+        assertTrue(plan.commands.isEmpty())
+        assertTrue(plan.rejectedAction)
     }
 
     @Test
