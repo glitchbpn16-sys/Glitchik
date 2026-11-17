@@ -226,9 +226,6 @@ fun AiOperatorPanel(
                                         «На 30 секунд вперёд» -> seek_relative_ms delta_ms=30000.
                                         «На 10 секунд назад» -> seek_relative_ms delta_ms=-10000.
                                         «Сначала» -> restart.
-                                        «Повторяй эту песню» -> repeat mode ONE.
-                                        «Выключи повтор» -> repeat mode OFF.
-                                        «Включи случайное воспроизведение» -> shuffle enabled=true.
                                         Используй текущее position_ms и duration_ms. Относительная перемотка меняет текущую позицию на delta_ms.
                                         Если длительность неизвестна или команда неоднозначна, не выполняй её: верни пустой actions и задай уточнение в reply.
                                         Не более одной команды в actions.
