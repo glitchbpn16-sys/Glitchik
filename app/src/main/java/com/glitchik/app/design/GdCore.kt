@@ -52,6 +52,18 @@ enum class GdStyle(val title: String) {
     MATERIAL_YOU("Material You"),
     EXPRESSIVE("M3 Expressive"),
     LIQUID_GLASS("Liquid Glass"),
+    OLED_MINT("Pure OLED · Mint"),
+    SOFT_BLUE("Soft Blue"),
+    EDGE_CYAN("Edge Cyan"),
+    RETRO_EMBER("Retro Ember"),
+    SYMPHONY_VIOLET("Symphony Violet"),
+    CARBON_INDIGO("Carbon Indigo"),
+    PIXEL_LAVENDER("Pixel Lavender"),
+    MONO_TYPE("Mono Type"),
+    TEAL_MINIMAL("Teal Minimal"),
+    NEON_CORAL("Neon Coral"),
+    SQUARE_AMBER("Square Amber"),
+    MATRIX_GREEN("Matrix Green"),
 }
 
 enum class GdSource(val title: String) {
@@ -256,6 +268,18 @@ fun buildGdSpec(s: GdSettings): GdSpec {
             GdM3Version.V4 -> make(GdNavKind.PILL, GdMiniKind.PILL, GdSeekKind.WAVY, GdPlayKind.MORPH, GdHomeKind.HERO, 28f, 28f, 50f, 32f, springy = true)
         }
         GdStyle.LIQUID_GLASS -> make(GdNavKind.DOCK, GdMiniKind.GLASS, GdSeekKind.GLASS, GdPlayKind.GLASS, GdHomeKind.TILES, 26f, 22f, 50f, 34f, glass = true, springy = true)
+        GdStyle.OLED_MINT -> make(GdNavKind.DOCK, GdMiniKind.GLASS, GdSeekKind.WAVY, GdPlayKind.ACCENT, GdHomeKind.TILES, 18f, 16f, 40f, 18f, glass = true)
+        GdStyle.SOFT_BLUE -> make(GdNavKind.BAR, GdMiniKind.CARD, GdSeekKind.LINE, GdPlayKind.WHITE, GdHomeKind.PICKS, 18f, 16f, 28f, 16f)
+        GdStyle.EDGE_CYAN -> make(GdNavKind.DOCK, GdMiniKind.BAR, GdSeekKind.WAVEFORM, GdPlayKind.ACCENT, GdHomeKind.HERO, 16f, 12f, 30f, 12f)
+        GdStyle.RETRO_EMBER -> make(GdNavKind.BAR, GdMiniKind.CARD, GdSeekKind.BOLD, GdPlayKind.WHITE, GdHomeKind.PICKS, 20f, 18f, 22f, 18f)
+        GdStyle.SYMPHONY_VIOLET -> make(GdNavKind.PILL, GdMiniKind.GLASS, GdSeekKind.WAVY, GdPlayKind.MORPH, GdHomeKind.HERO, 26f, 24f, 44f, 28f, glass = true, springy = true)
+        GdStyle.CARBON_INDIGO -> make(GdNavKind.BAR, GdMiniKind.CARD, GdSeekKind.LINE, GdPlayKind.ACCENT, GdHomeKind.TILES, 14f, 12f, 18f, 12f)
+        GdStyle.PIXEL_LAVENDER -> make(GdNavKind.PILL, GdMiniKind.PILL, GdSeekKind.BOLD, GdPlayKind.MORPH, GdHomeKind.PICKS, 24f, 22f, 40f, 24f, springy = true)
+        GdStyle.MONO_TYPE -> make(GdNavKind.BAR, GdMiniKind.BAR, GdSeekKind.LINE, GdPlayKind.WHITE, GdHomeKind.TILES, 8f, 4f, 8f, 0f)
+        GdStyle.TEAL_MINIMAL -> make(GdNavKind.BAR, GdMiniKind.CARD, GdSeekKind.WAVEFORM, GdPlayKind.ACCENT, GdHomeKind.PICKS, 14f, 12f, 18f, 12f)
+        GdStyle.NEON_CORAL -> make(GdNavKind.PILL, GdMiniKind.BAR, GdSeekKind.BOLD, GdPlayKind.MORPH, GdHomeKind.HERO, 20f, 18f, 40f, 20f, springy = true)
+        GdStyle.SQUARE_AMBER -> make(GdNavKind.BAR, GdMiniKind.CARD, GdSeekKind.LINE, GdPlayKind.ACCENT, GdHomeKind.TILES, 4f, 2f, 8f, 2f)
+        GdStyle.MATRIX_GREEN -> make(GdNavKind.BAR, GdMiniKind.BAR, GdSeekKind.LINE, GdPlayKind.WHITE, GdHomeKind.TILES, 4f, 2f, 8f, 2f)
     }
 }
 
@@ -343,6 +367,66 @@ private fun gdColors(style: GdStyle, dark: Boolean, accent: Color?): GdColors {
             text = Color(0xFF0E1424), muted = Color(0xFF4C566A), accent = Color(0xFF2F6BFF), onAccent = Color.White,
             line = Color(0x66FFFFFF), container = Color(0x66FFFFFF), onContainer = Color(0xFF0E1424),
         )
+        GdStyle.OLED_MINT -> GdColors(
+            bg = Color(0xFF000000), surface = Color(0xFF0D0D0F), surfaceHigh = Color(0xFF16161A),
+            text = Color(0xFFF4F4F6), muted = Color(0xFF8E8E93), accent = Color(0xFF00FFA3), onAccent = Color(0xFF00251A),
+            line = Color(0xFF29292D), container = Color(0xFF073B2D), onContainer = Color.White,
+        )
+        GdStyle.SOFT_BLUE -> GdColors(
+            bg = Color(0xFF101722), surface = Color(0xFF192432), surfaceHigh = Color(0xFF253246),
+            text = Color(0xFFEAF2FC), muted = Color(0xFF9EADC1), accent = Color(0xFFA8C7FA), onAccent = Color(0xFF172B49),
+            line = Color(0xFF394A60), container = Color(0xFF273C5D), onContainer = Color.White,
+        )
+        GdStyle.EDGE_CYAN -> GdColors(
+            bg = Color(0xFF0E1116), surface = Color(0xFF151B23), surfaceHigh = Color(0xFF202A35),
+            text = Color(0xFFF1F7FA), muted = Color(0xFF94A3B8), accent = Color(0xFF7DD3FC), onAccent = Color(0xFF103044),
+            line = Color(0xFF334554), container = Color(0xFF1D3548), onContainer = Color.White,
+        )
+        GdStyle.RETRO_EMBER -> GdColors(
+            bg = Color(0xFF171014), surface = Color(0xFF211820), surfaceHigh = Color(0xFF30212B),
+            text = Color(0xFFF8EDEB), muted = Color(0xFFD0B8B8), accent = Color(0xFFFFB4AB), onAccent = Color(0xFF4B211E),
+            line = Color(0xFF59404A), container = Color(0xFF3F2635), onContainer = Color.White,
+        )
+        GdStyle.SYMPHONY_VIOLET -> GdColors(
+            bg = Color(0xFF0B0E14), surface = Color(0xFF131822), surfaceHigh = Color(0xFF1D2433),
+            text = Color(0xFFF8FAFC), muted = Color(0xFF94A3B8), accent = Color(0xFFC084FC), onAccent = Color(0xFF35175B),
+            line = Color(0xFF39314E), container = Color(0xFF282D54), onContainer = Color.White,
+        )
+        GdStyle.CARBON_INDIGO -> GdColors(
+            bg = Color(0xFF090A0F), surface = Color(0xFF12141D), surfaceHigh = Color(0xFF1B1F2E),
+            text = Color.White, muted = Color(0xFF9CA3AF), accent = Color(0xFF818CF8), onAccent = Color(0xFF24245F),
+            line = Color(0xFF34384D), container = Color(0xFF1B244E), onContainer = Color.White,
+        )
+        GdStyle.PIXEL_LAVENDER -> GdColors(
+            bg = Color(0xFF111318), surface = Color(0xFF191C22), surfaceHigh = Color(0xFF242831),
+            text = Color(0xFFE6E1E5), muted = Color(0xFFCAC4D0), accent = Color(0xFFD0BCFF), onAccent = Color(0xFF30224C),
+            line = Color(0xFF46414F), container = Color(0xFF33364F), onContainer = Color.White,
+        )
+        GdStyle.MONO_TYPE -> GdColors(
+            bg = Color(0xFF080808), surface = Color(0xFF111111), surfaceHigh = Color(0xFF1A1A1A),
+            text = Color.White, muted = Color(0xFF858585), accent = Color(0xFFE5E5E5), onAccent = Color(0xFF202020),
+            line = Color(0xFF393939), container = Color(0xFF161616), onContainer = Color.White,
+        )
+        GdStyle.TEAL_MINIMAL -> GdColors(
+            bg = Color(0xFF0A0F12), surface = Color(0xFF11191E), surfaceHigh = Color(0xFF18242B),
+            text = Color(0xFFF0FDFA), muted = Color(0xFF88A3B0), accent = Color(0xFF2DD4BF), onAccent = Color(0xFF073B36),
+            line = Color(0xFF314A50), container = Color(0xFF173A44), onContainer = Color.White,
+        )
+        GdStyle.NEON_CORAL -> GdColors(
+            bg = Color(0xFF0B090A), surface = Color(0xFF161214), surfaceHigh = Color(0xFF241D20),
+            text = Color(0xFFFFF1F2), muted = Color(0xFFA1888E), accent = Color(0xFFF43F5E), onAccent = Color(0xFF4A1020),
+            line = Color(0xFF53323B), container = Color(0xFF351D32), onContainer = Color.White,
+        )
+        GdStyle.SQUARE_AMBER -> GdColors(
+            bg = Color(0xFF050505), surface = Color(0xFF0F0F0F), surfaceHigh = Color(0xFF1A1A1A),
+            text = Color.White, muted = Color(0xFF888888), accent = Color(0xFFFACC15), onAccent = Color(0xFF443400),
+            line = Color(0xFF383838), container = Color(0xFF262313), onContainer = Color.White,
+        )
+        GdStyle.MATRIX_GREEN -> GdColors(
+            bg = Color(0xFF191923), surface = Color(0xFF252533), surfaceHigh = Color(0xFF323244),
+            text = Color(0xFFDAFFDA), muted = Color(0xFF9E9EB3), accent = Color(0xFF00FF00), onAccent = Color(0xFF003300),
+            line = Color(0xFF3D3D50), container = Color(0xFF172B25), onContainer = Color.White,
+        )
     }
     if (accent == null) return base
     val on = if (accent.luminance() > 0.5f) Color.Black else Color.White
@@ -395,6 +479,22 @@ private fun gdType(style: GdStyle): GdType {
         GdStyle.LIQUID_GLASS -> GdType(
             ts(30f, FontWeight.SemiBold, -0.5f), ts(22f, FontWeight.SemiBold), ts(21f, FontWeight.SemiBold),
             ts(16f, FontWeight.Medium), ts(13f, FontWeight.Normal, 0.1f), ts(11f, FontWeight.Medium, 0.2f),
+        )
+        GdStyle.OLED_MINT, GdStyle.EDGE_CYAN, GdStyle.TEAL_MINIMAL -> GdType(
+            ts(26f, FontWeight.Bold, -0.3f), ts(21f, FontWeight.Bold), ts(20f, FontWeight.SemiBold),
+            ts(15f, FontWeight.Medium), ts(13f, FontWeight.Normal), ts(11f, FontWeight.Medium),
+        )
+        GdStyle.SOFT_BLUE, GdStyle.PIXEL_LAVENDER, GdStyle.SYMPHONY_VIOLET -> GdType(
+            ts(30f, FontWeight.SemiBold, -0.4f), ts(22f, FontWeight.Bold), ts(21f, FontWeight.SemiBold),
+            ts(16f, FontWeight.Medium), ts(13f, FontWeight.Normal), ts(11f, FontWeight.Medium),
+        )
+        GdStyle.RETRO_EMBER, GdStyle.NEON_CORAL -> GdType(
+            ts(27f, FontWeight.Bold, -0.2f), ts(21f, FontWeight.Bold), ts(21f, FontWeight.Bold),
+            ts(16f, FontWeight.SemiBold), ts(13f, FontWeight.Normal), ts(11f, FontWeight.SemiBold),
+        )
+        GdStyle.CARBON_INDIGO, GdStyle.MONO_TYPE, GdStyle.SQUARE_AMBER, GdStyle.MATRIX_GREEN -> GdType(
+            ts(24f, FontWeight.Bold), ts(20f, FontWeight.Bold), ts(20f, FontWeight.Bold),
+            ts(15f, FontWeight.Medium), ts(12f, FontWeight.Normal), ts(10f, FontWeight.Medium),
         )
     }
 }
