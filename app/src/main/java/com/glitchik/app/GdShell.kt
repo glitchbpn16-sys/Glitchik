@@ -379,11 +379,12 @@ internal fun GlitchikGdShell(
                 if (activePlayer == null || activePlayer.mediaItemCount == 0) {
                     "Очередь пуста"
                 } else {
-                    if (activePlayer.hasPreviousMediaItem()) onPrevious()
+                    val hadPrevious = activePlayer.hasPreviousMediaItem()
+                    if (hadPrevious) onPrevious()
                     else activePlayer.seekTo(0L)
                     if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
                     activePlayer.play()
-                    if (activePlayer.hasPreviousMediaItem()) "Предыдущий трек"
+                    if (hadPrevious) "Предыдущий трек"
                     else "Начало текущего трека"
                 }
             }
