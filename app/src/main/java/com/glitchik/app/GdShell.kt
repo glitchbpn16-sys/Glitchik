@@ -366,8 +366,8 @@ internal fun GlitchikGdShell(
                 "Воспроизведение остановлено"
             }
             "next" -> {
-                if (activePlayer == null || activePlayer.mediaItemCount == 0) {
-                    "В очереди нет следующего трека"
+                if (activePlayer == null || !activePlayer.hasNextMediaItem()) {
+                    "Следующего трека нет"
                 } else {
                     onNext()
                     if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
@@ -377,12 +377,14 @@ internal fun GlitchikGdShell(
             }
             "previous" -> {
                 if (activePlayer == null || activePlayer.mediaItemCount == 0) {
-                    "В очереди нет предыдущего трека"
+                    "Очередь пуста"
                 } else {
-                    onPrevious()
+                    if (activePlayer.hasPreviousMediaItem()) onPrevious()
+                    else activePlayer.seekTo(0L)
                     if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
                     activePlayer.play()
-                    "Предыдущий трек"
+                    if (activePlayer.hasPreviousMediaItem()) "Предыдущий трек"
+                    else "Начало текущего трека"
                 }
             }
             "seek_ms" -> {
