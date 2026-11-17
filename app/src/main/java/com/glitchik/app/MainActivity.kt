@@ -1,5 +1,7 @@
 package com.glitchik.app
 
+import com.glitchik.app.ai.AiProvidersPanel
+
 import android.Manifest
 import android.app.DownloadManager
 import android.content.ContentUris
@@ -4148,6 +4150,9 @@ private fun SettingsScreen(
             onOpenExternalUrl = onOpenExternalUrl,
             onDownloadUrl = onDownloadUrl
         )
+
+        Spacer(Modifier.height(18.dp))
+        AiProvidersPanel()
 
         Spacer(Modifier.height(17.dp))
         Text("Что дальше", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
