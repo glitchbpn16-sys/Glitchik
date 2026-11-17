@@ -75,10 +75,11 @@ class AiOperatorPlanParserTest {
         )
 
         assertTrue(plan.commands.isEmpty())
+        assertTrue(plan.rejectedAction)
     }
 
     @Test
-    fun acceptsOnlyOneActionPerInstruction() {
+    fun rejectsMultipleActionsInsteadOfPartiallyExecutingThem() {
         val plan = AiOperatorPlanParser.parse(
             """
                 {
@@ -92,7 +93,7 @@ class AiOperatorPlanParserTest {
             snapshot
         )
 
-        assertEquals(1, plan.commands.size)
-        assertTrue(plan.commands.none { it.type == "pause" })
+        assertTrue(plan.commands.isEmpty())
+        assertTrue(plan.rejectedAction)
     }
 }
