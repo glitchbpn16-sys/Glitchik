@@ -155,7 +155,7 @@ fun SynchronizedLyricsScreen(
 
         if (lines.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
