@@ -330,7 +330,8 @@ internal fun GlitchikGdShell(
         positionMs = positionSnapshot,
         durationMs = duration,
         shuffle = player?.shuffleModeEnabled == true,
-        repeatMode = repeat.name
+        repeatMode = repeat.name,
+        playbackToken = currentUri ?: player?.currentMediaItem?.mediaId
     )
 
     val executeOperatorCommand: (AiOperatorCommand) -> String = { command ->
