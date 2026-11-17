@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -55,6 +56,7 @@ import androidx.compose.material.icons.rounded.Tune
  * design-kit UI. Provider entries keep their original service URL; they are
  * never converted into Media3 items or presented as playable local audio.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GlitchikGdShell(
     player: Player?,
