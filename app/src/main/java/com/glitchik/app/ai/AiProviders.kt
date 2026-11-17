@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets
  * llama.cpp server and compatible self-hosted endpoints).
  * ANTHROPIC and GEMINI use their native request/response protocols.
  */
-enum class AiProtocol { OPENAI_COMPATIBLE, ANTHROPIC, GEMINI }
+enum class AiProtocol { OPENAI_COMPATIBLE, OPENAI_RESPONSES, ANTHROPIC, GEMINI }
 
 data class AiProviderConfig(
     val name: String,
@@ -37,7 +37,7 @@ data class AiProviderPreset(
 
 object AiProviderCatalog {
     val presets = listOf(
-        AiProviderPreset("OpenAI", "https://api.openai.com/v1", "gpt-6-luna"),
+        AiProviderPreset("OpenAI", "https://api.openai.com/v1", "gpt-6-luna", AiProtocol.OPENAI_RESPONSES),
         AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini"),
         AiProviderPreset("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
         AiProviderPreset("Together AI", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
@@ -174,6 +174,7 @@ class AiProviderClient(private val config: AiProviderConfig) {
         require(prompt.isNotBlank()) { "Сообщение пустое" }
         return when (config.protocol) {
             AiProtocol.OPENAI_COMPATIBLE -> openAiCompatible(prompt, system)
+            AiProtocol.OPENAI_RESPONSES -> openAiResponses(prompt, system)
             AiProtocol.ANTHROPIC -> anthropic(prompt, system)
             AiProtocol.GEMINI -> gemini(prompt, system)
         }
@@ -186,8 +187,8 @@ class AiProviderClient(private val config: AiProviderConfig) {
     fun listModels(): List<String> {
         val root = config.baseUrl.trimEnd('/')
         val response = when (config.protocol) {
-            AiProtocol.OPENAI_COMPATIBLE -> {
-                val base = root.removeSuffix("/chat/completions").removeSuffix("/completions")
+            AiProtocol.OPENAI_COMPATIBLE, AiProtocol.OPENAI_RESPONSES -> {
+                val base = root.removeSuffix("/responses").removeSuffix("/chat/completions").removeSuffix("/completions")
                 val endpoint = if (base.endsWith("/models")) base else "$base/models"
                 val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
                     ?.let { mapOf("Authorization" to "Bearer $it") }
@@ -234,6 +235,44 @@ class AiProviderClient(private val config: AiProviderConfig) {
         }.distinct().sorted()
     }
 
+    private fun openAiResponses(prompt: String, system: String): String {
+        val root = config.baseUrl.trimEnd('/')
+        val endpoint = when {
+            root.endsWith("/v1/responses") -> root
+            root.endsWith("/responses") -> root
+            root.endsWith("/v1") -> "$root/responses"
+            else -> "$root/v1/responses"
+        }
+        val body = JSONObject()
+            .put("model", config.model)
+            .put("instructions", system)
+            .put("input", prompt)
+            .put("max_output_tokens", 512)
+        val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
+            ?.let { mapOf("Authorization" to "Bearer $it") }
+            ?: emptyMap()
+        val response = request(endpoint, body, authHeaders)
+
+        response.optString("output_text").takeIf { it.isNotBlank() }?.let { return it }
+        val output = response.optJSONArray("output") ?: JSONArray()
+        val text = buildList {
+            for (index in 0 until output.length()) {
+                val item = output.optJSONObject(index) ?: continue
+                if (item.optString("type") != "message") continue
+                val content = item.optJSONArray("content") ?: continue
+                for (partIndex in 0 until content.length()) {
+                    val part = content.optJSONObject(partIndex) ?: continue
+                    if (part.optString("type") == "output_text") {
+                        part.optString("text").takeIf { it.isNotBlank() }?.let(::add)
+                    }
+                }
+            }
+        }.joinToString("\n")
+        return text.ifBlank {
+            throw IllegalStateException("OpenAI Responses API не вернул текст ответа")
+        }
+    }
+
     private fun openAiCompatible(prompt: String, system: String): String {
         val root = config.baseUrl.trimEnd('/')
         val endpoint = if (root.endsWith("/chat/completions")) root else "$root/chat/completions"
@@ -265,7 +304,11 @@ class AiProviderClient(private val config: AiProviderConfig) {
 
     private fun anthropic(prompt: String, system: String): String {
         val root = config.baseUrl.trimEnd('/')
-        val endpoint = if (root.endsWith("/v1/messages")) root else "$root/v1/messages"
+        val endpoint = when {
+            root.endsWith("/v1/messages") -> root
+            root.endsWith("/v1") -> "$root/messages"
+            else -> "$root/v1/messages"
+        }
         val body = JSONObject()
             .put("model", config.model)
             .put("max_tokens", 768)
@@ -285,8 +328,12 @@ class AiProviderClient(private val config: AiProviderConfig) {
 
     private fun gemini(prompt: String, system: String): String {
         val root = config.baseUrl.trimEnd('/')
-        val endpoint = if (root.contains(":generateContent")) root
-            else "$root/v1beta/models/${config.model}:generateContent"
+        val endpoint = when {
+            root.contains(":generateContent") -> root
+            root.endsWith("/v1beta") -> root + "/models/" + config.model + ":generateContent"
+            root.endsWith("/models") -> root + "/" + config.model + ":generateContent"
+            else -> root + "/v1beta/models/" + config.model + ":generateContent"
+        }
         val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
             ?.let { mapOf("x-goog-api-key" to it) }
             ?: emptyMap()
