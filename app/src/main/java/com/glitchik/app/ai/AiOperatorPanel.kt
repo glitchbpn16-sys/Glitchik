@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,6 +51,8 @@ fun AiOperatorPanel(
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
+    val latestSnapshot by rememberUpdatedState(snapshot)
+    val latestOnExecute by rememberUpdatedState(onExecute)
     var status by remember {
         mutableStateOf(
             if (aiConfig == null) "Сначала подключи модель во вкладке AI Hub."
@@ -257,10 +260,21 @@ fun AiOperatorPanel(
                                 }
                                 transcript.add(false to status)
                             } else {
-                                val outcome = onExecute(plan.commands.single())
-                                status = outcome
-                                val modelReply = plan.reply.takeIf { it.isNotBlank() }
-                                transcript.add(false to listOfNotNull(modelReply, outcome).distinct().joinToString(" · "))
+                                val command = plan.commands.single()
+                                val requiresSameTrack = command.type in setOf(
+                                    "seek_ms", "seek_percent", "seek_relative_ms", "restart"
+                                )
+                                if (requiresSameTrack &&
+                                    contextSnapshot.playbackToken != latestSnapshot.playbackToken
+                                ) {
+                                    status = "Трек сменился, поэтому перемотка не выполнена. Повтори команду для текущей композиции."
+                                    transcript.add(false to status)
+                                } else {
+                                    val outcome = latestOnExecute(command)
+                                    status = outcome
+                                    val modelReply = plan.reply.takeIf { it.isNotBlank() }
+                                    transcript.add(false to listOfNotNull(modelReply, outcome).distinct().joinToString(" · "))
+                                }
                             }
                             prompt = ""
                         }
