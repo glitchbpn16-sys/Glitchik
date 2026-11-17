@@ -340,14 +340,20 @@ internal fun GlitchikGdShell(
                 if (activePlayer == null || currentTrack == null) {
                     "Сначала выбери композицию"
                 } else {
-                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    when (activePlayer.playbackState) {
+                        Player.STATE_IDLE -> activePlayer.prepare()
+                        Player.STATE_ENDED -> activePlayer.seekToDefaultPosition()
+                    }
                     activePlayer.play()
                     "Воспроизведение запущено"
                 }
             }
             "pause" -> {
-                activePlayer?.pause()
-                "Пауза"
+                if (activePlayer == null) "Плеер недоступен"
+                else {
+                    activePlayer.pause()
+                    "Пауза"
+                }
             }
             "toggle" -> {
                 if (activePlayer == null || currentTrack == null) {
@@ -356,21 +362,30 @@ internal fun GlitchikGdShell(
                     activePlayer.pause()
                     "Пауза"
                 } else {
-                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    when (activePlayer.playbackState) {
+                        Player.STATE_IDLE -> activePlayer.prepare()
+                        Player.STATE_ENDED -> activePlayer.seekToDefaultPosition()
+                    }
                     activePlayer.play()
                     "Воспроизведение продолжено"
                 }
             }
             "stop" -> {
-                onStop()
-                "Воспроизведение остановлено"
+                if (activePlayer == null) "Плеер недоступен"
+                else {
+                    onStop()
+                    "Воспроизведение остановлено"
+                }
             }
             "next" -> {
                 if (activePlayer == null || !activePlayer.hasNextMediaItem()) {
                     "Следующего трека нет"
                 } else {
                     onNext()
-                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    when (activePlayer.playbackState) {
+                        Player.STATE_IDLE -> activePlayer.prepare()
+                        Player.STATE_ENDED -> activePlayer.seekToDefaultPosition()
+                    }
                     activePlayer.play()
                     "Следующий трек"
                 }
@@ -382,7 +397,10 @@ internal fun GlitchikGdShell(
                     val hadPrevious = activePlayer.hasPreviousMediaItem()
                     if (hadPrevious) onPrevious()
                     else activePlayer.seekTo(0L)
-                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    when (activePlayer.playbackState) {
+                        Player.STATE_IDLE -> activePlayer.prepare()
+                        Player.STATE_ENDED -> activePlayer.seekToDefaultPosition()
+                    }
                     activePlayer.play()
                     if (hadPrevious) "Предыдущий трек"
                     else "Начало текущего трека"
