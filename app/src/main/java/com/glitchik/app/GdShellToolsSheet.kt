@@ -24,6 +24,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,8 +74,11 @@ fun GdShellToolsSheet(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val aiStore = remember(context) { AiProviderStore(context.applicationContext) }
-    var aiConfig by remember(aiStore) {
-        mutableStateOf(runCatching { aiStore.load() }.getOrNull())
+    var aiConfig by remember(aiStore) { mutableStateOf<AiProviderConfig?>(null) }
+    LaunchedEffect(aiStore) {
+        aiConfig = withContext(Dispatchers.IO) {
+            runCatching { aiStore.load() }.getOrNull()
+        }
     }
     var activeTabIndex by rememberSaveable {
         mutableStateOf(GdExtraModule.UI_BUILDER.ordinal)
