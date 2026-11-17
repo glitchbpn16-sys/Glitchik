@@ -37,7 +37,7 @@ data class AiProviderPreset(
 
 object AiProviderCatalog {
     val presets = listOf(
-        AiProviderPreset("OpenAI", "https://api.openai.com/v1", "gpt-4.1-mini"),
+        AiProviderPreset("OpenAI", "https://api.openai.com/v1", "gpt-6-luna"),
         AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini"),
         AiProviderPreset("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
         AiProviderPreset("Together AI", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
@@ -52,8 +52,8 @@ object AiProviderCatalog {
         AiProviderPreset("SiliconFlow", "https://api.siliconflow.com/v1", "Qwen/Qwen2.5-72B-Instruct"),
         AiProviderPreset("Novita AI", "https://api.novita.ai/v3/openai", "meta-llama/llama-3.1-70b-instruct"),
         AiProviderPreset("Hugging Face Router", "https://router.huggingface.co/v1", "meta-llama/Llama-3.3-70B-Instruct"),
-        AiProviderPreset("Anthropic", "https://api.anthropic.com", "claude-3-7-sonnet-latest", AiProtocol.ANTHROPIC),
-        AiProviderPreset("Google Gemini", "https://generativelanguage.googleapis.com", "gemini-2.5-flash", AiProtocol.GEMINI),
+        AiProviderPreset("Anthropic", "https://api.anthropic.com", "claude-sonnet-5-5", AiProtocol.ANTHROPIC),
+        AiProviderPreset("Google Gemini", "https://generativelanguage.googleapis.com", "gemini-3.8-flash", AiProtocol.GEMINI),
         AiProviderPreset("Ollama (локально)", "http://127.0.0.1:11434/v1", "qwen2.5:7b", needsKey = false),
         AiProviderPreset("LM Studio (локально)", "http://127.0.0.1:1234/v1", "local-model", needsKey = false),
         AiProviderPreset("Свой OpenAI-compatible", "", "", needsKey = false),
@@ -153,6 +153,48 @@ class AiProviderClient(private val config: AiProviderConfig) {
         }
     }
 
+    /**
+     * Fetch model IDs from the provider's standard model-list endpoint.
+     * This is discovery only; the user still chooses which model to save.
+     */
+    fun listModels(): List<String> {
+        val root = config.baseUrl.trimEnd('/')
+        val response = when (config.protocol) {
+            AiProtocol.OPENAI_COMPATIBLE -> {
+                val endpoint = if (root.endsWith("/models")) root else "$root/models"
+                requestGet(endpoint, mapOf("Authorization" to "Bearer ${config.apiKey}"))
+            }
+            AiProtocol.ANTHROPIC -> {
+                val endpoint = when {
+                    root.endsWith("/v1/models") -> root
+                    root.endsWith("/v1") -> "$root/models"
+                    else -> "$root/v1/models"
+                }
+                requestGet(endpoint, mapOf(
+                    "x-api-key" to config.apiKey,
+                    "anthropic-version" to "2023-06-01"
+                ))
+            }
+            AiProtocol.GEMINI -> {
+                val endpoint = if (root.endsWith("/models")) root else "$root/v1beta/models"
+                val url = if (config.apiKey.isBlank()) endpoint
+                    else endpoint + "?key=" + java.net.URLEncoder.encode(config.apiKey, "UTF-8")
+                requestGet(url, emptyMap())
+            }
+        }
+
+        val arrayName = if (config.protocol == AiProtocol.GEMINI) "models" else "data"
+        val rows = response.optJSONArray(arrayName) ?: JSONArray()
+        return (0 until rows.length()).mapNotNull { index ->
+            val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            val id = when (config.protocol) {
+                AiProtocol.GEMINI -> row.optString("name").removePrefix("models/")
+                else -> row.optString("id")
+            }
+            id.takeIf { it.isNotBlank() && it != "null" }
+        }.distinct().sorted()
+    }
+
     private fun openAiCompatible(prompt: String, system: String): String {
         val root = config.baseUrl.trimEnd('/')
         val endpoint = if (root.endsWith("/chat/completions")) root else "$root/chat/completions"
@@ -161,7 +203,12 @@ class AiProviderClient(private val config: AiProviderConfig) {
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", prompt)))
-            .put("temperature", 0.4)
+        // GPT-6 Chat Completions rejects sampling parameters when reasoning is enabled.
+        if (config.model.startsWith("gpt-6")) {
+            body.put("reasoning_effort", "none")
+        } else {
+            body.put("temperature", 0.4)
+        }
         val response = request(endpoint, body, mapOf("Authorization" to "Bearer ${config.apiKey}"))
         return response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             ?.optString("content")?.takeIf { it.isNotBlank() }
@@ -206,31 +253,99 @@ class AiProviderClient(private val config: AiProviderConfig) {
             .ifBlank { throw IllegalStateException("Gemini не вернул текст ответа") }
     }
 
-    private fun request(endpoint: String, body: JSONObject, headers: Map<String, String>): JSONObject {
+    private fun request(
+        endpoint: String,
+        body: JSONObject,
+        headers: Map<String, String>
+    ): JSONObject = performRequest("POST", endpoint, body, headers)
+
+    private fun requestGet(
+        endpoint: String,
+        headers: Map<String, String>
+    ): JSONObject = performRequest("GET", endpoint, null, headers)
+
+    private fun performRequest(
+        method: String,
+        endpoint: String,
+        body: JSONObject?,
+        headers: Map<String, String>
+    ): JSONObject {
         val url = URL(endpoint)
-        require(url.protocol == "https" || url.host == "localhost" || url.host == "127.0.0.1" || url.host == "::1") {
-            "Для удалённых AI-провайдеров требуется HTTPS"
+        val uri = url.toURI()
+        val host = uri.host.orEmpty().removePrefix("[").removeSuffix("]")
+        val localHost = host.equals("localhost", ignoreCase = true) ||
+            host == "127.0.0.1" || host == "::1"
+        require(uri.userInfo == null && uri.fragment == null) {
+            "URL провайдера не должна содержать логин, пароль или fragment"
         }
+        require(uri.scheme.equals("https", ignoreCase = true) ||
+            (uri.scheme.equals("http", ignoreCase = true) && localHost)
+        ) {
+            "Для удалённых AI-провайдеров требуется HTTPS; HTTP разрешён только для loopback"
+        }
+        require(host.isNotBlank()) { "Не указан адрес AI-провайдера" }
+
         val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
+            requestMethod = method
             connectTimeout = 15_000
             readTimeout = 90_000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            headers.forEach { (name, value) -> if (value.isNotBlank()) setRequestProperty(name, value) }
+            instanceFollowRedirects = false
+            useCaches = false
+            doOutput = body != null
+            setRequestProperty("Accept", "application/json")
+            if (body != null) setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            headers.forEach { (name, value) ->
+                if (value.isNotBlank()) setRequestProperty(name, value)
+            }
         }
         try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
+            if (body != null) {
+                connection.outputStream.use {
+                    it.write(body.toString().toByteArray(StandardCharsets.UTF_8))
+                }
+            }
             val status = connection.responseCode
+            if (status in 300..399) {
+                throw IllegalStateException(
+                    "AI API вернул перенаправление HTTP $status. Укажи конечный HTTPS endpoint."
+                )
+            }
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val text = readBoundedResponse(stream)
             if (status !in 200..299) {
-                val message = runCatching { JSONObject(text).optJSONObject("error")?.optString("message") }.getOrNull()
-                throw IllegalStateException("AI API HTTP $status: ${message?.takeIf { it.isNotBlank() } ?: text.take(600)}")
+                val message = runCatching {
+                    JSONObject(text).optJSONObject("error")?.optString("message")
+                }.getOrNull()
+                throw IllegalStateException(
+                    "AI API HTTP $status: ${message?.takeIf { it.isNotBlank() } ?: text.take(600)}"
+                )
             }
             return JSONObject(text)
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun readBoundedResponse(stream: java.io.InputStream?): String {
+        if (stream == null) return ""
+        return stream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
+            val result = StringBuilder()
+            val buffer = CharArray(8_192)
+            var total = 0
+            while (true) {
+                val count = reader.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_RESPONSE_CHARS) {
+                    "Ответ AI-провайдера превысил допустимый размер 1 МБ"
+                }
+                result.append(buffer, 0, count)
+            }
+            result.toString()
+        }
+    }
+
+    private companion object {
+        const val MAX_RESPONSE_CHARS = 1_048_576
     }
 }
