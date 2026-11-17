@@ -126,23 +126,36 @@ interface AiProviderAdapter {
 object AiProviderAdapterRegistry {
     private val adapters = java.util.concurrent.CopyOnWriteArrayList<AiProviderAdapter>()
 
+    private const val BUILTIN_PROTOCOL_ID = "builtin-standard-protocols"
+
     init {
         adapters += object : AiProviderAdapter {
-            override val protocolId = "builtin-standard-protocols"
+            override val protocolId = BUILTIN_PROTOCOL_ID
             override fun supports(config: AiProviderConfig) = true
             override fun complete(config: AiProviderConfig, prompt: String, system: String) =
                 AiProviderClient(config).completeBuiltIn(prompt, system)
         }
     }
 
+    /**
+     * Register only trusted adapters compiled into the app.
+     * Arbitrary downloaded code and executable plugins are never loaded.
+     */
     fun register(adapter: AiProviderAdapter) {
+        require(adapter.protocolId.isNotBlank()) { "У адаптера должен быть ID протокола" }
+        require(adapter.protocolId != BUILTIN_PROTOCOL_ID) {
+            "Нельзя заменить встроенный адаптер стандартных AI-протоколов"
+        }
         adapters.removeAll { it.protocolId == adapter.protocolId }
         adapters.add(0, adapter)
     }
 
     fun unregister(protocolId: String) {
-        adapters.removeAll { it.protocolId == protocolId && it.protocolId != "builtin-standard-protocols" }
+        if (protocolId == BUILTIN_PROTOCOL_ID) return
+        adapters.removeAll { it.protocolId == protocolId }
     }
+
+    fun registeredProtocolIds(): List<String> = adapters.map { it.protocolId }.distinct()
 
     fun complete(config: AiProviderConfig, prompt: String, system: String): String {
         val adapter = adapters.firstOrNull { it.supports(config) }
