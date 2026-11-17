@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ enum class GdExtraModule(val title: String) {
  * Shared tools surface for GdShell. UI Builder settings are saved by MainActivity.
  * AI Hub and AI Operator share the same encrypted provider configuration.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GdShellToolsSheet(
     uiBuilderConfig: UiBuilderConfig,
