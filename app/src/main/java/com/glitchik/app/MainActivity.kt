@@ -690,6 +690,7 @@ class MainActivity : ComponentActivity() {
                 onYouTubeAuthorize = ::authorizeYouTube,
                 onYouTubeSearch = ::searchYouTube,
                 onPeerTubeSearch = ::searchPeerTube,
+                onPeerTubePlay = ::playPeerTubeVideo,
                 onSponsorBlockLookup = ::lookupSponsorBlock,
                 onOpenExternalUrl = ::openExternalUrl,
                 onAudiusTrackPlay = ::playAudiusTrack,
@@ -1139,6 +1140,27 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun playPeerTubeVideo(video: PeerTubeVideo) {
+        val streamUrl = video.streamUrl
+        if (streamUrl.isNullOrBlank()) {
+            Toast.makeText(this, "Инстанс не предоставил прямой HTTPS-файл. Открываю страницу PeerTube.", Toast.LENGTH_LONG).show()
+            openExternalUrl(video.watchUrl)
+            return
+        }
+        val uri = runCatching { Uri.parse(streamUrl) }.getOrNull()
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
+            Toast.makeText(this, "PeerTube вернул недопустимый адрес потока", Toast.LENGTH_LONG).show()
+            return
+        }
+        playRemoteStream(
+            streamUrl = uri.toString(),
+            title = video.title,
+            artist = video.instanceUrl,
+            album = video.licence.takeIf { it.isNotBlank() }?.let { "PeerTube · $it" } ?: "PeerTube",
+            artworkUrl = null
+        )
     }
 
     private fun lookupSponsorBlock(input: String) {
@@ -1869,6 +1891,7 @@ private fun GlitchikApp(
     onYouTubeAuthorize: () -> Unit,
     onYouTubeSearch: (String, String) -> Unit,
     onPeerTubeSearch: (String, String) -> Unit,
+    onPeerTubePlay: (PeerTubeVideo) -> Unit,
     onSponsorBlockLookup: (String) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
     onAudiusTrackPlay: (AudiusTrackResult) -> Unit,
@@ -2217,6 +2240,8 @@ private fun GlitchikApp(
                             onYouTubeAuthorize = onYouTubeAuthorize,
                             onYouTubeSearch = onYouTubeSearch,
                             onPeerTubeSearch = onPeerTubeSearch,
+            onPeerTubePlay = onPeerTubePlay,
+                            onPeerTubePlay = onPeerTubePlay,
                             onSponsorBlockLookup = onSponsorBlockLookup,
                             onOpenExternalUrl = onOpenExternalUrl,
                             onOpenGdDesign = onOpenGdDesign
@@ -3946,6 +3971,7 @@ private fun SettingsScreen(
     onYouTubeAuthorize: () -> Unit,
     onYouTubeSearch: (String, String) -> Unit,
     onPeerTubeSearch: (String, String) -> Unit,
+    onPeerTubePlay: (PeerTubeVideo) -> Unit,
     onSponsorBlockLookup: (String) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
     onOpenGdDesign: () -> Unit
@@ -4152,6 +4178,7 @@ private fun ServiceIntegrationsPanel(
     onYouTubeAuthorize: () -> Unit,
     onYouTubeSearch: (String, String) -> Unit,
     onPeerTubeSearch: (String, String) -> Unit,
+    onPeerTubePlay: (PeerTubeVideo) -> Unit,
     onSponsorBlockLookup: (String) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
@@ -4391,6 +4418,9 @@ private fun ServiceIntegrationsPanel(
                         Text("Лицензия: ${video.licence.ifBlank { "не указана" }}", color = colors.muted, fontSize = 10.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { onOpenExternalUrl(video.watchUrl) }) { Text("Открыть") }
+                            if (!video.streamUrl.isNullOrBlank()) {
+                                TextButton(onClick = { onPeerTubePlay(video) }) { Text("Слушать в Глитчике") }
+                            }
                             video.downloadUrl?.takeIf { it.isNotBlank() }?.let { fileUrl ->
                                 TextButton(
                                     onClick = { onDownloadUrl(fileUrl, peerTubeWifiOnly) },
