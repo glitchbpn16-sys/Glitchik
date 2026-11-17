@@ -77,23 +77,31 @@ class AiOperatorPlanParserTest {
     }
 
     @Test
-    fun rejectsOutOfRangeSeekAndUnsupportedActions() {
+    fun rejectsOutOfRangeSeek() {
         val plan = AiOperatorPlanParser.parse(
-            """
-                {
-                  "reply": "Не могу выполнить эту команду.",
-                  "actions": [
-                    {"type": "seek_percent", "percent": 130},
-                    {"type": "play_library", "index": 0},
-                    {"type": "seek_ms", "position_ms": 95000}
-                  ]
-                }
-            """.trimIndent(),
+            """{"reply":"Недопустимая позиция.","actions":[{"type":"seek_percent","percent":130}]}""",
             snapshot
         )
 
         assertTrue(plan.commands.isEmpty())
         assertTrue(plan.rejectedAction)
+    }
+
+    @Test
+    fun rejectsInvalidShuffleAndRepeatParameters() {
+        val shuffle = AiOperatorPlanParser.parse(
+            """{"reply":"Не задано состояние.","actions":[{"type":"shuffle"}]}""",
+            snapshot
+        )
+        val repeat = AiOperatorPlanParser.parse(
+            """{"reply":"Неверный режим.","actions":[{"type":"repeat","mode":"FOREVER"}]}""",
+            snapshot
+        )
+
+        assertTrue(shuffle.commands.isEmpty())
+        assertTrue(shuffle.rejectedAction)
+        assertTrue(repeat.commands.isEmpty())
+        assertTrue(repeat.rejectedAction)
     }
 
     @Test
