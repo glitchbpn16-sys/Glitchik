@@ -174,17 +174,19 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val root = config.baseUrl.trimEnd('/')
         val response = when (config.protocol) {
             AiProtocol.OPENAI_COMPATIBLE -> {
-                val endpoint = if (root.endsWith("/models")) root else "$root/models"
+                val base = root.removeSuffix("/chat/completions").removeSuffix("/completions")
+                val endpoint = if (base.endsWith("/models")) base else "$base/models"
                 val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
                     ?.let { mapOf("Authorization" to "Bearer $it") }
                     ?: emptyMap()
                 requestGet(endpoint, authHeaders)
             }
             AiProtocol.ANTHROPIC -> {
+                val base = root.removeSuffix("/v1/messages").removeSuffix("/messages")
                 val endpoint = when {
-                    root.endsWith("/v1/models") -> root
-                    root.endsWith("/v1") -> "$root/models"
-                    else -> "$root/v1/models"
+                    base.endsWith("/v1/models") -> base
+                    base.endsWith("/v1") -> "$base/models"
+                    else -> "$base/v1/models"
                 }
                 requestGet(endpoint, mapOf(
                     "x-api-key" to config.apiKey,
@@ -192,11 +194,13 @@ class AiProviderClient(private val config: AiProviderConfig) {
                 ))
             }
             AiProtocol.GEMINI -> {
+                val base = root.substringBefore(":generateContent")
                 val endpoint = when {
-                    root.endsWith("/v1beta/models") -> root
-                    root.endsWith("/v1beta") -> "$root/models"
-                    root.endsWith("/models") -> root
-                    else -> "$root/v1beta/models"
+                    base.contains("/v1beta/models/") -> base.substringBefore("/models/") + "/models"
+                    base.endsWith("/v1beta/models") -> base
+                    base.endsWith("/v1beta") -> "$base/models"
+                    base.endsWith("/models") -> base
+                    else -> "$base/v1beta/models"
                 }
                 val keyHeaders = config.apiKey.takeIf { it.isNotBlank() }
                     ?.let { mapOf("x-goog-api-key" to it) }
