@@ -37,7 +37,8 @@ data class AiOperatorCommand(
 
 data class AiOperatorPlan(
     val reply: String,
-    val commands: List<AiOperatorCommand>
+    val commands: List<AiOperatorCommand>,
+    val rejectedAction: Boolean = false
 )
 
 /**
@@ -61,24 +62,32 @@ object AiOperatorPlanParser {
         val source = root.optJSONArray("actions") ?: JSONArray()
         val result = ArrayList<AiOperatorCommand>(1)
 
-        // One user instruction should result in one playback action.
-        val item = source.optJSONObject(0)
-        if (item != null) {
-            val type = item.optString("type").lowercase()
-            if (type in allowed) {
-                val command = AiOperatorCommand(
-                    type = type,
-                    positionMs = item.optLong("position_ms", -1L),
-                    deltaMs = item.optLong("delta_ms", 0L),
-                    percent = item.optDouble("percent", -1.0).toFloat(),
-                    enabled = if (item.has("enabled")) item.optBoolean("enabled") else null,
-                    mode = item.optString("mode").uppercase()
-                )
-                if (isValid(command, snapshot)) result += command
+        // One instruction must never partially execute a multi-action plan.
+        var rejectedAction = source.length() > 1
+        if (source.length() == 1) {
+            val item = source.optJSONObject(0)
+            if (item == null) {
+                rejectedAction = true
+            } else {
+                val type = item.optString("type").lowercase()
+                if (type !in allowed) {
+                    rejectedAction = true
+                } else {
+                    val command = AiOperatorCommand(
+                        type = type,
+                        positionMs = item.optLong("position_ms", -1L),
+                        deltaMs = item.optLong("delta_ms", 0L),
+                        percent = item.optDouble("percent", -1.0).toFloat(),
+                        enabled = if (item.has("enabled")) item.optBoolean("enabled") else null,
+                        mode = item.optString("mode").uppercase()
+                    )
+                    if (isValid(command, snapshot)) result += command
+                    else rejectedAction = true
+                }
             }
         }
 
-        return AiOperatorPlan(reply, result)
+        return AiOperatorPlan(reply, result, rejectedAction)
     }
 
     private fun isValid(
