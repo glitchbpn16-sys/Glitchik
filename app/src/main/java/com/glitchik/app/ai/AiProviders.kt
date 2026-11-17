@@ -73,13 +73,22 @@ class AiProviderStore(context: Context) {
     private val vault = OAuthTokenVault(context.applicationContext)
     fun load(): AiProviderConfig? {
         val json = vault.read(STORE_KEY) ?: return null
-        val protocol = runCatching {
+        val baseUrl = json.optString("base_url")
+        val model = json.optString("model")
+        val storedProtocol = runCatching {
             AiProtocol.valueOf(json.optString("protocol", AiProtocol.OPENAI_COMPATIBLE.name))
         }.getOrDefault(AiProtocol.OPENAI_COMPATIBLE)
+        // Older app builds stored GPT-6 as OpenAI-compatible Chat Completions.
+        // Migrate those saved connections to the native Responses API.
+        val protocol = if (
+            storedProtocol == AiProtocol.OPENAI_COMPATIBLE &&
+            model.startsWith("gpt-6", ignoreCase = true) &&
+            baseUrl.contains("api.openai.com", ignoreCase = true)
+        ) AiProtocol.OPENAI_RESPONSES else storedProtocol
         return AiProviderConfig(
             name = json.optString("name"),
-            baseUrl = json.optString("base_url"),
-            model = json.optString("model"),
+            baseUrl = baseUrl,
+            model = model,
             apiKey = json.optString("api_key"),
             protocol = protocol
         ).takeIf { it.baseUrl.isNotBlank() && it.model.isNotBlank() }
