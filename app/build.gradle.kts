@@ -54,5 +54,6 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20260814")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
