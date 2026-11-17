@@ -126,7 +126,7 @@ fun AiOperatorPanel(
     ) {
         Text("Glitchik AI · Управление плеером", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Напиши или произнеси команду: «Включи», «Пауза», «Следующий трек», «Перемотай на 1:20», «На 30 секунд вперёд», «На 10 секунд назад», «Начни сначала», «Повтор этой песни», «Выключи Shuffle».",
+            "Напиши или произнеси команду: «Включи», «Пауза», «Останови», «Следующий трек», «Предыдущий трек», «Перемотай на 1:20», «На 30 секунд вперёд», «На 10 секунд назад», «Начни сначала».",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -152,11 +152,6 @@ fun AiOperatorPanel(
                         } else null
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "Shuffle: ${if (snapshot.shuffle) "вкл." else "выкл."} · Repeat: ${snapshot.repeatMode}",
-                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -221,9 +216,7 @@ fun AiOperatorPanel(
                                         seek_ms с position_ms (абсолютное время от начала трека),
                                         seek_percent с percent (0..100),
                                         seek_relative_ms с delta_ms (положительное число — вперёд, отрицательное — назад),
-                                        restart,
-                                        shuffle с enabled boolean,
-                                        repeat с mode OFF, ALL или ONE.
+                                        restart.
                                         Примеры:
                                         «Пауза» -> pause.
                                         «Продолжи» -> play.
