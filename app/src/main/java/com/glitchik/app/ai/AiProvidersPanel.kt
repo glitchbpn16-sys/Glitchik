@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 
 /**
  * Provider-agnostic AI connection panel. It stores user-provided credentials
@@ -95,6 +96,7 @@ fun AiProvidersPanel() {
         OutlinedTextField(
             value = apiKey, onValueChange = { apiKey = it },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
             label = { Text("API key (хранится зашифрованно)") }
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
