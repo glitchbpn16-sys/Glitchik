@@ -331,7 +331,9 @@ internal fun GlitchikGdShell(
         currentArtist = currentTrack?.artist,
         positionMs = positionSnapshot,
         durationMs = duration,
-        playbackToken = currentUri ?: player?.currentMediaItem?.mediaId
+        playbackToken = currentUri
+            ?: player?.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }
+            ?: currentTrack?.id
     )
 
     val executeOperatorCommand: (AiOperatorCommand) -> String = { command ->
