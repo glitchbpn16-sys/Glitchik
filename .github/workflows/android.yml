@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, master, build/glitchik-0.7.0 ]
+    branches: [ main, master, build/glitchik-0.7.0, feature/ui-builder-clean-room ]
   pull_request:
   workflow_dispatch:
 
@@ -15,9 +15,11 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Test and build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -25,15 +27,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Install Android SDK 37
+      - name: Install stable Android SDK 37
         run: |
           yes | sdkmanager --licenses
-          sdkmanager --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
-          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
-            ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
-          fi
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
@@ -41,12 +38,60 @@ jobs:
         run: |
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
+          test -f app/src/main/java/com/glitchik/app/providers/ProviderSearchCoordinator.kt
           test -f app/src/main/AndroidManifest.xml
+      - name: Run unit tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+      - name: Run Android lint
+        run: gradle --no-daemon --stacktrace :app:lintDebug
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Upload verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glitchik-verification-reports
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Glitchik-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  publish-preview:
+    name: Publish UI Builder preview release
+    needs: build
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/feature/ui-builder-clean-room'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glitchik-debug-apk
+          path: dist
+      - name: Create or update GitHub prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="glitchik-0.19.0-preview"
+          APK="dist/Glitchik-UI-Builder-debug.apk"
+          test -s "dist/app-debug.apk"
+          cp "dist/app-debug.apk" "$APK"
+          NOTES="Preview build of Glitchik 0.19.0 from feature/ui-builder-clean-room. Includes Audius catalog streaming and Radio Browser HTTPS stations. Debug APK for device testing; not production-signed."
+          if gh release view "$TAG" --repo "glitchbpn16-sys/Glitchik" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber --repo "glitchbpn16-sys/Glitchik"
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Glitchik 0.19.0 Preview" \
+              --notes "$NOTES" \
+              --prerelease \
+              --target "$GITHUB_SHA" \
+              --repo "glitchbpn16-sys/Glitchik"
+          fi

@@ -12,12 +12,24 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.glitchik.app.extractor.ExtractorPluginRegistry
+import com.glitchik.app.extractor.OpenCatalogExtractorPlugins
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
+import com.glitchik.app.storage.GlitchikDatabase
+import com.glitchik.app.storage.PlaybackQueueEntity
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,7 +42,19 @@ import org.json.JSONObject
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private var cacheManager: CacheManager? = null
+    internal val playerEventBus = PlayerEventBus()
+    private lateinit var extractorPlugins: ExtractorPluginRegistry
+    private val sponsorBlockSkipController = SponsorBlockSkipController()
     private var mediaSession: MediaSession? = null
+    private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val persistenceMutex = Mutex()
+    private val database by lazy { GlitchikDatabase.get(applicationContext) }
+    @Volatile
+    private var lastQueueSnapshotJson: String = "[]"
+    private var queueRestoreFinished = false
+    private var applyingRestoredQueue = false
+    private var userChangedQueueDuringRestore = false
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettings: EqualizerSettingsStore
     private var equalizer: Equalizer? = null
@@ -43,6 +67,20 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val persistenceHandler = Handler(Looper.getMainLooper())
+    private val sponsorSkipHandler = Handler(Looper.getMainLooper())
+    private val sponsorSkipRunnable = object : Runnable {
+        override fun run() {
+            val activePlayer = player ?: return
+            val seekTarget = sponsorBlockSkipController.targetAt(activePlayer.currentPosition)
+            if (seekTarget != null) {
+                activePlayer.seekTo(seekTarget)
+                publishPlayerEvent(PlayerEventType.SKIP)
+            }
+            if (activePlayer.isPlaying && sponsorBlockSkipController.hasSegments) {
+                sponsorSkipHandler.postDelayed(this, SPONSOR_POLL_INTERVAL_MS)
+            }
+        }
+    }
     private val persistenceRunnable = object : Runnable {
         override fun run() {
             persistPlaybackPosition()
@@ -54,16 +92,36 @@ class PlaybackService : MediaSessionService() {
 
     private val persistenceListener = object : Player.Listener {
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-            persistPlaybackState()
+            persistOrTrackQueueChange()
+            scheduleNextCachePreload()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_BUFFERING) {
+                publishPlayerEvent(PlayerEventType.BUFFERING)
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             persistPlaybackState()
             if (player?.isPlaying == true) recordCurrentTrack()
+            sponsorBlockSkipController.setFromJson(
+                mediaItem?.mediaMetadata?.extras?.getString(SponsorBlockSkipController.EXTRA_SEGMENTS_JSON)
+            )
+            refreshSponsorSkipTicker()
+            scheduleNextCachePreload()
+            publishPlayerEvent(PlayerEventType.TRACK_CHANGE)
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                publishPlayerEvent(PlayerEventType.SKIP)
+            }
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             connectEqualizerToSession(audioSessionId)
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            publishPlayerEvent(if (playWhenReady) PlayerEventType.PLAY else PlayerEventType.PAUSE)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -76,6 +134,8 @@ class PlaybackService : MediaSessionService() {
             if (isPlaying) {
                 persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
             }
+            refreshSponsorSkipTicker()
+            if (isPlaying) scheduleNextCachePreload() else cacheManager?.cancelPreload()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -101,10 +161,15 @@ class PlaybackService : MediaSessionService() {
         equalizerSettings = EqualizerSettingsStore(applicationContext)
         equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
+        val activeCacheManager = CacheManager(applicationContext)
+        cacheManager = activeCacheManager
+        extractorPlugins = OpenCatalogExtractorPlugins.createRegistry()
         val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(activeCacheManager.cacheDataSourceFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
+                setPreloadConfiguration(activeCacheManager.preloadConfiguration)
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
@@ -119,6 +184,7 @@ class PlaybackService : MediaSessionService() {
         exoPlayer.addListener(persistenceListener)
         connectEqualizerToSession(exoPlayer.audioSessionId)
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        eventBus = playerEventBus
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -130,7 +196,12 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
-        persistPlaybackState()
+        sponsorSkipHandler.removeCallbacks(sponsorSkipRunnable)
+        sponsorBlockSkipController.clear()
+        cacheManager?.cancelPreload()
+        if (queueRestoreFinished || userChangedQueueDuringRestore) {
+            persistPlaybackState()
+        }
         releaseEqualizer()
         equalizerSettings.publishStatus("Включи музыку, чтобы подключить системный эквалайзер", available = false)
         equalizerSettings.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
@@ -139,6 +210,9 @@ class PlaybackService : MediaSessionService() {
         mediaSession = null
         player?.release()
         player = null
+        cacheManager?.close()
+        cacheManager = null
+        eventBus = null
         super.onDestroy()
     }
 
@@ -253,95 +327,136 @@ class PlaybackService : MediaSessionService() {
         equalizer = null
     }
 
+    /**
+     * Do not let a slow Room restore overwrite a queue the user has already
+     * changed from the connected Activity. The first timeline change is enough
+     * to mark the in-memory player state as authoritative.
+     */
+    private fun persistOrTrackQueueChange() {
+        if (applyingRestoredQueue) return
+        if (!queueRestoreFinished) {
+            userChangedQueueDuringRestore = true
+        } else {
+            persistPlaybackState()
+        }
+    }
+
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
         val uri = item.localConfiguration?.uri ?: return
-        historyStore.record(
-            PlayedTrack(
-                uri = uri.toString(),
-                title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
-                    ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл",
-                artist = item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }
-                    ?: "Локальный файл",
-                album = item.mediaMetadata.albumTitle?.toString(),
-                artworkUri = item.mediaMetadata.artworkUri?.toString(),
-                playedAt = System.currentTimeMillis()
-            )
+        val playedTrack = PlayedTrack(
+            uri = uri.toString(),
+            title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Аудиофайл",
+            artist = item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }
+                ?: "Локальный файл",
+            album = item.mediaMetadata.albumTitle?.toString(),
+            artworkUri = item.mediaMetadata.artworkUri?.toString(),
+            playedAt = System.currentTimeMillis()
         )
+        persistenceScope.launch {
+            runCatching { historyStore.record(playedTrack) }
+        }
     }
 
     private fun restorePlaybackState(target: ExoPlayer) {
-        val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-        val serialized = preferences.getString(KEY_QUEUE, null) ?: return
-
-        val restoredItems = runCatching {
-            val json = JSONArray(serialized)
-            buildList {
-                for (index in 0 until json.length()) {
-                    val entry = json.optJSONObject(index) ?: continue
-                    val uriText = entry.optString(FIELD_URI).takeIf { it.isNotBlank() } ?: continue
-                    val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: continue
-                    val title = entry.optString(FIELD_TITLE).ifBlank { uri.lastPathSegment ?: "Аудиофайл" }
-                    val artist = entry.optString(FIELD_ARTIST).ifBlank { "Локальный файл" }
-                    val album = entry.optString(FIELD_ALBUM).takeIf { it.isNotBlank() }
-                    val artwork = entry.optString(FIELD_ARTWORK).takeIf { it.isNotBlank() }?.let(Uri::parse)
-                    add(
-                        MediaItem.Builder()
-                            .setMediaId(uri.toString())
-                            .setUri(uri)
-                            .setMediaMetadata(
-                                MediaMetadata.Builder()
-                                    .setTitle(title)
-                                    .setArtist(artist)
-                                    .setAlbumTitle(album)
-                                    .setArtworkUri(artwork)
+        persistenceScope.launch {
+            runCatching {
+                database.importLegacyData(applicationContext)
+                val saved = database.playbackQueue().get()
+                if (saved == null) {
+                    withContext(Dispatchers.Main.immediate) {
+                        queueRestoreFinished = true
+                        if (userChangedQueueDuringRestore) persistPlaybackState()
+                    }
+                    return@launch
+                }
+                val restoredItems = runCatching {
+                    val json = JSONArray(saved.itemsJson)
+                    buildList {
+                        for (index in 0 until json.length()) {
+                            val entry = json.optJSONObject(index) ?: continue
+                            val uriText = entry.optString(FIELD_URI).takeIf { it.isNotBlank() } ?: continue
+                            val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: continue
+                            val title = entry.optString(FIELD_TITLE).ifBlank { uri.lastPathSegment ?: "Аудиофайл" }
+                            val artist = entry.optString(FIELD_ARTIST).ifBlank { "Локальный файл" }
+                            val album = entry.optString(FIELD_ALBUM).takeIf { it.isNotBlank() }
+                            val artwork = entry.optString(FIELD_ARTWORK).takeIf { it.isNotBlank() }?.let(Uri::parse)
+                            add(
+                                MediaItem.Builder()
+                                    .setMediaId(uri.toString())
+                                    .setUri(uri)
+                                    .setMediaMetadata(
+                                        MediaMetadata.Builder()
+                                            .setTitle(title)
+                                            .setArtist(artist)
+                                            .setAlbumTitle(album)
+                                            .setArtworkUri(artwork)
+                                            .build()
+                                    )
                                     .build()
                             )
-                            .build()
-                    )
+                        }
+                    }
+                }.getOrElse { emptyList() }
+
+                lastQueueSnapshotJson = saved.itemsJson
+                if (restoredItems.isEmpty()) {
+                    withContext(Dispatchers.Main.immediate) {
+                        queueRestoreFinished = true
+                        if (userChangedQueueDuringRestore) persistPlaybackState()
+                    }
+                    return@launch
+                }
+
+                val startIndex = saved.currentIndex.coerceIn(0, restoredItems.lastIndex)
+                val startPosition = saved.positionMs.coerceAtLeast(0L)
+                val repeatMode = saved.repeatMode.takeIf {
+                    it == Player.REPEAT_MODE_OFF ||
+                        it == Player.REPEAT_MODE_ONE ||
+                        it == Player.REPEAT_MODE_ALL
+                } ?: Player.REPEAT_MODE_OFF
+
+                withContext(Dispatchers.Main.immediate) {
+                    if (player !== target) {
+                        queueRestoreFinished = true
+                        return@withContext
+                    }
+                    if (userChangedQueueDuringRestore) {
+                        queueRestoreFinished = true
+                        persistPlaybackState()
+                        return@withContext
+                    }
+                    applyingRestoredQueue = true
+                    target.shuffleModeEnabled = saved.shuffleEnabled
+                    target.repeatMode = repeatMode
+                    target.setMediaItems(restoredItems, startIndex, startPosition)
+                    target.prepare()
+                    applyingRestoredQueue = false
+                    queueRestoreFinished = true
+                }
+            }.onFailure {
+                withContext(Dispatchers.Main.immediate) {
+                    queueRestoreFinished = true
+                    if (userChangedQueueDuringRestore) persistPlaybackState()
                 }
             }
-        }.getOrElse { emptyList() }
-
-        if (restoredItems.isEmpty()) {
-            preferences.edit().remove(KEY_QUEUE).apply()
-            return
         }
-
-        val startIndex = preferences.getInt(KEY_CURRENT_INDEX, 0)
-            .coerceIn(0, restoredItems.lastIndex)
-        val startPosition = preferences.getLong(KEY_POSITION_MS, 0L).coerceAtLeast(0L)
-        val repeatMode = preferences.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
-            .takeIf {
-                it == Player.REPEAT_MODE_OFF ||
-                    it == Player.REPEAT_MODE_ONE ||
-                    it == Player.REPEAT_MODE_ALL
-            } ?: Player.REPEAT_MODE_OFF
-
-        target.shuffleModeEnabled = preferences.getBoolean(KEY_SHUFFLE, false)
-        target.repeatMode = repeatMode
-        target.setMediaItems(restoredItems, startIndex, startPosition)
-        target.prepare()
     }
 
     /**
-     * During playback only the moving position is checkpointed. The serialized queue
-     * is written on structural/player events, not rebuilt every few seconds.
+     * During playback only the moving position is checkpointed. The queue JSON
+     * is rebuilt only on structural/player events, preserving the original
+     * battery-saving behavior while storing snapshots in Room.
      */
     private fun persistPlaybackPosition() {
         val activePlayer = player ?: return
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
-            .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
-            .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
-            .apply()
+        savePlaybackSnapshot(lastQueueSnapshotJson, activePlayer)
     }
 
     private fun persistPlaybackState() {
         val activePlayer = player ?: return
-        val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
         val queue = JSONArray()
 
         for (index in 0 until activePlayer.mediaItemCount) {
@@ -357,33 +472,74 @@ class PlaybackService : MediaSessionService() {
             )
         }
 
-        val editor = preferences.edit()
-            .putString(KEY_QUEUE, queue.toString())
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
-            .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
-            .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
-
-        if (queue.length() == 0) {
-            editor.putInt(KEY_CURRENT_INDEX, 0).putLong(KEY_POSITION_MS, 0L)
-        }
-        editor.apply()
+        lastQueueSnapshotJson = queue.toString()
+        savePlaybackSnapshot(lastQueueSnapshotJson, activePlayer)
     }
 
-    private companion object {
-        const val PREFERENCES_NAME = "glitchik_playback_state"
-        const val KEY_QUEUE = "queue_json"
-        const val KEY_CURRENT_INDEX = "current_index"
-        const val KEY_POSITION_MS = "position_ms"
-        const val KEY_SHUFFLE = "shuffle_enabled"
-        const val KEY_REPEAT_MODE = "repeat_mode"
+    private fun savePlaybackSnapshot(itemsJson: String, activePlayer: ExoPlayer) {
+        val snapshot = PlaybackQueueEntity(
+            itemsJson = itemsJson,
+            currentIndex = activePlayer.currentMediaItemIndex.coerceAtLeast(0),
+            positionMs = activePlayer.currentPosition.coerceAtLeast(0L),
+            shuffleEnabled = activePlayer.shuffleModeEnabled,
+            repeatMode = activePlayer.repeatMode,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        persistenceScope.launch {
+            persistenceMutex.withLock {
+                runCatching { database.playbackQueue().save(snapshot) }
+            }
+        }
+    }
 
+
+    private fun publishPlayerEvent(type: PlayerEventType) {
+        val activePlayer = player
+        playerEventBus.publish(
+            PlayerEvent(
+                type = type,
+                mediaId = activePlayer?.currentMediaItem?.mediaId,
+                positionMs = activePlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            )
+        )
+    }
+
+    private fun refreshSponsorSkipTicker() {
+        sponsorSkipHandler.removeCallbacks(sponsorSkipRunnable)
+        val activePlayer = player
+        if (activePlayer?.isPlaying == true && sponsorBlockSkipController.hasSegments) {
+            sponsorSkipHandler.postDelayed(sponsorSkipRunnable, SPONSOR_POLL_INTERVAL_MS)
+        }
+    }
+
+    private fun scheduleNextCachePreload() {
+        val activePlayer = player ?: return
+        if (!activePlayer.playWhenReady) {
+            cacheManager?.cancelPreload()
+            return
+        }
+        val nextIndex = activePlayer.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET || nextIndex !in 0 until activePlayer.mediaItemCount) {
+            cacheManager?.cancelPreload()
+            return
+        }
+        val nextUri = activePlayer.getMediaItemAt(nextIndex).localConfiguration?.uri
+        if (nextUri == null) {
+            cacheManager?.cancelPreload()
+            return
+        }
+        cacheManager?.preloadNext(nextUri)
+    }
+
+    companion object {
         const val FIELD_URI = "uri"
         const val FIELD_TITLE = "title"
         const val FIELD_ARTIST = "artist"
         const val FIELD_ALBUM = "album"
         const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 15_000L
+        const val SPONSOR_POLL_INTERVAL_MS = 300L
+        @Volatile internal var eventBus: PlayerEventBus? = null
         const val MAX_EQUALIZER_BANDS = 32
     }
 }

@@ -1,3 +1,38 @@
+## 0.20.0
+- Added bounded Media3 SimpleCache storage with LRU eviction and shared CacheDataSource for playback and cache warming.
+- Enabled five-second Media3 playlist preloading for the next item and bounded HTTPS prefix warming.
+- Added an extractor plugin interface and registry; Audius and Radio Browser adapters use their existing public endpoints.
+- Added metadata-only cross-service matching and a HybridTrack model for local files, downloads, cached streams and live streams.
+- Added LRC parsing with metadata, offsets, repeated timestamps and binary-search synchronization.
+- Added a SponsorBlock timecode skip controller for supported MediaItems; separate official YouTube playback remains outside Glitchik's control.
+- Added player hooks for play, pause, buffering, track changes and skips.
+- Added unit tests for lyrics parsing, track matching and SponsorBlock segment control.
+
+## 0.19.0
+- Added Audius public catalog search and native Media3 streaming through the official track stream endpoint.
+- Added Radio Browser station search, HTTPS-only non-HLS filtering, and station-click reporting before playback.
+- Integrated Audius and internet radio into unified search and the provider settings overview.
+- Bumped Android version to 0.19.0; CI continues to run unit tests, lint and APK assembly.
+
+## 0.18.0
+- Expanded Design Studio to ten independent visual presets with distinct color systems, surface treatment, and preview cards.
+- Added the local-download marker to the library view for audio stored under Music/Glitchik.
+- Added a unit test for the provider-search timeout and independent failure behavior.
+- CI now installs the stable Android SDK 37 package and runs unit tests, Android Lint, and the debug APK build.
+- Documented the current persistence boundary accurately: legacy UI stores remain active while Room receives a retained migration copy; no user data is deleted.
+
+## 0.17.0
+- Added a Room schema and transactional, one-time importer that copies legacy playlist, history, and queue data into a retained recovery database.
+- The active UI stores still read and write the legacy SharedPreferences/JSON files; switching the runtime repositories to Room remains unfinished. Legacy values are not deleted.
+- Moved appearance and API configuration preferences to Preferences DataStore.
+- Added unified search across local files, connected Spotify catalog metadata, YouTube Data API metadata, and public PeerTube search. Online results retain their source links and do not become unauthorized Media3 streams.
+
+## 0.16.0
+- Added paginated access to the signed-in Spotify user's saved tracks through the official Web API (user-library-read scope).
+- Added a saved-library status, progress updates, and a compact in-app preview with links back to Spotify.
+- Added bounded Retry-After handling for Spotify API rate limits; no protected audio is downloaded or passed into Media3.
+- Added provider-neutral adapter models, explicit capability declarations, and a registry that rejects duplicate provider IDs.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.

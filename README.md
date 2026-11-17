@@ -1,14 +1,14 @@
-# Глитчик (Glitchik) — 0.14.0
+# Глитчик (Glitchik) — 0.19.0
 
 Native Android music player, package `com.glitchik.app`.
 
 ## Что в этой версии реализовано
 
 - Kotlin, Jetpack Compose, Material 3, AndroidX Media3 ExoPlayer и Coil 3.4.0 (Apache-2.0) для отображения встроенных обложек аудиофайлов.
-- Два независимых визуальных основания: Liquid Glass и Material 3 Expressive.
+- Десять оригинальных визуальных пресетов: Material 3 Expressive, Liquid Glass, One UI concept, YouTube Music-inspired, YouTube-inspired, Spotify-inspired, MySpoti, SoundCloud-inspired, Windows Fluent и Linux/Adwaita-inspired.
 - Первые элементы Design Studio: выбор акцентного цвета (5 вариантов) и материала поверхностей (стекло, мягкая матовая, плотная поверхность). Выбор сохраняется на устройстве.
 - Изменение токенов влияет на общую палитру приложения, а не только на карточку предпросмотра.
-- Импорт локальных аудиофайлов через системный picker.
+- Импорт локальных аудиофайлов через системный picker; встроенные теги выбранных файлов читаются через Android MediaMetadataRetriever вне главного потока.
 - Отдельная медиатека: сканирование аудио через Android MediaStore с названием, исполнителем, альбомом и доступной обложкой. Разрешение запрашивается только при запуске сканирования.
 - Главная показывает последние добавленные композиции из медиатеки, а очередь воспроизведения открывается отдельно.
 - Фоновое воспроизведение через `MediaSessionService` и системные медиакнопки.
@@ -18,17 +18,30 @@ Native Android music player, package `com.glitchik.app`.
 - Нижняя навигация: «Главная», «Поиск», «Медиатека», «YouTube».
 - Переставляемый мини-плеер: сверху под шапкой, снизу над навигацией или узкой вертикальной панелью слева/справа. Положение сохраняется на устройстве.
 - Постоянная очередь: список локальных треков, выбранная композиция, позиция, shuffle и repeat сохраняются службой воспроизведения и восстанавливаются при следующем запуске. Восстановленная очередь остаётся на паузе до явного нажатия Play.
+- Room: схема базы и транзакционный импортёр созданы; пока Room получает сохранённую копию старых данных для восстановления. Активные экраны плейлистов/истории и очередь UI ещё используют прежние SharedPreferences/JSON-хранилища. Старые данные не удаляются.
+- Preferences DataStore: визуальная тема, акцент, материалы, положение мини-плеера, параметры UI-конструктора и API-конфигурация сохраняются асинхронно.
+- При первом запуске старые плейлисты, история и очередь копируются из SharedPreferences/JSON в Room; прежние файлы настроек и резервные JSON остаются на устройстве.
+- Единый поиск: локальная медиатека, Spotify, YouTube Data API, PeerTube, Audius и Radio Browser. Audius и проверенные HTTPS-станции Radio Browser можно слушать в Media3; результаты Spotify/YouTube/PeerTube сохраняют переход к исходному сервису.
 - Локальные плейлисты: создание из очереди, воспроизведение всей подборки, добавление текущей очереди к существующей и удаление. Список и метаданные сохраняются на устройстве и доступны после перезапуска.
 - История прослушивания: служба фиксирует начало воспроизведения и переходы между треками даже при свёрнутом приложении. В медиатеке есть список последних 200 записей, повторное воспроизведение выбранного трека и очистка истории. Локально хранится максимум 500 событий.
 - Системный эквалайзер Android: подключается к реальной аудиосессии Media3, считывает число полос, центральные частоты и допустимый диапазон уровня с устройства. Включение и уровни полос сохраняются локально; если эффект недоступен на аудиовыходе, приложение показывает это вместо фиктивных ползунков.
 - Локальный поиск по добавленным композициям.
+- Audius и Radio Browser доступны в поиске без OAuth-учётной записи; воспроизведение разрешается только для HTTPS-URL, полученных от их открытых API.
+- Spotify Web API: Authorization Code + PKCE без client secret в APK, шифрованное хранение токенов через Android Keystore, проверка профиля и поиск каталога. Воспроизведение и офлайн-функции Spotify остаются в официальном сервисе.
+- Сохранённая медиатека Spotify: постраничная загрузка треков текущего аккаунта через `GET /v1/me/tracks`, показ первых 30 записей и переход к оригинальной композиции в Spotify. Загружаются только метаданные; музыка не скачивается и не передаётся в Media3.
+- YouTube Data API v3: публичный поиск видео и метаданные по пользовательскому API key; для доступа к данным собственного канала добавлена Google AuthorizationClient с минимальным scope `youtube.readonly`.
+- PeerTube REST API: поиск открытых видео по HTTPS-инстансу, отображение лицензии и публичных URL файлов, если их выдал сам инстанс. Скачивание доступно только после подтверждения права пользователя и через прямой файл.
+- Audius API: поиск открытого каталога и потоковое воспроизведение через официальный `/v1/tracks/{track_id}/stream`; публичные запросы работают без приватного секрета.
+- Radio Browser API: поиск интернет-радиостанций, показ кодека/битрейта, запуск только проверенных HTTPS non-HLS URL; перед запуском вызывается официальный счётчик прослушивания.
+- SponsorBlock API: поиск опубликованных сообществом сегментов видео по YouTube-ссылке/ID. Пока показывает временные отметки; автоматически управлять внешним YouTube-плеером не может.
+- В настройках добавлена панель интеграций: статусы подключения, поля API-конфигурации, поиск и переход к найденным записям.
 - YouTube: ввод поискового запроса и безопасная передача ссылки официальному приложению YouTube или браузеру. Видео воспроизводится внутри официального интерфейса.
 - Загрузка прямых HTTPS-ссылок на аудиофайлы (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS) и видеофайлы (MP4, M4V, MKV, WEBM, MOV, AVI, 3GP, MPEG) через системный `DownloadManager`.
 - Исходный файл сохраняется без перекодирования или искусственного ограничения размера со стороны приложения; фактические ограничения — свободное место, сеть и ограничения сервера.
 - Для больших файлов есть режим «Только Wi-Fi». Системный `DownloadManager` выполняет длительные HTTP-загрузки в фоне и повторяет их после сетевых сбоев/смены подключения/перезагрузки устройства, насколько это поддерживает источник.
 - На Android 10+ аудио попадает в `Music/Glitchik`, видео — в `Movies/Glitchik`; на более старых версиях — в приватное хранилище приложения.
 - Для начала загрузки пользователь подтверждает право сохранять файл. Ссылки на страницы Spotify, YouTube, SoundCloud, Яндекс Музыки и VK не принимаются. DRM-потоки, HLS/DASH-манифесты, извлечение аудио/видео из страниц сервисов и обход ограничений не поддерживаются.
-- GitHub Actions workflow для сборки debug APK на облачном runner.
+- Сборка debug APK в GitHub Actions с unit-тестами и Android Lint; APK и отчёты проверки публикуются как артефакты.
 
 ## Design Studio и оригинальность интерфейса
 
@@ -45,11 +58,13 @@ Native Android music player, package `com.glitchik.app`.
 Каждый будущий источник должен быть отдельным адаптером с собственным списком разрешённых возможностей. Нельзя считать, что единый интерфейс автоматически даёт право получать или воспроизводить контент всех сервисов.
 
 - Spotify: не строить клон его основного пользовательского опыта и не объединять Spotify-контент/потоки с потоками других сервисов. Полноценный Spotify streaming через платформу доступен только в рамках условий Spotify и Premium; доступность других API-команд зависит от тарифа и правил платформы.
-- YouTube: вкладка поиска открывает официальный клиент YouTube или системный браузер. Управление, реклама и воспроизведение остаются в YouTube; не извлекать аудио, не скачивать видео, не обходить рекламу/ограничения и не реализовывать фоновое воспроизведение через YouTube API.
-- SoundCloud, Яндекс Музыка и VK: реализовывать только те сценарии поиска, воспроизведения, управления и сохранения, которые документированы и разрешены соответствующим провайдером.
+- YouTube: публичный поиск и метаданные доступны через официальный YouTube Data API v3. Пользователь сам указывает API key; OAuth через Google AuthorizationClient запрашивает только `youtube.readonly`. Управление, воспроизведение и официальные офлайн-функции остаются в YouTube; извлечение защищённых потоков не выполняется.
+- PeerTube: используется документированный REST API конкретного HTTPS-инстанса. Прямые URL возвращаются самим инстансом; перед загрузкой пользователь подтверждает наличие права на сохранение, а лицензия показывается рядом с видео.
+- SponsorBlock: запрашиваются только публичные сегменты сообщества. Автоматический пропуск возможен лишь при наличии собственного видеоплеера, который контролирует воспроизведение; внешний YouTube-плеер не управляется Глитчиком.
+- SoundCloud: официальный API использует OAuth 2.1/PKCE, но текущая регистрация приложений требует confidential client secret для обмена токена. Секрет не встраивается в APK; для настоящей авторизации нужен HTTPS backend и безопасное хранение ключа.
 - Офлайн-сохранение через интеграцию возможно только если конкретный провайдер официально разрешает его для используемого API/тарифа. Иначе доступны локальные файлы и прямые аудиофайлы, право на сохранение которых есть у пользователя.
 
-## Эквалайзер в 0.14.0
+## Эквалайзер в 0.15.0
 
 - Используется `android.media.audiofx.Equalizer`, созданный с ID текущей аудиосессии Media3. Глобальная аудиосессия `0` не используется.
 - Количество полос, их частоты и уровень в milliBel считываются из реального эффекта устройства; интерфейс переводит уровень в dB.
@@ -79,7 +94,7 @@ Native Android music player, package `com.glitchik.app`.
 
 ## Что ещё не реализовано
 
-Room, DataStore, расширенное чтение тегов для файлов, не индексируемых MediaStore, настоящая кастомизация геометрии/раскладки компонентов, редактор тем с экспортом, продвинутый менеджер загрузок, интеграции Spotify/SoundCloud/Яндекс/VK/Discord/Steam, AI provider manager и Connect. YouTube сейчас реализован как переход к официальному приложению/браузеру, а не встроенный фоновый аудиоплеер. Не показываются фиктивные аккаунты или рабочие Connect-подключения.
+Расширенное чтение тегов для файлов, не индексируемых MediaStore, полноценный drag-and-drop редактор интерфейса, продвинутый менеджер загрузок, встроенный видеоплеер, автоматическое применение SponsorBlock к встроенному видеоплееру, SoundCloud backend/OAuth обмен, API-подключения Яндекс Музыки и VK, Last.fm scrobbling, Discord/Steam connectors, AI provider manager и Connect. Room ещё не стал активным хранилищем для UI плейлистов и истории. Не показываются фиктивные аккаунты или рабочие подключения, для которых пока нет действующей авторизации.
 
 ## Сборка APK через GitHub Actions
 
@@ -91,7 +106,7 @@ Room, DataStore, расширенное чтение тегов для файл�
 ## Техническая конфигурация
 
 - Android Gradle Plugin: 9.2.0
-- Gradle: 9.3.1
+- Gradle: 9.4.1 (required by Android Gradle Plugin 9.2.0)
 - AGP built-in Kotlin + Compose compiler plugin: 2.3.10
 - Compose BOM: 2026.09.00
 - Material 3: 1.5.0-beta02 (официальные Expressive theme/motion API)
@@ -134,10 +149,32 @@ Room, DataStore, расширенное чтение тегов для файл�
 
 ## Версия
 
-- `versionCode`: 16
-- `versionName`: `0.14.0`
+- `versionCode`: 21
+- `versionName`: `0.18.0`
 
 
 ## YouTube and mascot
 
 Glitchik includes a YouTube search shortcut that opens the official YouTube app or browser. YouTube playback and offline features remain inside YouTube. The original Blobby mascot appears in the home screen, player and mini-player; tapping it plays a short Russian Android TTS greeting.
+
+## Playback core update (0.20.0)
+
+Playback now uses a bounded Media3 SimpleCache (512 MiB LRU default) as its shared data source. Media3 preloads five seconds of the next playlist item; a separate worker can warm up to 512 KiB of the next HTTPS resource in the same cache. Local content URIs are not copied into the streaming cache.
+
+The extractor extension point is in app/src/main/java/com/glitchik/app/extractor/. Built-in adapters wrap Glitchik's existing Audius and Radio Browser public catalogue clients. The plugin contract requires HTTPS stream URLs and does not expose DRM removal, private endpoint scraping or credential capture. Spotify and YouTube catalogue metadata remain source links and are not turned into protected audio streams.
+
+The LRC parser and SponsorBlock timecode controller are reusable playback-core components. Automatic SponsorBlock seeking requires a playable MediaItem to carry the metadata extra com.glitchik.extra.SPONSORBLOCK_SEGMENTS with SponsorBlock's JSON segment array. Glitchik cannot control playback inside the separate official YouTube app/browser.
+
+Room queue/history migration and existing UI stores are unchanged by this update.
+
+
+## AI Provider Hub (0.21.0)
+
+The Android client includes an extensible AI connection layer:
+- OpenAI-compatible chat completions endpoints (including OpenAI, OpenRouter, Groq, Together, Fireworks, DeepSeek, Mistral-compatible gateways, Perplexity, Cerebras, SambaNova, Nebius, SiliconFlow, Novita and Hugging Face Router).
+- Native Anthropic Messages and Google Gemini request adapters.
+- Custom endpoint/model configuration and an adapter registry for trusted provider-specific integrations.
+- API credentials are entered by the user and encrypted at rest with Android Keystore AES-GCM. No third-party provider keys are bundled in the APK.
+- Local Ollama and LM Studio endpoints are supported on loopback. Cleartext networking is restricted to localhost and 127.0.0.1; remote endpoints must use HTTPS.
+
+This is an API integration, not a login to the user's consumer subscription account. Providers that do not expose one of the supported protocols require a dedicated adapter and must be integrated from trusted source code. It does not download or execute arbitrary repositories as plugins.
