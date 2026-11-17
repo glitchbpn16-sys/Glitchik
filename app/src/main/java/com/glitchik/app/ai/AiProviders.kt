@@ -37,7 +37,10 @@ data class AiProviderPreset(
 
 object AiProviderCatalog {
     val presets = listOf(
-        AiProviderPreset("OpenAI", "https://api.openai.com/v1", "gpt-6-luna", AiProtocol.OPENAI_RESPONSES),
+        AiProviderPreset("OpenAI · GPT-6 Luna", "https://api.openai.com/v1", "gpt-6-luna", AiProtocol.OPENAI_RESPONSES),
+        AiProviderPreset("OpenAI · GPT-6 Astra", "https://api.openai.com/v1", "gpt-6-astra", AiProtocol.OPENAI_RESPONSES),
+        AiProviderPreset("OpenAI · GPT-6.1 Sol", "https://api.openai.com/v1", "gpt-6.1-sol", AiProtocol.OPENAI_RESPONSES),
+        AiProviderPreset("OpenAI · GPT-6.1 Terra", "https://api.openai.com/v1", "gpt-6.1-terra", AiProtocol.OPENAI_RESPONSES),
         AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini"),
         AiProviderPreset("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
         AiProviderPreset("Together AI", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
@@ -52,8 +55,12 @@ object AiProviderCatalog {
         AiProviderPreset("SiliconFlow", "https://api.siliconflow.com/v1", "Qwen/Qwen2.5-72B-Instruct"),
         AiProviderPreset("Novita AI", "https://api.novita.ai/v3/openai", "meta-llama/llama-3.1-70b-instruct"),
         AiProviderPreset("Hugging Face Router", "https://router.huggingface.co/v1", "meta-llama/Llama-3.3-70B-Instruct"),
-        AiProviderPreset("Anthropic", "https://api.anthropic.com", "claude-sonnet-5", AiProtocol.ANTHROPIC),
-        AiProviderPreset("Google Gemini", "https://generativelanguage.googleapis.com", "gemini-3.8-flash", AiProtocol.GEMINI),
+        AiProviderPreset("Anthropic · Claude Sonnet 5", "https://api.anthropic.com", "claude-sonnet-5", AiProtocol.ANTHROPIC),
+        AiProviderPreset("Anthropic · Claude Opus 5", "https://api.anthropic.com", "claude-opus-5", AiProtocol.ANTHROPIC),
+        AiProviderPreset("Anthropic · Claude Haiku 4.5", "https://api.anthropic.com", "claude-haiku-4-5-20251001", AiProtocol.ANTHROPIC),
+        AiProviderPreset("Google Gemini · 3.8 Flash", "https://generativelanguage.googleapis.com", "gemini-3.8-flash", AiProtocol.GEMINI),
+        AiProviderPreset("Google Gemini · 3.7 Flash", "https://generativelanguage.googleapis.com", "gemini-3.7-flash", AiProtocol.GEMINI),
+        AiProviderPreset("Google Gemini · 3.6 Flash", "https://generativelanguage.googleapis.com", "gemini-3.6-flash", AiProtocol.GEMINI),
         AiProviderPreset("Ollama (локально)", "http://127.0.0.1:11434/v1", "qwen2.5:7b", needsKey = false),
         AiProviderPreset("LM Studio (локально)", "http://127.0.0.1:1234/v1", "local-model", needsKey = false),
         AiProviderPreset("Свой OpenAI-compatible", "", "", needsKey = false),
@@ -227,6 +234,13 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val rows = response.optJSONArray(arrayName) ?: JSONArray()
         return (0 until rows.length()).mapNotNull { index ->
             val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            if (config.protocol == AiProtocol.GEMINI) {
+                val methods = row.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                val canGenerateText = (0 until methods.length()).any {
+                    methods.optString(it) == "generateContent"
+                }
+                if (!canGenerateText) return@mapNotNull null
+            }
             val id = when (config.protocol) {
                 AiProtocol.GEMINI -> row.optString("name").removePrefix("models/")
                 else -> row.optString("id")
