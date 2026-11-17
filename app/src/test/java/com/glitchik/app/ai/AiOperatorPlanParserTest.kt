@@ -12,45 +12,62 @@ class AiOperatorPlanParserTest {
         positionMs = 30_000L,
         durationMs = 120_000L,
         shuffle = false,
-        repeatMode = "OFF",
-        currentQueueIndex = 0,
-        queue = listOf(AiOperatorTrack("Тест", "Исполнитель")),
-        library = listOf(
-            AiOperatorTrack("Тест", "Исполнитель"),
-            AiOperatorTrack("Второй", "Исполнитель")
-        )
+        repeatMode = "OFF"
     )
 
     @Test
-    fun parsesOnlyAllowlistedCommands() {
+    fun acceptsPlaybackCommandsOnly() {
         val plan = AiOperatorPlanParser.parse(
             """
                 {
-                  "reply": "Включаю следующий трек.",
+                  "reply": "Ставлю на паузу.",
                   "actions": [
-                    {"type": "next"},
-                    {"type": "run_shell", "command": "rm -rf /"},
-                    {"type": "pause"}
+                    {"type": "pause"},
+                    {"type": "search", "query": "не разрешено"},
+                    {"type": "run_shell", "command": "not allowed"}
                   ]
                 }
             """.trimIndent(),
             snapshot
         )
 
-        assertEquals("Включаю следующий трек.", plan.reply)
-        assertEquals(listOf("next", "pause"), plan.commands.map { it.type })
+        assertEquals("Ставлю на паузу.", plan.reply)
+        assertEquals(listOf("pause"), plan.commands.map { it.type })
     }
 
     @Test
-    fun rejectsOutOfRangeIndexesAndSeekValues() {
+    fun validatesAbsoluteAndRelativeSeeking() {
         val plan = AiOperatorPlanParser.parse(
             """
                 {
-                  "reply": "Готово",
+                  "reply": "Перематываю.",
                   "actions": [
-                    {"type": "play_library", "index": 99},
+                    {"type": "seek_ms", "position_ms": 95000}
+                  ]
+                }
+            """.trimIndent(),
+            snapshot
+        )
+        assertEquals(1, plan.commands.size)
+        assertEquals(95_000L, plan.commands.single().positionMs)
+
+        val relative = AiOperatorPlanParser.parse(
+            """{"reply":"На 10 секунд назад.","actions":[{"type":"seek_relative_ms","delta_ms":-10000}]}""",
+            snapshot
+        )
+        assertEquals(-10_000L, relative.commands.single().deltaMs)
+    }
+
+    @Test
+    fun rejectsOutOfRangeSeekAndUnsupportedActions() {
+        val plan = AiOperatorPlanParser.parse(
+            """
+                {
+                  "reply": "Не могу выполнить эту команду.",
+                  "actions": [
                     {"type": "seek_percent", "percent": 130},
-                    {"type": "play_library", "index": 1}
+                    {"type": "play_library", "index": 0},
+                    {"type": "seek_ms", "position_ms": 95000}
                   ]
                 }
             """.trimIndent(),
@@ -58,28 +75,25 @@ class AiOperatorPlanParserTest {
         )
 
         assertEquals(1, plan.commands.size)
-        assertEquals("play_library", plan.commands.single().type)
-        assertEquals(1, plan.commands.single().index)
+        assertEquals("seek_ms", plan.commands.single().type)
     }
 
     @Test
-    fun acceptsNoMoreThanThreeActions() {
+    fun acceptsOnlyOneActionPerInstruction() {
         val plan = AiOperatorPlanParser.parse(
             """
                 {
                   "reply": "Выполняю.",
                   "actions": [
-                    {"type": "play"},
-                    {"type": "pause"},
                     {"type": "next"},
-                    {"type": "previous"}
+                    {"type": "pause"}
                   ]
                 }
             """.trimIndent(),
             snapshot
         )
 
-        assertEquals(3, plan.commands.size)
-        assertTrue(plan.commands.none { it.type == "previous" })
+        assertEquals(1, plan.commands.size)
+        assertTrue(plan.commands.none { it.type == "pause" })
     }
 }
