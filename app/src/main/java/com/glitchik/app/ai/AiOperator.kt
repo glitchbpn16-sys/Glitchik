@@ -14,7 +14,9 @@ data class AiOperatorSnapshot(
     val positionMs: Long,
     val durationMs: Long,
     val shuffle: Boolean,
-    val repeatMode: String
+    val repeatMode: String,
+    // Local-only identity token. It is deliberately omitted from the AI prompt.
+    val playbackToken: String? = null
 ) {
     fun toPromptJson(): JSONObject = JSONObject()
         .put("is_playing", isPlaying)
