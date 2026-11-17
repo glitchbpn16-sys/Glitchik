@@ -85,7 +85,7 @@ fun AiOperatorPanel(
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() {
-                listening = false
+                // Keep the button locked until onResults/onError arrives.
                 status = "Обрабатываю распознанную речь…"
             }
             override fun onError(error: Int) {
@@ -145,14 +145,14 @@ fun AiOperatorPanel(
                         snapshot.currentArtist?.takeIf { it.isNotBlank() },
                         if (snapshot.isPlaying) "Играет" else "Пауза",
                         if (snapshot.durationMs > 0L) {
-                            "\${formatOperatorTime(snapshot.positionMs)} / \${formatOperatorTime(snapshot.durationMs)}"
+                            "${formatOperatorTime(snapshot.positionMs)} / ${formatOperatorTime(snapshot.durationMs)}"
                         } else null
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Shuffle: \${if (snapshot.shuffle) "вкл." else "выкл."} · Repeat: \${snapshot.repeatMode}",
+                    "Shuffle: ${if (snapshot.shuffle) "вкл." else "выкл."} · Repeat: ${snapshot.repeatMode}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -252,13 +252,14 @@ fun AiOperatorPanel(
                                 transcript.add(false to status)
                             } else {
                                 val outcome = onExecute(plan.commands.single())
-                                status = plan.reply.ifBlank { outcome }
-                                transcript.add(false to "$status · $outcome")
+                                status = outcome
+                                val modelReply = plan.reply.takeIf { it.isNotBlank() }
+                                transcript.add(false to listOfNotNull(modelReply, outcome).distinct().joinToString(" · "))
                             }
                             prompt = ""
                         }
                         result.onFailure {
-                            status = "Ошибка AI: \${it.message ?: "не удалось обработать команду"}"
+                            status = "Ошибка AI: ${it.message ?: "не удалось обработать команду"}"
                             transcript.add(false to status)
                         }
                         busy = false
@@ -278,7 +279,7 @@ fun AiOperatorPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            "ИИ получает только состояние текущего трека и режимов воспроизведения. Он не получает список медиатеки, файлы, настройки Android или доступ к другим приложениям. Голос распознаётся системной службой Android.",
+            "ИИ получает только сведения о текущем треке и состоянии плеера. Для распознавания речи используется выбранная системная служба Android; её обработка аудио зависит от настроек и политики этой службы. Распознанный текст проверяется до отправки ИИ."
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
