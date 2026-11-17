@@ -4,8 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Small, privacy-conscious playback snapshot. No library, queue titles or
- * unrelated app data are sent to the AI provider.
+ * Minimal playback state for the AI remote.
+ * The local-only identity token is never serialized or sent to a provider.
  */
 data class AiOperatorSnapshot(
     val isPlaying: Boolean,
@@ -13,9 +13,6 @@ data class AiOperatorSnapshot(
     val currentArtist: String?,
     val positionMs: Long,
     val durationMs: Long,
-    val shuffle: Boolean,
-    val repeatMode: String,
-    // Local-only identity token. It is deliberately omitted from the AI prompt.
     val playbackToken: String? = null
 ) {
     fun toPromptJson(): JSONObject = JSONObject()
@@ -24,17 +21,13 @@ data class AiOperatorSnapshot(
         .put("current_artist", currentArtist ?: JSONObject.NULL)
         .put("position_ms", positionMs.coerceAtLeast(0L))
         .put("duration_ms", durationMs.coerceAtLeast(0L))
-        .put("shuffle", shuffle)
-        .put("repeat_mode", repeatMode)
 }
 
 data class AiOperatorCommand(
     val type: String,
     val positionMs: Long = -1L,
     val deltaMs: Long = 0L,
-    val percent: Float = -1f,
-    val enabled: Boolean? = null,
-    val mode: String = ""
+    val percent: Float = -1f
 )
 
 data class AiOperatorPlan(
@@ -43,15 +36,11 @@ data class AiOperatorPlan(
     val rejectedAction: Boolean = false
 )
 
-/**
- * Only in-player transport and playback-mode commands are accepted.
- * Unknown operations are discarded before reaching Media3.
- */
+/** Only current-player transport commands are accepted. */
 object AiOperatorPlanParser {
     private val allowed = setOf(
         "play", "pause", "toggle", "stop", "next", "previous",
-        "seek_ms", "seek_percent", "seek_relative_ms", "restart",
-        "shuffle", "repeat"
+        "seek_ms", "seek_percent", "seek_relative_ms", "restart"
     )
 
     fun parse(raw: String, snapshot: AiOperatorSnapshot): AiOperatorPlan {
@@ -64,7 +53,7 @@ object AiOperatorPlanParser {
         val source = root.optJSONArray("actions") ?: JSONArray()
         val result = ArrayList<AiOperatorCommand>(1)
 
-        // One instruction must never partially execute a multi-action plan.
+        // Reject the complete plan rather than partially executing a multi-action response.
         var rejectedAction = source.length() > 1
         if (source.length() == 1) {
             val item = source.optJSONObject(0)
@@ -79,9 +68,7 @@ object AiOperatorPlanParser {
                         type = type,
                         positionMs = item.optLong("position_ms", -1L),
                         deltaMs = item.optLong("delta_ms", 0L),
-                        percent = item.optDouble("percent", -1.0).toFloat(),
-                        enabled = if (item.has("enabled")) item.optBoolean("enabled") else null,
-                        mode = item.optString("mode").uppercase()
+                        percent = item.optDouble("percent", -1.0).toFloat()
                     )
                     if (isValid(command, snapshot)) result += command
                     else rejectedAction = true
@@ -103,8 +90,6 @@ object AiOperatorPlanParser {
         "seek_relative_ms" -> snapshot.durationMs > 0L &&
             command.deltaMs != 0L &&
             command.deltaMs in -snapshot.durationMs..snapshot.durationMs
-        "repeat" -> command.mode in setOf("OFF", "ALL", "ONE")
-        "shuffle" -> command.enabled != null
         else -> true
     }
 }
