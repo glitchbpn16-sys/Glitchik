@@ -52,7 +52,7 @@ object AiProviderCatalog {
         AiProviderPreset("SiliconFlow", "https://api.siliconflow.com/v1", "Qwen/Qwen2.5-72B-Instruct"),
         AiProviderPreset("Novita AI", "https://api.novita.ai/v3/openai", "meta-llama/llama-3.1-70b-instruct"),
         AiProviderPreset("Hugging Face Router", "https://router.huggingface.co/v1", "meta-llama/Llama-3.3-70B-Instruct"),
-        AiProviderPreset("Anthropic", "https://api.anthropic.com", "claude-sonnet-5-5", AiProtocol.ANTHROPIC),
+        AiProviderPreset("Anthropic", "https://api.anthropic.com", "claude-sonnet-5", AiProtocol.ANTHROPIC),
         AiProviderPreset("Google Gemini", "https://generativelanguage.googleapis.com", "gemini-3.8-flash", AiProtocol.GEMINI),
         AiProviderPreset("Ollama (локально)", "http://127.0.0.1:11434/v1", "qwen2.5:7b", needsKey = false),
         AiProviderPreset("LM Studio (локально)", "http://127.0.0.1:1234/v1", "local-model", needsKey = false),
@@ -290,11 +290,22 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
             ?.let { mapOf("x-goog-api-key" to it) }
             ?: emptyMap()
+        val generationConfig = JSONObject().put("maxOutputTokens", 512)
+        if (config.model.startsWith("gemini-3")) {
+            // Gemini 3.x recommends keeping sampling parameters at their defaults.
+            // Low thinking keeps short player-control requests responsive.
+            generationConfig.put(
+                "thinkingConfig",
+                JSONObject().put("thinkingLevel", "low")
+            )
+        } else {
+            generationConfig.put("temperature", 0.4)
+        }
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user")
                 .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", JSONObject().put("temperature", 0.4).put("maxOutputTokens", 512))
+            .put("generationConfig", generationConfig)
         val response = request(endpoint, body, authHeaders)
         val candidates = response.optJSONArray("candidates") ?: JSONArray()
         val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
