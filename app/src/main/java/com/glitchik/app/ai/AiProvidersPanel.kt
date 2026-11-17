@@ -144,7 +144,11 @@ fun AiProvidersPanel(
         )
         OutlinedTextField(
             value = baseUrl,
-            onValueChange = { baseUrl = it },
+            onValueChange = {
+                baseUrl = it
+                discoveredModels = emptyList()
+                modelMenuExpanded = false
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("API Base URL / Endpoint") }
@@ -155,6 +159,15 @@ fun AiProvidersPanel(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("ID модели") }
+        )
+
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = { apiKey = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            label = { Text("API key (хранится зашифрованно)") }
         )
 
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -205,14 +218,6 @@ fun AiProvidersPanel(
                 }
             }
         }
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { apiKey = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            label = { Text("API key (хранится зашифрованно)") }
-        )
         OutlinedTextField(
             value = prompt,
             onValueChange = { prompt = it },
