@@ -12,6 +12,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import com.glitchik.app.design.GdLibrary
 import com.glitchik.app.design.GdPlayer
 import com.glitchik.app.design.GdPlaylist
 import com.glitchik.app.design.GdRepeat
+import com.glitchik.app.design.GdNavKind
 import com.glitchik.app.design.GdSource
 import com.glitchik.app.design.GdTrack
 import com.glitchik.app.design.rememberGdSettings
@@ -73,6 +75,7 @@ internal fun GlitchikGdShell(
     onDownload: (String, Boolean) -> Unit,
     onStop: () -> Unit,
     onSetRepeat: (GdRepeat) -> Unit,
+    onMascotSpeak: () -> Unit,
     uiBuilderConfig: UiBuilderConfig,
     onUiBuilderChange: (UiBuilderConfig) -> Unit,
 ) {
@@ -292,7 +295,12 @@ internal fun GlitchikGdShell(
             UiArtworkShape.CIRCLE -> GdCover.CIRCLE
             UiArtworkShape.SQUARE -> GdCover.SQUARE
         },
-        compactMini = uiBuilderConfig.compactMiniPlayer
+        compactMini = uiBuilderConfig.compactMiniPlayer,
+        navOverride = when (uiBuilderConfig.navigationStyle) {
+            UiNavigationStyle.MATERIAL_BAR -> GdNavKind.BAR
+            UiNavigationStyle.FLOATING_DOCK -> GdNavKind.DOCK
+            UiNavigationStyle.MINIMAL -> GdNavKind.PILL
+        }
     )
     val updateGdSettings: (GdSettings) -> Unit = { next ->
         persistGdSettings(next)
@@ -305,7 +313,13 @@ internal fun GlitchikGdShell(
                     GdCover.SQUARE -> UiArtworkShape.SQUARE
                     else -> UiArtworkShape.ROUNDED
                 },
-                compactMiniPlayer = next.compactMini
+                compactMiniPlayer = next.compactMini,
+                navigationStyle = when (next.navOverride) {
+                    GdNavKind.BAR -> UiNavigationStyle.MATERIAL_BAR
+                    GdNavKind.DOCK -> UiNavigationStyle.FLOATING_DOCK
+                    GdNavKind.PILL -> UiNavigationStyle.MINIMAL
+                    null -> uiBuilderConfig.navigationStyle
+                }
             )
         )
     }
@@ -434,6 +448,7 @@ internal fun GlitchikGdShell(
             else -> "Команда не поддерживается"
         }
     }
+    CompositionLocalProvider(LocalUiBuilderConfig provides uiBuilderConfig) {
     Box(Modifier.fillMaxSize()) {
         GdApp(
             player = gdPlayer,
@@ -441,6 +456,9 @@ internal fun GlitchikGdShell(
             settings = gdSettings,
             onSettings = updateGdSettings,
             actions = actions,
+            mascot = if (uiBuilderConfig.showMascot) {
+                { BlobbyMascot(size = 62.dp, onTap = onMascotSpeak) }
+            } else null,
             onExit = onExit
         )
 
@@ -495,6 +513,7 @@ internal fun GlitchikGdShell(
                 TextButton(onClick = { pendingDownload = null }) { Text("Отмена") }
             }
         )
+    }
     }
 }
 
