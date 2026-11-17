@@ -48,6 +48,8 @@ fun AiProvidersPanel() {
     var apiKey by remember { mutableStateOf(saved?.apiKey.orEmpty()) }
     var menuExpanded by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (saved == null) "AI-провайдер не настроен" else "Сохранено: ${saved.name} · ${saved.model}") }
+    var prompt by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
     Column(
@@ -99,6 +101,36 @@ fun AiProvidersPanel() {
             visualTransformation = PasswordVisualTransformation(),
             label = { Text("API key (хранится зашифрованно)") }
         )
+        OutlinedTextField(
+            value = prompt,
+            onValueChange = { prompt = it },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            maxLines = 6,
+            label = { Text("Сообщение выбранной модели") }
+        )
+        if (answer.isNotBlank()) {
+            Text(answer, style = MaterialTheme.typography.bodyMedium)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !busy && prompt.isNotBlank() && baseUrl.isNotBlank() && model.isNotBlank(),
+                onClick = {
+                    val config = AiProviderConfig(name.trim(), baseUrl.trim(), model.trim(), apiKey, selected.protocol)
+                    val message = prompt.trim()
+                    busy = true
+                    status = "Модель отвечает…"
+                    Thread {
+                        val result = runCatching { AiProviderClient(config).complete(message) }
+                        android.os.Handler(context.mainLooper).post {
+                            busy = false
+                            result.onSuccess { answer = it }
+                            status = result.fold({ "Ответ получен" }, { "Ошибка: ${it.message ?: "неизвестная ошибка"}" })
+                        }
+                    }.apply { isDaemon = true; start() }
+                }
+            ) { Text(if (busy) "Обработка…" else "Отправить модели") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 enabled = !busy && name.isNotBlank() && baseUrl.isNotBlank() && model.isNotBlank(),
