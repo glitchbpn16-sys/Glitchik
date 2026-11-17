@@ -1,6 +1,7 @@
 package com.glitchik.app.ai
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,6 +63,8 @@ fun AiProvidersPanel(
     var model by remember(providerStore) { mutableStateOf(AiProviderCatalog.presets.first().model) }
     var apiKey by remember(providerStore) { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
+    var discoveredModels by remember(providerStore) { mutableStateOf<List<String>>(emptyList()) }
+    var modelMenuExpanded by remember { mutableStateOf(false) }
     var status by remember(providerStore) { mutableStateOf("Загрузка конфигурации AI…") }
     var prompt by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
@@ -125,6 +128,8 @@ fun AiProvidersPanel(
                         baseUrl = preset.baseUrl
                         model = preset.model
                         apiKey = ""
+                        discoveredModels = emptyList()
+                        modelMenuExpanded = false
                         menuExpanded = false
                     }
                 )
@@ -151,6 +156,55 @@ fun AiProvidersPanel(
             singleLine = true,
             label = { Text("ID модели") }
         )
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                enabled = !busy && baseUrl.isNotBlank() && model.isNotBlank() &&
+                    (!selected.needsKey || apiKey.isNotBlank()),
+                onClick = {
+                    val config = buildConfig()
+                    scope.launch {
+                        busy = true
+                        status = "Запрашиваю список моделей у провайдера…"
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                AiProviderClient(config).listModels()
+                            }
+                        }
+                        result.onSuccess { models ->
+                            discoveredModels = models
+                            modelMenuExpanded = models.isNotEmpty()
+                            status = if (models.isEmpty()) {
+                                "Провайдер не вернул доступные модели. Введи ID вручную."
+                            } else {
+                                "Найдено моделей: ${models.size}"
+                            }
+                        }
+                        result.onFailure {
+                            status = "Не удалось загрузить модели: ${it.message ?: "ошибка API"}. Можно ввести ID вручную."
+                        }
+                        busy = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Загрузить доступные модели")
+            }
+            DropdownMenu(
+                expanded = modelMenuExpanded,
+                onDismissRequest = { modelMenuExpanded = false }
+            ) {
+                discoveredModels.forEach { modelId ->
+                    DropdownMenuItem(
+                        text = { Text(modelId) },
+                        onClick = {
+                            model = modelId
+                            modelMenuExpanded = false
+                        }
+                    )
+                }
+            }
+        }
         OutlinedTextField(
             value = apiKey,
             onValueChange = { apiKey = it },
@@ -171,7 +225,8 @@ fun AiProvidersPanel(
             Text(answer, style = MaterialTheme.typography.bodyMedium)
         }
         Button(
-            enabled = !busy && prompt.isNotBlank() && baseUrl.isNotBlank() && model.isNotBlank(),
+            enabled = !busy && prompt.isNotBlank() && baseUrl.isNotBlank() && model.isNotBlank() &&
+                (!selected.needsKey || apiKey.isNotBlank()),
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 val config = buildConfig()
@@ -196,7 +251,8 @@ fun AiProvidersPanel(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                enabled = !busy && name.isNotBlank() && baseUrl.isNotBlank() && model.isNotBlank(),
+                enabled = !busy && name.isNotBlank() && baseUrl.isNotBlank() && model.isNotBlank() &&
+                    (!selected.needsKey || apiKey.isNotBlank()),
                 modifier = Modifier.weight(1f),
                 onClick = {
                     val config = buildConfig()
@@ -219,7 +275,8 @@ fun AiProvidersPanel(
                 }
             ) { Text("Сохранить") }
             Button(
-                enabled = !busy && baseUrl.isNotBlank() && model.isNotBlank(),
+                enabled = !busy && baseUrl.isNotBlank() && model.isNotBlank() &&
+                    (!selected.needsKey || apiKey.isNotBlank()),
                 modifier = Modifier.weight(1f),
                 onClick = {
                     val config = buildConfig()
