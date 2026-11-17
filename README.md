@@ -166,3 +166,15 @@ The extractor extension point is in app/src/main/java/com/glitchik/app/extractor
 The LRC parser and SponsorBlock timecode controller are reusable playback-core components. Automatic SponsorBlock seeking requires a playable MediaItem to carry the metadata extra com.glitchik.extra.SPONSORBLOCK_SEGMENTS with SponsorBlock's JSON segment array. Glitchik cannot control playback inside the separate official YouTube app/browser.
 
 Room queue/history migration and existing UI stores are unchanged by this update.
+
+
+## AI Provider Hub (0.21.0)
+
+The Android client includes an extensible AI connection layer:
+- OpenAI-compatible chat completions endpoints (including OpenAI, OpenRouter, Groq, Together, Fireworks, DeepSeek, Mistral-compatible gateways, Perplexity, Cerebras, SambaNova, Nebius, SiliconFlow, Novita and Hugging Face Router).
+- Native Anthropic Messages and Google Gemini request adapters.
+- Custom endpoint/model configuration and an adapter registry for trusted provider-specific integrations.
+- API credentials are entered by the user and encrypted at rest with Android Keystore AES-GCM. No third-party provider keys are bundled in the APK.
+- Local Ollama and LM Studio endpoints are supported on loopback. Cleartext networking is restricted to localhost and 127.0.0.1; remote endpoints must use HTTPS.
+
+This is an API integration, not a login to the user's consumer subscription account. Providers that do not expose one of the supported protocols require a dedicated adapter and must be integrated from trusted source code. It does not download or execute arbitrary repositories as plugins.
