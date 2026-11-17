@@ -158,6 +158,7 @@ data class GdSettings(
     val glass: GdGlassQuality = GdGlassQuality.FULL,
     val compactMini: Boolean = false,
     val m3Version: GdM3Version = GdM3Version.V4,
+    val navOverride: GdNavKind? = null,
 )
 
 /** Имена совпадают с AccentChoice из приложения. */
@@ -247,7 +248,7 @@ fun buildGdSpec(s: GdSettings): GdSpec {
         glass: Boolean = false, springy: Boolean = false,
     ) = GdSpec(
         style = s.style, dark = dark, c = colors, t = type,
-        nav = nav, mini = mini, seek = seek, play = play, home = home,
+        nav = s.navOverride ?: nav, mini = mini, seek = seek, play = play, home = home,
         glass = glass, glassQuality = if (glass) s.glass else GdGlassQuality.OFF,
         rCard = (card * k).dp, rArt = (artR * k).dp, rChip = (chip * k).dp, rBar = (bar * k).dp,
         density = density, cover = s.cover, springy = springy, compactMini = s.compactMini,
