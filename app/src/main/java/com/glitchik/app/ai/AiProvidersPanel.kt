@@ -111,7 +111,7 @@ fun AiProvidersPanel(
     ) {
         Text("AI HUB · Подключение моделей", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Подключай облачные и локальные модели. Поддерживаются OpenAI-compatible API, Anthropic Messages API и Google Gemini API. Для неизвестного сервиса укажи совместимый протокол, endpoint, модель и собственный ключ.",
+            "Подключай облачные и локальные модели. Поддерживаются OpenAI Responses API, OpenAI-compatible Chat Completions, Anthropic Messages API и Google Gemini API. Для неизвестного сервиса укажи совместимый протокол, endpoint, модель и собственный ключ.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
