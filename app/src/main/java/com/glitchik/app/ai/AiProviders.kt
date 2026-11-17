@@ -93,8 +93,52 @@ class AiProviderStore(context: Context) {
     private companion object { const val STORE_KEY = "ai_provider_config_v1" }
 }
 
+/**
+ * Extension point for trusted in-app provider modules. A plugin can implement a
+ * proprietary protocol without changing the player core. Only install adapters
+ * from sources the user trusts; adapters execute as application code.
+ */
+interface AiProviderAdapter {
+    val protocolId: String
+    fun supports(config: AiProviderConfig): Boolean
+    fun complete(config: AiProviderConfig, prompt: String, system: String): String
+}
+
+object AiProviderAdapterRegistry {
+    private val adapters = java.util.concurrent.CopyOnWriteArrayList<AiProviderAdapter>()
+
+    init {
+        adapters += object : AiProviderAdapter {
+            override val protocolId = "builtin-standard-protocols"
+            override fun supports(config: AiProviderConfig) = true
+            override fun complete(config: AiProviderConfig, prompt: String, system: String) =
+                AiProviderClient(config).completeBuiltIn(prompt, system)
+        }
+    }
+
+    fun register(adapter: AiProviderAdapter) {
+        adapters.removeAll { it.protocolId == adapter.protocolId }
+        adapters.add(0, adapter)
+    }
+
+    fun unregister(protocolId: String) {
+        adapters.removeAll { it.protocolId == protocolId && it.protocolId != "builtin-standard-protocols" }
+    }
+
+    fun complete(config: AiProviderConfig, prompt: String, system: String): String {
+        val adapter = adapters.firstOrNull { it.supports(config) }
+            ?: throw IllegalStateException("Для этого AI-провайдера нет установленного адаптера")
+        return adapter.complete(config, prompt, system)
+    }
+}
+
 class AiProviderClient(private val config: AiProviderConfig) {
     fun complete(prompt: String, system: String = "Ты — помощник внутри аудиоплеера Глитчик. Отвечай на русском, если пользователь не попросил другой язык."): String {
+        require(prompt.isNotBlank()) { "Сообщение пустое" }
+        return AiProviderAdapterRegistry.complete(config, prompt, system)
+    }
+
+    internal fun completeBuiltIn(prompt: String, system: String): String {
         require(prompt.isNotBlank()) { "Сообщение пустое" }
         return when (config.protocol) {
             AiProtocol.OPENAI_COMPATIBLE -> openAiCompatible(prompt, system)
