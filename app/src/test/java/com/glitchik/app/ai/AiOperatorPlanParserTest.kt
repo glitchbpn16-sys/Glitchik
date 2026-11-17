@@ -10,9 +10,7 @@ class AiOperatorPlanParserTest {
         currentTitle = "Тест",
         currentArtist = "Исполнитель",
         positionMs = 30_000L,
-        durationMs = 120_000L,
-        shuffle = false,
-        repeatMode = "OFF"
+        durationMs = 120_000L
     )
 
     @Test
@@ -88,13 +86,13 @@ class AiOperatorPlanParserTest {
     }
 
     @Test
-    fun rejectsInvalidShuffleAndRepeatParameters() {
+    fun rejectsShuffleAndRepeatBecauseRemoteIsTransportOnly() {
         val shuffle = AiOperatorPlanParser.parse(
-            """{"reply":"Не задано состояние.","actions":[{"type":"shuffle"}]}""",
+            """{"reply":"Не поддерживается.","actions":[{"type":"shuffle","enabled":true}]}""",
             snapshot
         )
         val repeat = AiOperatorPlanParser.parse(
-            """{"reply":"Неверный режим.","actions":[{"type":"repeat","mode":"FOREVER"}]}""",
+            """{"reply":"Не поддерживается.","actions":[{"type":"repeat","mode":"ONE"}]}""",
             snapshot
         )
 
