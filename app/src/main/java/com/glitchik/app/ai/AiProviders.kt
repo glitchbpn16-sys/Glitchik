@@ -198,9 +198,10 @@ class AiProviderClient(private val config: AiProviderConfig) {
                     root.endsWith("/models") -> root
                     else -> "$root/v1beta/models"
                 }
-                val url = if (config.apiKey.isBlank()) endpoint
-                    else endpoint + "?key=" + java.net.URLEncoder.encode(config.apiKey, "UTF-8")
-                requestGet(url, emptyMap())
+                val keyHeaders = config.apiKey.takeIf { it.isNotBlank() }
+                    ?.let { mapOf("x-goog-api-key" to it) }
+                    ?: emptyMap()
+                requestGet(endpoint, keyHeaders)
             }
         }
 
@@ -224,11 +225,17 @@ class AiProviderClient(private val config: AiProviderConfig) {
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", prompt)))
-        // GPT-6 Chat Completions rejects sampling parameters when reasoning is enabled.
-        if (config.model.startsWith("gpt-6")) {
-            body.put("reasoning_effort", "none")
+        // GPT-6 models do not accept temperature. Model-specific reasoning levels differ.
+        val modelId = config.model.lowercase()
+        if (modelId.startsWith("gpt-6")) {
+            val supportsNone = modelId.startsWith("gpt-6-luna") ||
+                modelId.startsWith("gpt-6-sol") ||
+                modelId.startsWith("gpt-6.1-terra")
+            body.put("reasoning_effort", if (supportsNone) "none" else "low")
+            body.put("max_completion_tokens", 512)
         } else {
             body.put("temperature", 0.4)
+            body.put("max_tokens", 512)
         }
         val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
             ?.let { mapOf("Authorization" to "Bearer $it") }
@@ -244,7 +251,7 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val endpoint = if (root.endsWith("/v1/messages")) root else "$root/v1/messages"
         val body = JSONObject()
             .put("model", config.model)
-            .put("max_tokens", 1024)
+            .put("max_tokens", 768)
             .put("system", system)
             .put("messages", JSONArray().put(JSONObject()
                 .put("role", "user")
@@ -263,13 +270,15 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val root = config.baseUrl.trimEnd('/')
         val endpoint = if (root.contains(":generateContent")) root
             else "$root/v1beta/models/${config.model}:generateContent"
-        val url = if (config.apiKey.isBlank()) endpoint else endpoint + "?key=" + java.net.URLEncoder.encode(config.apiKey, "UTF-8")
+        val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
+            ?.let { mapOf("x-goog-api-key" to it) }
+            ?: emptyMap()
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user")
                 .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", JSONObject().put("temperature", 0.4).put("maxOutputTokens", 1024))
-        val response = request(url, body, emptyMap())
+            .put("generationConfig", JSONObject().put("temperature", 0.4).put("maxOutputTokens", 512))
+        val response = request(endpoint, body, authHeaders)
         val candidates = response.optJSONArray("candidates") ?: JSONArray()
         val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
         return (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
