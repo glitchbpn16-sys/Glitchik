@@ -3,7 +3,6 @@ package com.glitchik.app
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,22 +12,29 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.glitchik.app.ai.AiOperatorCommand
+import com.glitchik.app.ai.AiOperatorPanel
+import com.glitchik.app.ai.AiOperatorSnapshot
 import com.glitchik.app.ai.AiProviderClient
 import com.glitchik.app.ai.AiProviderConfig
 import com.glitchik.app.ai.AiProviderStore
@@ -38,24 +44,18 @@ import com.glitchik.app.lyrics.SynchronizedLyricsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.CircularProgressIndicator
 import org.json.JSONObject
 
 enum class GdExtraModule(val title: String) {
     UI_BUILDER("UI Builder"),
     AI_HUB("AI Hub"),
+    AI_OPERATOR("AI Operator"),
     LYRICS("Текст (LRC)")
 }
 
 /**
- * Shared tools surface for the alternative GdShell.
- *
- * UI Builder edits the same UiBuilderConfig that MainActivity persists.
- * AI Hub and AI Studio share one encrypted provider configuration.
- * Lyrics are parsed from user-selected local LRC files and can seek the player.
+ * Shared tools surface for GdShell. UI Builder settings are saved by MainActivity.
+ * AI Hub and AI Operator share the same encrypted provider configuration.
  */
 @Composable
 fun GdShellToolsSheet(
@@ -67,19 +67,24 @@ fun GdShellToolsSheet(
     lyrics: List<LrcLineUi>,
     onLyricsChange: (List<LrcLineUi>) -> Unit,
     currentPositionMs: Long,
-    onSeekTo: (Long) -> Unit
+    onSeekTo: (Long) -> Unit,
+    operatorSnapshot: AiOperatorSnapshot,
+    onOperatorCommand: (AiOperatorCommand) -> String
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val aiStore = remember(context) { AiProviderStore(context.applicationContext) }
     var aiConfig by remember(aiStore) {
         mutableStateOf(runCatching { aiStore.load() }.getOrNull())
     }
-    var activeTabIndex by rememberSaveable { mutableStateOf(GdExtraModule.UI_BUILDER.ordinal) }
-    val activeTab = GdExtraModule.entries[activeTabIndex.coerceIn(0, GdExtraModule.entries.lastIndex)]
+    var activeTabIndex by rememberSaveable {
+        mutableStateOf(GdExtraModule.UI_BUILDER.ordinal)
+    }
+    val activeTab = GdExtraModule.entries[
+        activeTabIndex.coerceIn(0, GdExtraModule.entries.lastIndex)
+    ]
 
     Column(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 760.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 760.dp)
     ) {
         PrimaryTabRow(selectedTabIndex = activeTab.ordinal) {
             GdExtraModule.entries.forEach { module ->
@@ -92,6 +97,7 @@ fun GdShellToolsSheet(
                             imageVector = when (module) {
                                 GdExtraModule.UI_BUILDER -> Icons.Rounded.Tune
                                 GdExtraModule.AI_HUB -> Icons.Rounded.AutoAwesome
+                                GdExtraModule.AI_OPERATOR -> Icons.Rounded.MusicNote
                                 GdExtraModule.LYRICS -> Icons.Rounded.Lyrics
                             },
                             contentDescription = null
@@ -130,6 +136,18 @@ fun GdShellToolsSheet(
                         store = aiStore,
                         initialConfig = aiConfig,
                         onConfigChanged = { aiConfig = it }
+                    )
+                }
+
+                GdExtraModule.AI_OPERATOR -> Column(
+                    modifier = Modifier.fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
+                ) {
+                    AiOperatorPanel(
+                        aiConfig = aiConfig,
+                        snapshot = operatorSnapshot,
+                        onExecute = onOperatorCommand
                     )
                 }
 
