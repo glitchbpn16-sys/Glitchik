@@ -5,6 +5,9 @@ import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -12,11 +15,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import com.glitchik.app.design.GdActions
+import com.glitchik.app.ai.AiOperatorCommand
+import com.glitchik.app.ai.AiOperatorSnapshot
+import com.glitchik.app.ai.AiOperatorTrack
+import com.glitchik.app.lyrics.LrcLineUi
 import com.glitchik.app.design.GdApp
 import com.glitchik.app.design.GdDownload
 import com.glitchik.app.design.GdLibrary
@@ -29,6 +41,8 @@ import com.glitchik.app.design.rememberGdSettings
 import com.glitchik.app.playlists.StoredPlaylist
 import com.glitchik.app.history.PlayedTrack
 import kotlinx.coroutines.delay
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tune
 
 /**
  * Adapter between the existing Media3/Room/provider state and the independent
@@ -53,6 +67,11 @@ internal fun GlitchikGdShell(
     onRepeat: () -> Unit,
     onSearch: (String, GdSource?) -> Unit,
     onDownload: (String, Boolean) -> Unit,
+    onStop: () -> Unit,
+    onEnqueueTrack: (GdTrack, Boolean) -> Unit,
+    onSetRepeat: (GdRepeat) -> Unit,
+    uiBuilderConfig: UiBuilderConfig,
+    onUiBuilderChange: (UiBuilderConfig) -> Unit,
 ) {
     val context = LocalContext.current
     var playbackPulse by remember(player) { mutableLongStateOf(0L) }
@@ -183,6 +202,9 @@ internal fun GlitchikGdShell(
         )
     }
 
+    var toolsOpen by rememberSaveable { mutableStateOf(false) }
+    var lyrics by remember(currentTrack?.id) { mutableStateOf(emptyList<LrcLineUi>()) }
+
     val currentIndex = player?.currentMediaItemIndex?.coerceAtLeast(0) ?: 0
     val nextQueue = remember(queue, currentIndex) {
         queue.drop((currentIndex + 1).coerceIn(0, queue.size)).map(TrackEntry::toGdTrack)
@@ -259,14 +281,153 @@ internal fun GlitchikGdShell(
     )
 
     val (gdSettings, updateGdSettings) = rememberGdSettings()
-    GdApp(
-        player = gdPlayer,
-        library = gdLibrary,
-        settings = gdSettings,
-        onSettings = updateGdSettings,
-        actions = actions,
-        onExit = onExit
+    val operatorSnapshot = AiOperatorSnapshot(
+        isPlaying = isPlaying,
+        currentTitle = currentTrack?.title,
+        currentArtist = currentTrack?.artist,
+        positionMs = positionSnapshot,
+        durationMs = duration,
+        shuffle = player?.shuffleModeEnabled == true,
+        repeatMode = repeat.name,
+        currentQueueIndex = player?.currentMediaItemIndex ?: -1,
+        queue = queue.map { AiOperatorTrack(it.title, it.artist) },
+        library = localTracks.map { AiOperatorTrack(it.title, it.artist) }
     )
+
+    val executeOperatorCommand: (AiOperatorCommand) -> String = { command ->
+        when (command.type) {
+            "play" -> {
+                player?.play()
+                "Воспроизведение запущено"
+            }
+            "pause" -> {
+                player?.pause()
+                "Пауза"
+            }
+            "toggle" -> {
+                onPlayPause()
+                "Play/Pause переключён"
+            }
+            "stop" -> {
+                onStop()
+                "Воспроизведение остановлено"
+            }
+            "next" -> {
+                onNext()
+                "Следующий трек"
+            }
+            "previous" -> {
+                onPrevious()
+                "Предыдущий трек"
+            }
+            "seek_ms" -> {
+                val target = command.positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
+                onSeek(target)
+                "Перемотка на ${target / 1000L} сек."
+            }
+            "seek_percent" -> {
+                val target = (duration * command.percent / 100f).toLong().coerceIn(0L, duration)
+                onSeek(target)
+                "Перемотка на ${command.percent.toInt()}%"
+            }
+            "shuffle" -> {
+                if (player?.shuffleModeEnabled != command.enabled) onShuffle()
+                "Shuffle ${if (command.enabled == true) "включён" else "выключен"}"
+            }
+            "repeat" -> {
+                onSetRepeat(
+                    when (command.mode) {
+                        "ONE" -> GdRepeat.ONE
+                        "ALL" -> GdRepeat.ALL
+                        else -> GdRepeat.OFF
+                    }
+                )
+                "Повтор: ${command.mode}"
+            }
+            "play_library" -> {
+                val track = localTracks.getOrNull(command.index)
+                if (track == null) "Трек не найден в медиатеке"
+                else {
+                    onPlay(track, localTracks)
+                    "Запускаю: ${track.title}"
+                }
+            }
+            "play_queue" -> {
+                val targetIndex = command.index
+                if (player == null || targetIndex !in 0 until player.mediaItemCount) {
+                    "Позиция не найдена в очереди"
+                } else {
+                    player.seekToDefaultPosition(targetIndex)
+                    player.play()
+                    "Запускаю элемент очереди №${targetIndex + 1}"
+                }
+            }
+            "enqueue_library", "play_next_library" -> {
+                val track = localTracks.getOrNull(command.index)
+                if (track == null) "Трек не найден в медиатеке"
+                else {
+                    onEnqueueTrack(track, command.type == "play_next_library")
+                    if (command.type == "play_next_library") {
+                        "Добавлено следующим: ${track.title}"
+                    } else {
+                        "Добавлено в конец очереди: ${track.title}"
+                    }
+                }
+            }
+            "like_current" -> {
+                if (currentTrack == null) "Сейчас нечего добавить в избранное"
+                else {
+                    actions.like()
+                    "Избранное переключено"
+                }
+            }
+            "set_speed" -> {
+                player?.setPlaybackParameters(PlaybackParameters(command.speed))
+                "Скорость: ${command.speed}x"
+            }
+            "search" -> {
+                onSearch(command.query, null)
+                "Поиск запущен: ${command.query}"
+            }
+            else -> "Команда не поддерживается"
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        GdApp(
+            player = gdPlayer,
+            library = gdLibrary,
+            settings = gdSettings,
+            onSettings = updateGdSettings,
+            actions = actions,
+            onExit = onExit
+        )
+
+        FloatingActionButton(
+            onClick = { toolsOpen = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 94.dp)
+        ) {
+            Icon(Icons.Rounded.Tune, contentDescription = "Инструменты Глитчика")
+        }
+
+        if (toolsOpen) {
+            ModalBottomSheet(onDismissRequest = { toolsOpen = false }) {
+                GdShellToolsSheet(
+                    uiBuilderConfig = uiBuilderConfig,
+                    onUiBuilderChange = onUiBuilderChange,
+                    currentTrackTitle = currentTrack?.title ?: "Нет активного трека",
+                    currentArtist = currentTrack?.artist.orEmpty(),
+                    trackKey = currentTrack?.id ?: "no-active-track",
+                    lyrics = lyrics,
+                    onLyricsChange = { lyrics = it },
+                    currentPositionMs = positionSnapshot,
+                    onSeekTo = onSeek,
+                    operatorSnapshot = operatorSnapshot,
+                    onOperatorCommand = executeOperatorCommand
+                )
+            }
+        }
+    }
 
     pendingDownload?.let { track ->
         AlertDialog(
