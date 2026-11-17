@@ -408,15 +408,23 @@ internal fun GlitchikGdShell(
                 }
             }
             "seek_ms" -> {
-                val target = command.positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
-                onSeek(target)
-                "Перемотка на " + (target / 1000L) + " сек."
+                if (activePlayer == null || duration <= 0L) {
+                    "Плеер или длительность трека недоступны"
+                } else {
+                    val target = command.positionMs.coerceIn(0L, duration)
+                    onSeek(target)
+                    "Перемотка на " + (target / 1000L) + " сек."
+                }
             }
             "seek_percent" -> {
-                val target = (duration * command.percent / 100f).toLong()
-                    .coerceIn(0L, duration.coerceAtLeast(0L))
-                onSeek(target)
-                "Перемотка на " + command.percent.toInt() + "%"
+                if (activePlayer == null || duration <= 0L) {
+                    "Плеер или длительность трека недоступны"
+                } else {
+                    val target = (duration * command.percent / 100f).toLong()
+                        .coerceIn(0L, duration)
+                    onSeek(target)
+                    "Перемотка на " + command.percent.toInt() + "%"
+                }
             }
             "seek_relative_ms" -> {
                 if (activePlayer == null || duration <= 0L) {
