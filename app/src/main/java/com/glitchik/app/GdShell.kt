@@ -352,12 +352,24 @@ internal fun GlitchikGdShell(
                 "Воспроизведение остановлено"
             }
             "next" -> {
-                onNext()
-                "Следующий трек"
+                if (activePlayer == null || activePlayer.mediaItemCount == 0) {
+                    "В очереди нет следующего трека"
+                } else {
+                    onNext()
+                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    activePlayer.play()
+                    "Следующий трек"
+                }
             }
             "previous" -> {
-                onPrevious()
-                "Предыдущий трек"
+                if (activePlayer == null || activePlayer.mediaItemCount == 0) {
+                    "В очереди нет предыдущего трека"
+                } else {
+                    onPrevious()
+                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    activePlayer.play()
+                    "Предыдущий трек"
+                }
             }
             "seek_ms" -> {
                 val target = command.positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
@@ -387,7 +399,8 @@ internal fun GlitchikGdShell(
                     "Сначала выбери композицию"
                 } else {
                     activePlayer.seekTo(0L)
-                    if (!activePlayer.isPlaying) activePlayer.play()
+                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    activePlayer.play()
                     "Трек начат сначала"
                 }
             }
