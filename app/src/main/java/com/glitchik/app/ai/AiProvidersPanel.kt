@@ -159,7 +159,7 @@ fun AiProvidersPanel(
 
         Box(modifier = Modifier.fillMaxWidth()) {
             TextButton(
-                enabled = !busy && baseUrl.isNotBlank() && model.isNotBlank() &&
+                enabled = !busy && baseUrl.isNotBlank() &&
                     (!selected.needsKey || apiKey.isNotBlank()),
                 onClick = {
                     val config = buildConfig()
