@@ -3,9 +3,7 @@ package com.glitchik.app.ai
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -31,9 +29,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Provider-agnostic AI connection panel.
- *
- * The caller may share the store and receive changes so other tools use the
- * exact same active configuration. Secrets remain inside AiProviderStore.
+ * The caller may share the encrypted store and receive the active config.
  */
 @Composable
 fun AiProvidersPanel(
@@ -46,65 +42,59 @@ fun AiProvidersPanel(
         store ?: AiProviderStore(context.applicationContext)
     }
     val scope = rememberCoroutineScope()
-    val storedConfig = remember(providerStore) {
-        runCatching { providerStore.load() }.getOrNull()
-    }
-    val initial = initialConfig ?: storedConfig
-    val matchingPreset = remember(initial) {
-        initial?.let { config ->
-            AiProviderCatalog.presets.firstOrNull {
-                it.name == config.name && it.protocol == config.protocol
-            } ?: AiProviderPreset(
-                name = config.name,
-                baseUrl = config.baseUrl,
-                model = config.model,
-                protocol = config.protocol,
-                needsKey = config.apiKey.isNotBlank()
-            )
+
+    var storedConfig by remember(providerStore) { mutableStateOf<AiProviderConfig?>(null) }
+    var loading by remember(providerStore) { mutableStateOf(true) }
+    LaunchedEffect(providerStore) {
+        storedConfig = withContext(Dispatchers.IO) {
+            runCatching { providerStore.load() }.getOrNull()
         }
+        loading = false
+        if (initialConfig == null) onConfigChanged(storedConfig)
     }
+
+    val activeInitial = initialConfig ?: storedConfig
     var selected by remember(providerStore) {
-        mutableStateOf(
-            matchingPreset ?: AiProviderCatalog.presets.first()
-        )
+        mutableStateOf(AiProviderCatalog.presets.first())
     }
-    var name by remember(providerStore) { mutableStateOf(initial?.name ?: selected.name) }
-    var baseUrl by remember(providerStore) { mutableStateOf(initial?.baseUrl ?: selected.baseUrl) }
-    var model by remember(providerStore) { mutableStateOf(initial?.model ?: selected.model) }
-    var apiKey by remember(providerStore) { mutableStateOf(initial?.apiKey.orEmpty()) }
+    var name by remember(providerStore) { mutableStateOf(AiProviderCatalog.presets.first().name) }
+    var baseUrl by remember(providerStore) { mutableStateOf(AiProviderCatalog.presets.first().baseUrl) }
+    var model by remember(providerStore) { mutableStateOf(AiProviderCatalog.presets.first().model) }
+    var apiKey by remember(providerStore) { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
-    var status by remember(providerStore) {
-        mutableStateOf(
-            if (initial == null) "AI-провайдер не настроен"
-            else "Сохранено: ${initial.name} · ${initial.model}"
-        )
-    }
+    var status by remember(providerStore) { mutableStateOf("Загрузка конфигурации AI…") }
     var prompt by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
-    // A parent may refresh the shared config after another panel saves or clears it.
-    LaunchedEffect(initialConfig) {
-        initialConfig?.let { config ->
+    LaunchedEffect(activeInitial, loading) {
+        if (activeInitial != null) {
             val preset = AiProviderCatalog.presets.firstOrNull {
-                it.name == config.name && it.protocol == config.protocol
+                it.name == activeInitial.name && it.protocol == activeInitial.protocol
             } ?: AiProviderPreset(
-                config.name,
-                config.baseUrl,
-                config.model,
-                config.protocol,
-                config.apiKey.isNotBlank()
+                name = activeInitial.name,
+                baseUrl = activeInitial.baseUrl,
+                model = activeInitial.model,
+                protocol = activeInitial.protocol,
+                needsKey = activeInitial.apiKey.isNotBlank()
             )
             selected = preset
-            name = config.name
-            baseUrl = config.baseUrl
-            model = config.model
-            apiKey = config.apiKey
-            status = "Подключение: ${config.name} · ${config.model}"
+            name = activeInitial.name
+            baseUrl = activeInitial.baseUrl
+            model = activeInitial.model
+            apiKey = activeInitial.apiKey
+            status = "Подключено: ${activeInitial.name} · ${activeInitial.model}"
+        } else if (!loading) {
+            selected = AiProviderCatalog.presets.first()
+            name = selected.name
+            baseUrl = selected.baseUrl
+            model = selected.model
+            apiKey = ""
+            status = "AI-провайдер не настроен"
         }
     }
 
-    fun buildConfig(): AiProviderConfig = AiProviderConfig(
+    fun buildConfig() = AiProviderConfig(
         name = name.trim(),
         baseUrl = baseUrl.trim(),
         model = model.trim(),
@@ -217,6 +207,7 @@ fun AiProvidersPanel(
                             withContext(Dispatchers.IO) { providerStore.save(config) }
                         }
                         result.onSuccess {
+                            storedConfig = config
                             onConfigChanged(config)
                             status = "Подключение сохранено на устройстве"
                         }
@@ -261,12 +252,9 @@ fun AiProvidersPanel(
                         withContext(Dispatchers.IO) { providerStore.clear() }
                     }
                     result.onSuccess {
-                        name = selected.name
-                        baseUrl = selected.baseUrl
-                        model = selected.model
-                        apiKey = ""
-                        answer = ""
+                        storedConfig = null
                         onConfigChanged(null)
+                        answer = ""
                         status = "Сохранённые данные подключения удалены"
                     }
                     result.onFailure {
