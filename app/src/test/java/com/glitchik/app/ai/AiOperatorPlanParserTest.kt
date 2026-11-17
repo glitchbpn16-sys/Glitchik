@@ -16,6 +16,14 @@ class AiOperatorPlanParserTest {
     )
 
     @Test
+    fun promptDoesNotExposeLocalPlaybackIdentityToken() {
+        val privateSnapshot = snapshot.copy(playbackToken = "content://private/local-track/123")
+
+        assertTrue(!privateSnapshot.toPromptJson().has("playbackToken"))
+        assertTrue(!privateSnapshot.toPromptJson().has("playback_token"))
+    }
+
+    @Test
     fun acceptsOnePlaybackCommand() {
         val plan = AiOperatorPlanParser.parse(
             """
