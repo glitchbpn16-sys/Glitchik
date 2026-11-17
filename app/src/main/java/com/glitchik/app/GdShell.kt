@@ -26,11 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.common.PlaybackParameters
 import com.glitchik.app.design.GdActions
 import com.glitchik.app.ai.AiOperatorCommand
 import com.glitchik.app.ai.AiOperatorSnapshot
-import com.glitchik.app.ai.AiOperatorTrack
 import com.glitchik.app.lyrics.LrcLineUi
 import com.glitchik.app.design.GdApp
 import com.glitchik.app.design.GdDownload
@@ -74,7 +72,6 @@ internal fun GlitchikGdShell(
     onSearch: (String, GdSource?) -> Unit,
     onDownload: (String, Boolean) -> Unit,
     onStop: () -> Unit,
-    onEnqueueTrack: (GdTrack, Boolean) -> Unit,
     onSetRepeat: (GdRepeat) -> Unit,
     uiBuilderConfig: UiBuilderConfig,
     onUiBuilderChange: (UiBuilderConfig) -> Unit,
@@ -319,25 +316,36 @@ internal fun GlitchikGdShell(
         positionMs = positionSnapshot,
         durationMs = duration,
         shuffle = player?.shuffleModeEnabled == true,
-        repeatMode = repeat.name,
-        currentQueueIndex = player?.currentMediaItemIndex ?: -1,
-        queue = queue.map { AiOperatorTrack(it.title, it.artist) },
-        library = localTracks.map { AiOperatorTrack(it.title, it.artist) }
+        repeatMode = repeat.name
     )
 
     val executeOperatorCommand: (AiOperatorCommand) -> String = { command ->
+        val activePlayer = player
         when (command.type) {
             "play" -> {
-                player?.play()
-                "Воспроизведение запущено"
+                if (activePlayer == null || currentTrack == null) {
+                    "Сначала выбери композицию"
+                } else {
+                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    activePlayer.play()
+                    "Воспроизведение запущено"
+                }
             }
             "pause" -> {
-                player?.pause()
+                activePlayer?.pause()
                 "Пауза"
             }
             "toggle" -> {
-                onPlayPause()
-                "Play/Pause переключён"
+                if (activePlayer == null || currentTrack == null) {
+                    "Сначала выбери композицию"
+                } else if (activePlayer.isPlaying) {
+                    activePlayer.pause()
+                    "Пауза"
+                } else {
+                    if (activePlayer.playbackState == Player.STATE_IDLE) activePlayer.prepare()
+                    activePlayer.play()
+                    "Воспроизведение продолжено"
+                }
             }
             "stop" -> {
                 onStop()
@@ -354,76 +362,65 @@ internal fun GlitchikGdShell(
             "seek_ms" -> {
                 val target = command.positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
                 onSeek(target)
-                "Перемотка на ${target / 1000L} сек."
+                "Перемотка на " + (target / 1000L) + " сек."
             }
             "seek_percent" -> {
-                val target = (duration * command.percent / 100f).toLong().coerceIn(0L, duration)
+                val target = (duration * command.percent / 100f).toLong()
+                    .coerceIn(0L, duration.coerceAtLeast(0L))
                 onSeek(target)
-                "Перемотка на ${command.percent.toInt()}%"
+                "Перемотка на " + command.percent.toInt() + "%"
+            }
+            "seek_relative_ms" -> {
+                if (activePlayer == null || duration <= 0L) {
+                    "Длительность трека неизвестна"
+                } else {
+                    val target = (activePlayer.currentPosition + command.deltaMs)
+                        .coerceIn(0L, duration)
+                    onSeek(target)
+                    val direction = if (command.deltaMs > 0L) "вперёд" else "назад"
+                    "Перемотка " + direction + " на " +
+                        (kotlin.math.abs(command.deltaMs) / 1000L) + " сек."
+                }
+            }
+            "restart" -> {
+                if (activePlayer == null || currentTrack == null) {
+                    "Сначала выбери композицию"
+                } else {
+                    activePlayer.seekTo(0L)
+                    if (!activePlayer.isPlaying) activePlayer.play()
+                    "Трек начат сначала"
+                }
             }
             "shuffle" -> {
-                if (player?.shuffleModeEnabled != command.enabled) onShuffle()
-                "Shuffle ${if (command.enabled == true) "включён" else "выключен"}"
+                if (activePlayer == null) {
+                    "Плеер недоступен"
+                } else {
+                    if (activePlayer.shuffleModeEnabled != command.enabled) onShuffle()
+                    if (command.enabled == true) "Случайное воспроизведение включено"
+                    else "Случайное воспроизведение выключено"
+                }
             }
             "repeat" -> {
-                onSetRepeat(
-                    when (command.mode) {
-                        "ONE" -> GdRepeat.ONE
-                        "ALL" -> GdRepeat.ALL
-                        else -> GdRepeat.OFF
-                    }
-                )
-                "Повтор: ${command.mode}"
-            }
-            "play_library" -> {
-                val track = localTracks.getOrNull(command.index)
-                if (track == null) "Трек не найден в медиатеке"
-                else {
-                    onPlay(track, localTracks)
-                    "Запускаю: ${track.title}"
-                }
-            }
-            "play_queue" -> {
-                val targetIndex = command.index
-                if (player == null || targetIndex !in 0 until player.mediaItemCount) {
-                    "Позиция не найдена в очереди"
+                if (activePlayer == null) {
+                    "Плеер недоступен"
                 } else {
-                    player.seekToDefaultPosition(targetIndex)
-                    player.play()
-                    "Запускаю элемент очереди №${targetIndex + 1}"
-                }
-            }
-            "enqueue_library", "play_next_library" -> {
-                val track = localTracks.getOrNull(command.index)
-                if (track == null) "Трек не найден в медиатеке"
-                else {
-                    onEnqueueTrack(track, command.type == "play_next_library")
-                    if (command.type == "play_next_library") {
-                        "Добавлено следующим: ${track.title}"
-                    } else {
-                        "Добавлено в конец очереди: ${track.title}"
+                    onSetRepeat(
+                        when (command.mode) {
+                            "ONE" -> GdRepeat.ONE
+                            "ALL" -> GdRepeat.ALL
+                            else -> GdRepeat.OFF
+                        }
+                    )
+                    when (command.mode) {
+                        "ONE" -> "Повтор текущего трека включён"
+                        "ALL" -> "Повтор очереди включён"
+                        else -> "Повтор выключен"
                     }
                 }
-            }
-            "like_current" -> {
-                if (currentTrack == null) "Сейчас нечего добавить в избранное"
-                else {
-                    actions.like()
-                    "Избранное переключено"
-                }
-            }
-            "set_speed" -> {
-                player?.setPlaybackParameters(PlaybackParameters(command.speed))
-                "Скорость: ${command.speed}x"
-            }
-            "search" -> {
-                onSearch(command.query, null)
-                "Поиск запущен: ${command.query}"
             }
             else -> "Команда не поддерживается"
         }
     }
-
     Box(Modifier.fillMaxSize()) {
         GdApp(
             player = gdPlayer,
