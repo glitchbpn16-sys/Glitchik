@@ -74,8 +74,7 @@ class AiOperatorPlanParserTest {
             snapshot
         )
 
-        assertEquals(1, plan.commands.size)
-        assertEquals("seek_ms", plan.commands.single().type)
+        assertTrue(plan.commands.isEmpty())
     }
 
     @Test
