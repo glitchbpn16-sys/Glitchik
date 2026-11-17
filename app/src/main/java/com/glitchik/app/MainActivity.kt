@@ -673,6 +673,7 @@ class MainActivity : ComponentActivity() {
                             GdRepeat.ONE -> Player.REPEAT_MODE_ONE
                         }
                     },
+                    onMascotSpeak = ::speakMascot,
                     uiBuilderConfig = uiBuilderState.value,
                     onUiBuilderChange = ::saveUiBuilder
                 )
@@ -2459,7 +2460,7 @@ private fun Header(
 }
 
 @Composable
-private fun BlobbyMascot(
+internal fun BlobbyMascot(
     size: androidx.compose.ui.unit.Dp,
     onTap: () -> Unit = {}
 ) {
