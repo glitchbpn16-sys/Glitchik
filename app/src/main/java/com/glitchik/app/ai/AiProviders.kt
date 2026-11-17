@@ -78,9 +78,10 @@ class AiProviderStore(context: Context) {
         ).takeIf { it.baseUrl.isNotBlank() && it.model.isNotBlank() }
     }
     fun save(config: AiProviderConfig) {
-        require(config.baseUrl.startsWith("https://") || isLocalEndpoint(config.baseUrl)) {
-            "Разрешены HTTPS-адреса и локальные адреса loopback для локальных моделей"
+        require(isAllowedBaseUrl(config.baseUrl)) {
+            "Разрешены HTTPS-адреса и локальные HTTP-адреса loopback без логина, query и fragment"
         }
+        require(config.name.isNotBlank()) { "Укажи название подключения" }
         require(config.model.isNotBlank()) { "Укажи идентификатор модели" }
         val json = JSONObject()
             .put("name", config.name)
@@ -93,8 +94,20 @@ class AiProviderStore(context: Context) {
     fun clear() = vault.remove(STORE_KEY)
 
     private fun isLocalEndpoint(value: String): Boolean {
-        val host = runCatching { URL(value).host.lowercase() }.getOrNull() ?: return false
-        return host == "localhost" || host == "127.0.0.1" || host == "::1"
+        val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return false
+        val host = uri.host.orEmpty().removePrefix("[").removeSuffix("]").lowercase()
+        return uri.scheme.equals("http", ignoreCase = true) &&
+            (host == "localhost" || host == "127.0.0.1" || host == "::1") &&
+            uri.userInfo == null && uri.rawQuery == null && uri.fragment == null
+    }
+
+    private fun isAllowedBaseUrl(value: String): Boolean {
+        val uri = runCatching { java.net.URI(value.trim()) }.getOrNull() ?: return false
+        val host = uri.host.orEmpty().removePrefix("[").removeSuffix("]")
+        val validHost = host.isNotBlank()
+        val clean = uri.userInfo == null && uri.rawQuery == null && uri.fragment == null
+        val secure = uri.scheme.equals("https", ignoreCase = true)
+        return validHost && clean && (secure || isLocalEndpoint(value.trim()))
     }
     private companion object { const val STORE_KEY = "ai_provider_config_v1" }
 }
@@ -162,7 +175,10 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val response = when (config.protocol) {
             AiProtocol.OPENAI_COMPATIBLE -> {
                 val endpoint = if (root.endsWith("/models")) root else "$root/models"
-                requestGet(endpoint, mapOf("Authorization" to "Bearer ${config.apiKey}"))
+                val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
+                    ?.let { mapOf("Authorization" to "Bearer $it") }
+                    ?: emptyMap()
+                requestGet(endpoint, authHeaders)
             }
             AiProtocol.ANTHROPIC -> {
                 val endpoint = when {
@@ -176,7 +192,12 @@ class AiProviderClient(private val config: AiProviderConfig) {
                 ))
             }
             AiProtocol.GEMINI -> {
-                val endpoint = if (root.endsWith("/models")) root else "$root/v1beta/models"
+                val endpoint = when {
+                    root.endsWith("/v1beta/models") -> root
+                    root.endsWith("/v1beta") -> "$root/models"
+                    root.endsWith("/models") -> root
+                    else -> "$root/v1beta/models"
+                }
                 val url = if (config.apiKey.isBlank()) endpoint
                     else endpoint + "?key=" + java.net.URLEncoder.encode(config.apiKey, "UTF-8")
                 requestGet(url, emptyMap())
@@ -209,7 +230,10 @@ class AiProviderClient(private val config: AiProviderConfig) {
         } else {
             body.put("temperature", 0.4)
         }
-        val response = request(endpoint, body, mapOf("Authorization" to "Bearer ${config.apiKey}"))
+        val authHeaders = config.apiKey.takeIf { it.isNotBlank() }
+            ?.let { mapOf("Authorization" to "Bearer $it") }
+            ?: emptyMap()
+        val response = request(endpoint, body, authHeaders)
         return response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             ?.optString("content")?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Провайдер не вернул текст ответа: ${response.toString().take(700)}")
