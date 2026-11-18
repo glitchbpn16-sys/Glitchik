@@ -109,6 +109,14 @@ class MainActivity : ComponentActivity() {
         var providerPrompt by remember { mutableStateOf("Привет. Кратко представься.") }
         var providerResult by remember { mutableStateOf("") }
         var providerBusy by remember { mutableStateOf(false) }
+        var openCodeUrl by remember { mutableStateOf("") }
+        var openCodeUsername by remember { mutableStateOf("opencode") }
+        var openCodePassword by remember { mutableStateOf("") }
+        var openCodeTask by remember { mutableStateOf("") }
+        var openCodeSessionId by remember { mutableStateOf("") }
+        var openCodeStatus by remember { mutableStateOf("OpenCode не подключён") }
+        var openCodeMessages by remember { mutableStateOf("") }
+        var openCodeBusy by remember { mutableStateOf(false) }
         var selectedTool by remember { mutableStateOf("") }
         var arguments by remember { mutableStateOf("{}") }
         var connectionState by remember { mutableStateOf("Не подключено") }
@@ -123,6 +131,9 @@ class MainActivity : ComponentActivity() {
             apiKey = secrets.read("provider_key") ?: ""
             providerName = secrets.read("provider_name") ?: providerName
             token = secrets.read("mcp_token") ?: ""
+            openCodeUrl = secrets.read("opencode_url") ?: ""
+            openCodeUsername = secrets.read("opencode_username") ?: "opencode"
+            openCodePassword = secrets.read("opencode_password") ?: ""
         }
 
         MaterialTheme {
@@ -206,6 +217,100 @@ class MainActivity : ComponentActivity() {
                             }
                         }) { Text(if (providerBusy) "Запрос…" else "Проверить провайдера") }
                         Text(providerResult)
+
+                        HorizontalDivider()
+                        Text("OpenCode Cloud — задачи для кодирующего агента", style = MaterialTheme.typography.titleLarge)
+                        Text("Подключение к собственному OpenCode Server / Codespace. Удалённый сервер должен использовать HTTPS и Basic Auth.")
+                        OutlinedTextField(
+                            value = openCodeUrl,
+                            onValueChange = { openCodeUrl = it },
+                            label = { Text("OpenCode Server URL (порт 4096)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = openCodeUsername,
+                            onValueChange = { openCodeUsername = it },
+                            label = { Text("Username (обычно opencode)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = openCodePassword,
+                            onValueChange = { openCodePassword = it },
+                            label = { Text("OpenCode Server password") },
+                            modifier = Modifier.fillMaxWidth(),
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                        )
+                        Button(enabled = !openCodeBusy, onClick = {
+                            openCodeBusy = true
+                            scope.launch {
+                                try {
+                                    secrets.save("opencode_url", openCodeUrl)
+                                    secrets.save("opencode_username", openCodeUsername)
+                                    secrets.save("opencode_password", openCodePassword)
+                                    openCodeStatus = "Проверка: " +
+                                        OpenCodeClient().checkServer(openCodeUrl, openCodeUsername, openCodePassword)
+                                } catch (error: Throwable) {
+                                    openCodeStatus = "Подключение не выполнено: " +
+                                        (error.message ?: "ошибка OpenCode API")
+                                } finally {
+                                    openCodeBusy = false
+                                }
+                            }
+                        }) { Text(if (openCodeBusy) "Проверка…" else "Проверить OpenCode") }
+                        OutlinedTextField(
+                            value = openCodeTask,
+                            onValueChange = { openCodeTask = it.take(OpenCodeClient.MAX_PROMPT_CHARS) },
+                            label = { Text("Задача для кодирующего агента") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3
+                        )
+                        Button(enabled = !openCodeBusy && openCodeTask.isNotBlank(), onClick = {
+                            openCodeBusy = true
+                            scope.launch {
+                                try {
+                                    secrets.save("opencode_url", openCodeUrl)
+                                    secrets.save("opencode_username", openCodeUsername)
+                                    secrets.save("opencode_password", openCodePassword)
+                                    val session = OpenCodeClient().submitTask(
+                                        openCodeUrl,
+                                        openCodeUsername,
+                                        openCodePassword,
+                                        openCodeTask,
+                                        openCodeSessionId.takeIf { it.isNotBlank() }
+                                    )
+                                    openCodeSessionId = session.id
+                                    openCodeStatus = "Задача принята сервером. Session ID: " + session.id
+                                } catch (error: Throwable) {
+                                    openCodeStatus = "Задача не отправлена: " +
+                                        (error.message ?: "ошибка OpenCode API")
+                                } finally {
+                                    openCodeBusy = false
+                                }
+                            }
+                        }) { Text(if (openCodeBusy) "Отправка…" else "Отправить задачу кодирующему агенту") }
+                        Button(enabled = !openCodeBusy && openCodeSessionId.isNotBlank(), onClick = {
+                            openCodeBusy = true
+                            scope.launch {
+                                try {
+                                    val messages = OpenCodeClient().readRecentMessages(
+                                        openCodeUrl, openCodeUsername, openCodePassword, openCodeSessionId
+                                    )
+                                    openCodeMessages = messages.joinToString("\n\n").ifBlank {
+                                        "Ответов пока нет. Агент может ещё работать."
+                                    }
+                                } catch (error: Throwable) {
+                                    openCodeMessages = "Не удалось прочитать результат: " +
+                                        (error.message ?: "ошибка API")
+                                } finally {
+                                    openCodeBusy = false
+                                }
+                            }
+                        }) { Text("Проверить результат задачи") }
+                        Text(openCodeStatus)
+                        Text(openCodeMessages)
+                        Text(
+                            "Запросы запускаются только после нажатия кнопки. OpenCode работает в удалённой рабочей папке сервера; проверь разрешения и изменения агента там. Agent Connect не вызывает отдельные shell-команды OpenCode."
+                        )
                         Text(
                             "Профиль использует формат OpenAI Chat Completions. " +
                                 "Для Anthropic, Gemini и OAuth нужны отдельные официальные адаптеры; " +
