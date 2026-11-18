@@ -95,10 +95,11 @@ class OpenCodeClient {
             "GET",
             "/api/session/${Uri.encode(sessionId)}/message?limit=8&order=desc"
         )
-        val root = JSONObject(raw)
+        val trimmed = raw.trimStart()
+        val root = if (trimmed.startsWith("{")) JSONObject(raw) else JSONObject()
         val data = root.optJSONArray("data")
             ?: root.optJSONArray("messages")
-            ?: if (raw.trimStart().startsWith("[")) JSONArray(raw) else JSONArray()
+            ?: if (trimmed.startsWith("[")) JSONArray(raw) else JSONArray()
 
         buildList {
             for (index in 0 until data.length()) {
