@@ -24,6 +24,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.minutes
 
 class EditorMcpServer {
     private var running: EmbeddedServer<*, *>? = null
@@ -47,7 +48,12 @@ class EditorMcpServer {
                     finish()
                 }
             }
-            mcpStreamableHttp { mcpServer }
+            mcpStreamableHttp(
+                path = "/mcp",
+                allowedHosts = listOf("127.0.0.1", "localhost"),
+                sessionIdleTimeout = 2.minutes,
+                maxSessions = 2
+            ) { mcpServer }
         }
         instance.start(wait = false)
         running = instance
@@ -99,7 +105,7 @@ class EditorMcpServer {
                 },
                 required = listOf("startMs", "endMs")
             ),
-            toolAnnotations = ToolAnnotations(readOnlyHint = false, openWorldHint = false)
+            toolAnnotations = ToolAnnotations(readOnlyHint = false, destructiveHint = false, openWorldHint = false)
         ) { request ->
             val start = request.arguments?.get("startMs")?.jsonPrimitive?.content?.toLongOrNull()
             val end = request.arguments?.get("endMs")?.jsonPrimitive?.content?.toLongOrNull()
@@ -108,10 +114,19 @@ class EditorMcpServer {
             if (!EditorSession.sourceReady || start == null || end == null ||
                 start < 0 || end <= start || end > duration
             ) {
-                CallToolResult(content = listOf(TextContent("Proposal rejected: choose a video and valid trim range.")), isError = true)
+                CallToolResult(
+                    content = listOf(TextContent("Proposal rejected: choose a video and valid trim range.")),
+                    isError = true
+                )
             } else {
                 EditorSession.proposal = TrimProposal(start, end, note.take(240))
-                CallToolResult(content = listOf(TextContent("Trim proposal saved. User approval in the Jelly Bridge app is required before export. No media has been changed.")))
+                CallToolResult(
+                    content = listOf(
+                        TextContent(
+                            "Trim proposal saved. User approval in the Jelly Bridge app is required before export. No media has been changed."
+                        )
+                    )
+                )
             }
         }
         return server
