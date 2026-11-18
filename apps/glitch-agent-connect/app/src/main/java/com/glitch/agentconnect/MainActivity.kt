@@ -1,7 +1,10 @@
 package com.glitch.agentconnect
 
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -34,12 +37,17 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
+import java.security.SecureRandom
+import android.util.Base64
 
 class MainActivity : ComponentActivity() {
     private val requestCode = 7462
     private val mcpConnection = McpConnection()
     private lateinit var secrets: SecureSecretStore
+    private lateinit var localMcpServer: AgentConnectMcpServer
     private var shizukuState by mutableStateOf("Проверка не выполнялась")
+    private var localMcpActive by mutableStateOf(false)
+    private var localMcpToken by mutableStateOf("")
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { code, result ->
         if (code == requestCode) {
@@ -56,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         secrets = SecureSecretStore(this)
+        localMcpServer = AgentConnectMcpServer(this)
         Shizuku.addRequestPermissionResultListener(permissionListener)
         setContent { AgentConnectScreen() }
     }
@@ -63,10 +72,14 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         lifecycleScope.launch { mcpConnection.disconnect() }
+        localMcpServer.stop()
+        localMcpActive = false
+        localMcpToken = ""
     }
 
     override fun onDestroy() {
         Shizuku.removeRequestPermissionResultListener(permissionListener)
+        localMcpServer.stop()
         super.onDestroy()
     }
 
@@ -93,6 +106,9 @@ class MainActivity : ComponentActivity() {
         var providerUrl by remember { mutableStateOf("http://127.0.0.1:11434/v1") }
         var model by remember { mutableStateOf("local-model") }
         var apiKey by remember { mutableStateOf("") }
+        var providerPrompt by remember { mutableStateOf("Привет. Кратко представься.") }
+        var providerResult by remember { mutableStateOf("") }
+        var providerBusy by remember { mutableStateOf(false) }
         var selectedTool by remember { mutableStateOf("") }
         var arguments by remember { mutableStateOf("{}") }
         var connectionState by remember { mutableStateOf("Не подключено") }
@@ -164,15 +180,42 @@ class MainActivity : ComponentActivity() {
                                 resultText = it.message ?: "Ошибка сохранения профиля."
                             }
                         }) { Text("Сохранить профиль") }
+                        OutlinedTextField(
+                            value = providerPrompt,
+                            onValueChange = { providerPrompt = it.take(8_000) },
+                            label = { Text("Тестовый запрос") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2
+                        )
+                        Button(enabled = !providerBusy, onClick = {
+                            providerBusy = true
+                            scope.launch {
+                                try {
+                                    secrets.save("provider_name", providerName.take(64))
+                                    secrets.save("provider_url", providerUrl)
+                                    secrets.save("provider_model", model)
+                                    secrets.save("provider_key", apiKey)
+                                    providerResult = ProviderClient().complete(
+                                        providerUrl, model, apiKey, providerPrompt
+                                    )
+                                } catch (error: Throwable) {
+                                    providerResult = "Ошибка: " + (error.message ?: "запрос к API")
+                                } finally {
+                                    providerBusy = false
+                                }
+                            }
+                        }) { Text(if (providerBusy) "Запрос…" else "Проверить провайдера") }
+                        Text(providerResult)
                         Text(
-                            "Профиль хранит настройки OpenAI Chat Completions-compatible API. " +
-                                "Для протоколов Anthropic, Gemini и OAuth нужны отдельные официальные адаптеры."
+                            "Профиль использует формат OpenAI Chat Completions. " +
+                                "Для Anthropic, Gemini и OAuth нужны отдельные официальные адаптеры; " +
+                                "другие совместимые endpoints можно подключать напрямую."
                         )
                     }
 
                     item {
                         HorizontalDivider()
-                        Text("MCP Connect", style = MaterialTheme.typography.titleLarge)
+                        Text("MCP Connect — подключиться к ИИ-инструментам", style = MaterialTheme.typography.titleLarge)
                         OutlinedTextField(
                             value = endpoint,
                             onValueChange = { endpoint = it },
@@ -215,11 +258,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     item {
-                        Text("Инструменты сервера", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Инструменты только перечисляются автоматически. Вызов выполняется " +
-                                "после ручного выбора, проверки аргументов и отдельного нажатия."
-                        )
+                        Text("Инструменты удалённого сервера", style = MaterialTheme.typography.titleMedium)
+                        Text("Инструменты только перечисляются автоматически. Вызов — после ручного выбора и отдельного нажатия.")
                         OutlinedTextField(
                             value = selectedTool,
                             onValueChange = { selectedTool = it },
@@ -261,6 +301,65 @@ class MainActivity : ComponentActivity() {
 
                     item {
                         HorizontalDivider()
+                        Text("Локальный MCP-сервер — предоставить инструменты ИИ", style = MaterialTheme.typography.titleLarge)
+                        Text("Сервер доступен только на этом телефоне, пока приложение открыто.")
+                        if (!localMcpActive) {
+                            Button(onClick = {
+                                val newToken = createToken()
+                                runCatching {
+                                    localMcpServer.start(newToken)
+                                    localMcpToken = newToken
+                                    localMcpActive = true
+                                }.onFailure {
+                                    resultText = "Не удалось запустить локальный MCP: " + (it.message ?: "ошибка")
+                                }
+                            }) { Text("Включить локальный MCP") }
+                        } else {
+                            Text("Endpoint: http://127.0.0.1:" + AgentConnectMcpServer.PORT + "/mcp")
+                            Text("Bearer token: " + localMcpToken)
+                            Button(onClick = {
+                                localMcpServer.stop()
+                                localMcpToken = ""
+                                localMcpActive = false
+                            }) { Text("Отключить локальный MCP") }
+                        }
+                        Text("Доступные инструменты: get_device_diagnostics, get_shizuku_permission_status, propose_open_settings.")
+                    }
+
+                    item {
+                        AgentDeviceSession.pendingSettings?.let { proposal ->
+                            HorizontalDivider()
+                            Text("Запрос ИИ на открытие настроек", style = MaterialTheme.typography.titleLarge)
+                            Text("Предлагается открыть: " + proposal.title)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    val intent = when (proposal.target) {
+                                        "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+                                        "battery" -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                                        "network" -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                                        "storage" -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+                                        "app" -> Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:" + packageName)
+                                        )
+                                        else -> null
+                                    }
+                                    AgentDeviceSession.pendingSettings = null
+                                    runCatching {
+                                        if (intent != null) startActivity(intent)
+                                    }.onFailure {
+                                        resultText = "Экран настроек недоступен на этой версии Android."
+                                    }
+                                }) { Text("Подтвердить и открыть") }
+                                Button(onClick = {
+                                    AgentDeviceSession.pendingSettings = null
+                                }) { Text("Отклонить") }
+                            }
+                        }
+                    }
+
+                    item {
+                        HorizontalDivider()
                         Text("Shizuku — проверка полномочий", style = MaterialTheme.typography.titleLarge)
                         Text(shizukuState)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,7 +381,7 @@ class MainActivity : ComponentActivity() {
                             }) { Text("Запросить разрешение") }
                         }
                         Text(
-                            "Эта версия не исполняет shell-команды и не меняет системные параметры. " +
+                            "Эта версия не исполняет shell-команды, не читает приватные данные и не меняет системные параметры. " +
                                 "Она только показывает выданные полномочия и UID."
                         )
                     }
@@ -302,14 +401,15 @@ class MainActivity : ComponentActivity() {
                             )
                             Text("Термальное состояние: " + it.thermalStatus)
                         }
-                        Text("Данные снимаются один раз по нажатию, без постоянного мониторинга.")
+                        Text("Съём показателей выполняется один раз по нажатию, без постоянного мониторинга.")
                     }
+
                     item {
                         HorizontalDivider()
                         Text(resultText)
                         Text(
-                            "Энергопрофиль: без polling, фонового сервиса и постоянного wake lock; " +
-                                "MCP-соединение закрывается при переходе приложения в фон."
+                            "Энергопрофиль: без polling, фоновых сервисов и постоянных wake lock; " +
+                                "локальный и удалённый MCP отключаются при переходе приложения в фон."
                         )
                     }
                 }
@@ -330,5 +430,11 @@ class MainActivity : ComponentActivity() {
         is JSONObject -> jsonObjectToMap(value)
         is JSONArray -> (0 until value.length()).map { jsonValue(value.get(it)) }
         else -> value
+    }
+
+    private fun createToken(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.URL_SAFE)
     }
 }
