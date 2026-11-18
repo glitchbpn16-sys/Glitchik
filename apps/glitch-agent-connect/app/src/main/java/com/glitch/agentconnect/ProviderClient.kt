@@ -55,6 +55,7 @@ class ProviderClient {
 
             when (protocol.lowercase()) {
                 "anthropic" -> {
+                    require(apiKey.isNotBlank()) { "Anthropic требует собственный API key." }
                     endpoint = normalized + "/v1/messages"
                     headers["x-api-key"] = apiKey
                     headers["anthropic-version"] = "2023-06-01"
@@ -71,6 +72,7 @@ class ProviderClient {
                         )
                 }
                 "gemini" -> {
+                    require(apiKey.isNotBlank()) { "Gemini API требует собственный API key." }
                     val base = normalized.removeSuffix("/v1beta")
                     endpoint = base + "/v1beta/models/" + Uri.encode(model) + ":generateContent"
                     headers["x-goog-api-key"] = apiKey
