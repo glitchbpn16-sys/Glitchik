@@ -50,3 +50,12 @@ MCP is a protocol, not a universal remote-control bypass. An application must ex
 - Limit session count and idle lifetime.
 - Do not poll for tools continuously; refresh only on connect or manual action.
 - Keep media analysis/export separate from the MCP request thread and expose cancellation.
+
+
+## OpenCode coding workspace adapter
+
+Glitch Agent Connect can also connect to an OpenCode Server using HTTPS and Basic Auth. It uses the official API to check server info, create a session, submit a prompt and read recent assistant messages.
+
+The adapter never calls the separate /shell or /command endpoints. The remote agent runs inside the server's own workspace and inherits the server's configured permissions, tools, model, and policies. The user should review the Codespace permissions and resulting diffs. A request is submitted only after an explicit Send action in the app.
+
+An OpenCode server may execute its own configured coding workflow after accepting a prompt. This is distinct from the phone app executing arbitrary device commands. Keep the server private, protect it with Basic Auth, use HTTPS for remote access, and do not expose its port publicly without the supported access controls.
