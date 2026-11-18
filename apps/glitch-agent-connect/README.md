@@ -1,17 +1,18 @@
 # Glitch Agent Connect
 
-Standalone Android app project (Kotlin + Jetpack Compose) for AI provider profiles, MCP connections, Shizuku permission diagnostics and device health snapshots.
+Standalone Android app project (Kotlin + Jetpack Compose) for provider connections, MCP tools, Shizuku permission diagnostics and device health snapshots.
 
 ## Current scope
 
-- Store a provider URL, model and API key with AES-GCM using a key generated in Android Keystore.
-- Connect to MCP Streamable HTTP servers with a user-supplied Bearer token.
-- List remote tools and call a selected tool only after the user explicitly presses the call button.
-- Require HTTPS for remote MCP servers; plain HTTP is accepted only for loopback addresses.
-- Display Shizuku binder and permission state. This build does not run shell commands or change system settings.
-- Collect RAM, Battery Saver, battery level and thermal status only when the user taps the diagnostics button.
+- Store provider URL, model and API key with AES-GCM using a key generated in Android Keystore.
+- Send a bounded test request to an OpenAI Chat Completions-compatible endpoint after the user taps the test button.
+- Connect to remote MCP Streamable HTTP servers with a user-supplied Bearer token; list and call tools only after an explicit user action.
+- Optionally host a local MCP server at `http://127.0.0.1:8766/mcp` with a random Bearer token.
+- Local MCP tools expose on-demand device diagnostics and Shizuku permission status.
+- A local MCP tool can propose opening a whitelisted Android Settings screen; the user must confirm inside the app before the screen is opened.
+- Display Shizuku binder and permission state. This build does not run shell commands or directly change system settings.
 
-The provider form stores an OpenAI Chat Completions-compatible profile. Other wire protocols need dedicated adapters. It does not scrape keys from repositories or provide third-party tokens. OAuth requires each provider's own official flow.
+The provider form currently supports the OpenAI Chat Completions wire format. Other APIs need dedicated protocol adapters or a compatible gateway. MCP can connect to tools exposed by other applications, but an application must provide an API, MCP server or supported plugin. The app does not scrape keys from repositories or provide third-party tokens. OAuth requires each provider's own official flow.
 
 ## Build
 
@@ -20,12 +21,12 @@ From repository root:
     gradle --no-daemon -p apps/glitch-agent-connect :app:testDebugUnitTest
     gradle --no-daemon -p apps/glitch-agent-connect :app:assembleDebug
 
-APK: apps/glitch-agent-connect/app/build/outputs/apk/debug/app-debug.apk
+APK: `apps/glitch-agent-connect/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Energy policy
 
-No foreground/background service, periodic polling, auto-starting agents or permanent wake lock. MCP is opened only by the user and closed when the Activity leaves the foreground. HTTP calls have bounded timeouts. Device diagnostics are on-demand.
+No periodic polling, auto-starting agents or permanent wake lock. Remote MCP and the local MCP server are started only by the user and stopped when the Activity leaves the foreground. HTTP requests have bounded timeouts. MCP sessions are limited to two with a short idle timeout. Device diagnostics are on-demand.
 
 ## Device-control boundary
 
-Shizuku permissions differ between ADB and root and between Android versions. This first version checks permission and UID only. Future write operations must be allowlisted, previewed and confirmed individually, with a visible audit record and disconnect control.
+Shizuku permissions differ between ADB and root and between Android versions. This version reads permission and UID only. Remote agents can propose opening a small set of Android Settings screens, but cannot apply settings, execute arbitrary shell commands, access private app data or flash firmware. No automated bootloader unlocking or bypassing device protections is included. Any future write operations must be allowlisted, previewed and confirmed individually.
