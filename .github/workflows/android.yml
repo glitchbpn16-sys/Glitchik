@@ -2,7 +2,18 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, master, build/glitchik-0.7.0 ]
+    branches:
+      - main
+      - master
+      - build/glitchik-0.7.0
+      - 'feature/**'
+      - 'integration/**'
+      - 'agent/**'
+      - 'feat/**'
+      - 'fix/**'
+      - 'ui/**'
+      - 'perf/**'
+      - 'audit/**'
   pull_request:
   workflow_dispatch:
 
