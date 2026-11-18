@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
         var endpoint by remember { mutableStateOf("http://127.0.0.1:8081/mcp") }
         var token by remember { mutableStateOf("") }
         var providerName by remember { mutableStateOf("Custom OpenAI-compatible") }
+        var providerProtocol by remember { mutableStateOf("openai-compatible") }
         var providerUrl by remember { mutableStateOf("http://127.0.0.1:11434/v1") }
         var model by remember { mutableStateOf("local-model") }
         var apiKey by remember { mutableStateOf("") }
@@ -126,6 +127,7 @@ class MainActivity : ComponentActivity() {
         val tools = remember { mutableStateListOf<String>() }
 
         LaunchedEffect(Unit) {
+            providerProtocol = secrets.read("provider_protocol") ?: providerProtocol
             providerUrl = secrets.read("provider_url") ?: providerUrl
             model = secrets.read("provider_model") ?: model
             apiKey = secrets.read("provider_key") ?: ""
@@ -158,6 +160,12 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
+                            value = providerProtocol,
+                            onValueChange = { providerProtocol = it.trim().lowercase().take(40) },
+                            label = { Text("Protocol: openai-compatible / anthropic / gemini") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
                             value = providerUrl,
                             onValueChange = { providerUrl = it },
                             label = { Text("OpenAI-compatible base URL") },
@@ -183,6 +191,7 @@ class MainActivity : ComponentActivity() {
                                         providerUrl.startsWith("http://localhost")
                                 ) { "Удалённые API должны использовать HTTPS." }
                                 secrets.save("provider_name", providerName.take(64))
+                                secrets.save("provider_protocol", providerProtocol)
                                 secrets.save("provider_url", providerUrl)
                                 secrets.save("provider_model", model)
                                 secrets.save("provider_key", apiKey)
@@ -203,11 +212,12 @@ class MainActivity : ComponentActivity() {
                             scope.launch {
                                 try {
                                     secrets.save("provider_name", providerName.take(64))
+                                    secrets.save("provider_protocol", providerProtocol)
                                     secrets.save("provider_url", providerUrl)
                                     secrets.save("provider_model", model)
                                     secrets.save("provider_key", apiKey)
                                     providerResult = ProviderClient().complete(
-                                        providerUrl, model, apiKey, providerPrompt
+                                        providerProtocol, providerUrl, model, apiKey, providerPrompt
                                     )
                                 } catch (error: Throwable) {
                                     providerResult = "Ошибка: " + (error.message ?: "запрос к API")
@@ -312,9 +322,9 @@ class MainActivity : ComponentActivity() {
                             "Запросы запускаются только после нажатия кнопки. OpenCode работает в удалённой рабочей папке сервера; проверь разрешения и изменения агента там. Agent Connect не вызывает отдельные shell-команды OpenCode."
                         )
                         Text(
-                            "Профиль использует формат OpenAI Chat Completions. " +
-                                "Для Anthropic, Gemini и OAuth нужны отдельные официальные адаптеры; " +
-                                "другие совместимые endpoints можно подключать напрямую."
+                            "Поддерживаемые протоколы: OpenAI Chat Completions-compatible " +
+                                "(OpenRouter, xAI и локальные серверы), Anthropic Messages и Gemini generateContent. " +
+                                "Другие провайдеры можно подключить через совместимый endpoint или MCP."
                         )
                     }
 
