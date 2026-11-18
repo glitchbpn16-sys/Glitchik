@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
                         OutlinedTextField(
                             value = providerUrl,
                             onValueChange = { providerUrl = it },
-                            label = { Text("OpenAI-compatible base URL") },
+                            label = { Text("Provider base URL") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
