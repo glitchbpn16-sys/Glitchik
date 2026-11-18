@@ -62,11 +62,19 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Package complete source tree
+        run: git archive --format=zip --output=Glitchik-0.21.0-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glitchik-0.21.0-source
+          path: Glitchik-0.21.0-source.zip
+          if-no-files-found: error
+          retention-days: 14
 
   publish-preview:
-    name: Publish UI Builder preview release
+    name: Publish Glitchik 0.21.0 preview
     needs: build
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/feature/ui-builder-clean-room'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/integration/gdshell-tools-sheet'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,21 +83,27 @@ jobs:
         with:
           name: Glitchik-debug-apk
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glitchik-0.21.0-source
+          path: dist
       - name: Create or update GitHub prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="glitchik-0.19.0-preview"
-          APK="dist/Glitchik-UI-Builder-debug.apk"
+          TAG="glitchik-0.21.0-preview"
+          APK="dist/Glitchik-0.21.0-debug.apk"
+          SOURCE="dist/Glitchik-0.21.0-source.zip"
           test -s "dist/app-debug.apk"
+          test -s "$SOURCE"
           cp "dist/app-debug.apk" "$APK"
-          NOTES="Preview build of Glitchik 0.19.0 from feature/ui-builder-clean-room. Includes Audius catalog streaming and Radio Browser HTTPS stations. Debug APK for device testing; not production-signed."
+          NOTES="Preview build of Glitchik 0.21.0 from integration/gdshell-tools-sheet. Includes the local Media3 player, provider catalogue adapters, persistent settings, Design Studio, AI provider hub and playback-only AI controls. Debug APK for device testing; not production-signed. Source archive contains the exact tested commit."
           if gh release view "$TAG" --repo "glitchbpn16-sys/Glitchik" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber --repo "glitchbpn16-sys/Glitchik"
+            gh release upload "$TAG" "$APK" "$SOURCE" --clobber --repo "glitchbpn16-sys/Glitchik"
           else
-            gh release create "$TAG" "$APK" \
-              --title "Glitchik 0.19.0 Preview" \
+            gh release create "$TAG" "$APK" "$SOURCE" \
+              --title "Glitchik 0.21.0 Preview" \
               --notes "$NOTES" \
               --prerelease \
               --target "$GITHUB_SHA" \
