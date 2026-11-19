@@ -97,7 +97,8 @@ class AgentConnectMcpServer(context: Context) {
                             "; lowMemory=" + report.lowMemory +
                             "; batterySaver=" + report.batterySaver +
                             "; batteryPercent=" + report.batteryPercent +
-                            "; thermalStatus=" + report.thermalStatus
+                            "; thermalStatus=" + report.thermalStatus +
+                            "; recommendations=" + report.recommendations.joinToString(" | ")
                     )
                 )
             )
