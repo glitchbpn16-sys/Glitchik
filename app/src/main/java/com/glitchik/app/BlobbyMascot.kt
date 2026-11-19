@@ -78,6 +78,24 @@ fun BlobbyMascot(
         drawPath(body,Color.White.copy(alpha=.8f),style=Stroke(width=1.7f*u))
         drawOval(Color.White.copy(alpha=.55f),Offset(w*.25f,h*.25f),Size(w*.14f,h*.07f))
 
+        // Bloop has his own fringe and scarf silhouette rather than being only a recolor.
+        if (character == MascotCharacter.BLOOP) {
+            val fringe = Path().apply {
+                moveTo(w*.28f,h*.34f)
+                cubicTo(w*.31f,h*.19f,w*.44f,h*.17f,w*.54f,h*.25f)
+                lineTo(w*.61f,h*.19f)
+                lineTo(w*.60f,h*.32f)
+                lineTo(w*.53f,h*.29f)
+                lineTo(w*.48f,h*.35f)
+                lineTo(w*.42f,h*.30f)
+                close()
+            }
+            drawPath(fringe, Color(0xFF26396F))
+            drawCircle(Color(0xFFB9ECFF), 2.3f*u, Offset(w*.61f,h*.30f))
+            drawLine(Color(0xFF294C9B),Offset(w*.39f,h*.70f),Offset(w*.51f,h*.76f),3.4f*u,StrokeCap.Round)
+            drawLine(Color(0xFF294C9B),Offset(w*.51f,h*.76f),Offset(w*.62f,h*.69f),3.4f*u,StrokeCap.Round)
+        }
+
         val angry=behavior.mood==MascotMood.CAPRICIOUS
         val sad=behavior.mood==MascotMood.MELANCHOLIC
         val sleepy=behavior.pose==MascotPose.SLEEP||behavior.mood==MascotMood.SLEEPY
