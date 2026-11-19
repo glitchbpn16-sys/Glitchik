@@ -93,6 +93,15 @@ class ProviderClient {
                             JSONObject().put("maxOutputTokens", 900)
                         )
                 }
+                "openai-responses" -> {
+                    require(apiKey.isNotBlank()) { "OpenAI Responses API требует собственный API key." }
+                    endpoint = normalized + "/responses"
+                    headers[HttpHeaders.Authorization] = "Bearer " + apiKey
+                    payload = JSONObject()
+                        .put("model", model)
+                        .put("input", prompt)
+                        .put("max_output_tokens", 900)
+                }
                 "openai-compatible" -> {
                     endpoint = normalized + "/chat/completions"
                     if (apiKey.isNotBlank()) {
@@ -111,7 +120,7 @@ class ProviderClient {
                         .put("max_tokens", 900)
                 }
                 else -> error(
-                    "Неподдерживаемый протокол. Используй openai-compatible, anthropic или gemini."
+                                    "Неподдерживаемый протокол. Используй openai-responses, openai-compatible, anthropic или gemini."
                 )
             }
 
@@ -130,6 +139,27 @@ class ProviderClient {
             }
             val json = JSONObject(responseText)
             val answer = when (protocol.lowercase()) {
+                "openai-responses" -> {
+                    val output = json.optJSONArray("output") ?: JSONArray()
+                    buildString {
+                        for (index in 0 until output.length()) {
+                            val item = output.optJSONObject(index) ?: continue
+                            if (item.optString("type") != "message") continue
+                            val blocks = item.optJSONArray("content") ?: JSONArray()
+                            for (blockIndex in 0 until blocks.length()) {
+                                val block = blocks.optJSONObject(blockIndex) ?: continue
+                                val type = block.optString("type")
+                                if (type == "output_text" || type == "text") {
+                                    val value = block.optString("text")
+                                    if (value.isNotBlank()) {
+                                        if (isNotEmpty()) append('\\n')
+                                        append(value)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 "anthropic" -> {
                     val blocks = json.optJSONArray("content") ?: JSONArray()
                     buildString {
