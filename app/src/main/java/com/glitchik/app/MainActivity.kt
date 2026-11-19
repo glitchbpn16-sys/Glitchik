@@ -375,16 +375,9 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Голосовой движок Android ещё запускается", Toast.LENGTH_SHORT).show()
             return
         }
-        val lines = if (mascotCharacterState.value == MascotCharacter.BLOOP) {
-            listOf(
-                "О, наконец-то! Я уже заскучал. Что слушаем?",
-                "Эй, не переключай так быстро! Я ещё не дослушал!",
-                "Ладно, ладно. Но следующий трек выбираю я.",
-                "Серьёзно? Опять тишина? Включай что-нибудь!",
-                "Мне нравится этот ритм. Только не останавливай!"
-            )
-        } else {
-            listOf(
+        val character = mascotCharacterState.value
+        val lines = when (character) {
+            MascotCharacter.BLOBBY -> listOf(
                 "Эй! Я тут главный по музыке. Ну, почти!",
                 "Не трогай следующий трек! Этот мне ещё нравится!",
                 "Хм! Я ожидал чего-нибудь повеселее. Давай ещё раз!",
@@ -392,9 +385,35 @@ class MainActivity : ComponentActivity() {
                 "Ладно, включай. Но если песня скучная, я буду ворчать!",
                 "А вот это уже лучше! Продолжай, пожалуйста. Хотя нет, я не прошу!"
             )
+            MascotCharacter.BLOOP -> listOf(
+                "О, наконец-то! Я уже заскучал. Что слушаем?",
+                "Эй, не переключай так быстро! Я ещё не дослушал!",
+                "Ладно, ладно. Но следующий трек выбираю я.",
+                "Серьёзно? Опять тишина? Включай что-нибудь!",
+                "Мне нравится этот ритм. Только не останавливай!"
+            )
+            MascotCharacter.NOX -> listOf(
+                "Я не ворчу. Просто у меня музыкальный вкус лучше.",
+                "Хороший трек. Не испорти момент переключением.",
+                "Пауза? Ладно. Но я запомнил, на чём мы остановились.",
+                "Не торопись. Иногда музыку стоит дослушать.",
+                "Я хотел сказать, что трек отличный. Не привыкай к комплиментам."
+            )
         }
-        tts.setPitch(if (mascotCharacterState.value == MascotCharacter.BLOBBY) 1.78f else 1.42f)
-        tts.setSpeechRate(1.12f)
+        tts.setPitch(
+            when (character) {
+                MascotCharacter.BLOBBY -> 1.78f
+                MascotCharacter.BLOOP -> 1.48f
+                MascotCharacter.NOX -> 1.25f
+            }
+        )
+        tts.setSpeechRate(
+            when (character) {
+                MascotCharacter.BLOBBY -> 1.12f
+                MascotCharacter.BLOOP -> 1.06f
+                MascotCharacter.NOX -> 0.98f
+            }
+        )
         tts.speak(lines.random(), TextToSpeech.QUEUE_FLUSH, null, "glitchik-mascot-line")
     }
 
