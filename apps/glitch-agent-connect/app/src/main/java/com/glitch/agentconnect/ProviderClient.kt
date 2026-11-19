@@ -17,6 +17,188 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class ProviderClient {
+    suspend fun requestMcpTool(
+        baseUrl: String,
+        model: String,
+        apiKey: String,
+        prompt: String,
+        tools: List<McpToolInfo>
+    ): ProviderAgentResult = withContext(Dispatchers.IO) {
+        require(prompt.isNotBlank() && prompt.length <= 8_000) {
+            "Текст запроса должен содержать от 1 до 8 000 символов."
+        }
+        require(tools.isNotEmpty()) { "Подключённый MCP-сервер не предоставил инструментов." }
+        require(tools.size <= 100) { "Слишком много MCP-инструментов." }
+        require(model.isNotBlank() && model.length <= 160) { "Укажи Model ID." }
+
+        val normalized = baseUrl.trim().trimEnd('/')
+        val uri = Uri.parse(normalized)
+        val host = uri.host?.lowercase().orEmpty()
+        val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
+        require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
+            "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
+        }
+        require(uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "Base URL не должен содержать логин, пароль, query или fragment."
+        }
+
+        val toolDefinitions = JSONArray()
+        tools.forEach { tool ->
+            val schema = runCatching { JSONObject(tool.inputSchema) }
+                .getOrElse { error("MCP-сервер передал некорректную JSON-схему для " + tool.name) }
+            toolDefinitions.put(
+                JSONObject()
+                    .put("type", "function")
+                    .put(
+                        "function",
+                        JSONObject()
+                            .put("name", tool.name)
+                            .put("description", tool.description.take(2_000))
+                            .put("parameters", schema)
+                    )
+            )
+        }
+
+        val payload = JSONObject()
+            .put("model", model)
+            .put(
+                "messages",
+                JSONArray().put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put("content", prompt)
+                )
+            )
+            .put("tools", toolDefinitions)
+            .put("tool_choice", "auto")
+            .put("parallel_tool_calls", false)
+            .put("max_tokens", 1_200)
+
+        val client = HttpClient(CIO) {
+            followRedirects = false
+            install(HttpTimeout) {
+                connectTimeoutMillis = 8_000
+                requestTimeoutMillis = 40_000
+                socketTimeoutMillis = 40_000
+            }
+        }
+        try {
+            val response = client.post(normalized + "/chat/completions") {
+                contentType(ContentType.Application.Json)
+                if (apiKey.isNotBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer " + apiKey)
+                }
+                setBody(payload.toString())
+            }
+            val body = response.bodyAsText()
+            if (response.status.value !in 200..299) {
+                error("API вернул HTTP " + response.status.value + ". Проверь URL, ключ, модель и поддержку tool calling.")
+            }
+            val json = JSONObject(body)
+            val choice = json.optJSONArray("choices")?.optJSONObject(0)
+                ?: error("Провайдер не вернул choices.")
+            val message = choice.optJSONObject("message")
+                ?: error("Провайдер не вернул message.")
+            val calls = message.optJSONArray("tool_calls") ?: JSONArray()
+            if (calls.length() == 0) {
+                val text = message.optString("content")
+                ProviderAgentResult(text = text.takeIf { it.isNotBlank() }
+                    ?: "Модель не вернула ни текста, ни вызова инструмента.")
+            } else {
+                require(calls.length() == 1) {
+                    "Модель предложила несколько инструментов сразу. В этом режиме разрешён один вызов за раз; повтори запрос, попросив один шаг."
+                }
+                val call = calls.optJSONObject(0) ?: error("Некорректный tool call.")
+                val function = call.optJSONObject("function") ?: error("В tool call отсутствует function.")
+                val name = function.optString("name")
+                val args = function.optString("arguments")
+                require(name.isNotBlank() && name.length <= 128) { "Некорректное имя инструмента." }
+                require(args.isNotBlank() && args.length <= 16_000) {
+                    "Аргументы инструмента пустые или превышают 16 КБ."
+                }
+                JSONObject(args)
+                val selected = tools.firstOrNull { it.name == name }
+                    ?: error("Модель предложила инструмент, которого нет в списке подключённого сервера.")
+                ProviderAgentResult(
+                    proposal = ProviderToolProposal(
+                        toolName = name,
+                        argumentsJson = args,
+                        toolCallId = call.optString("id").takeIf { it.isNotBlank() }
+                            ?: error("Провайдер не вернул tool call ID."),
+                        assistantMessageJson = message.toString(),
+                        description = selected.description,
+                        inputSchema = selected.inputSchema
+                    )
+                )
+            }
+        } finally {
+            client.close()
+        }
+    }
+
+    suspend fun completeAfterMcpTool(
+        baseUrl: String,
+        model: String,
+        apiKey: String,
+        prompt: String,
+        proposal: ProviderToolProposal,
+        toolOutput: String
+    ): String = withContext(Dispatchers.IO) {
+        require(prompt.isNotBlank() && prompt.length <= 8_000)
+        require(toolOutput.length <= 12_000)
+        val normalized = baseUrl.trim().trimEnd('/')
+        val uri = Uri.parse(normalized)
+        val host = uri.host?.lowercase().orEmpty()
+        val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
+        require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
+            "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
+        }
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", prompt))
+            .put(
+                JSONObject()
+                    .put("role", "assistant")
+                    .put("tool_calls", JSONArray().put(JSONObject(proposal.assistantMessageJson)
+                        .optJSONArray("tool_calls")?.optJSONObject(0)
+                        ?: error("Не удалось восстановить исходный tool call.")))
+            )
+            .put(
+                JSONObject()
+                    .put("role", "tool")
+                    .put("tool_call_id", proposal.toolCallId)
+                    .put("content", toolOutput)
+            )
+        val payload = JSONObject()
+            .put("model", model)
+            .put("messages", messages)
+            .put("max_tokens", 1_200)
+        val client = HttpClient(CIO) {
+            followRedirects = false
+            install(HttpTimeout) {
+                connectTimeoutMillis = 8_000
+                requestTimeoutMillis = 40_000
+                socketTimeoutMillis = 40_000
+            }
+        }
+        try {
+            val response = client.post(normalized + "/chat/completions") {
+                contentType(ContentType.Application.Json)
+                if (apiKey.isNotBlank()) header(HttpHeaders.Authorization, "Bearer " + apiKey)
+                setBody(payload.toString())
+            }
+            val body = response.bodyAsText()
+            if (response.status.value !in 200..299) {
+                error("API вернул HTTP " + response.status.value + " при получении ответа после инструмента.")
+            }
+            val message = JSONObject(body).optJSONArray("choices")?.optJSONObject(0)
+                ?.optJSONObject("message") ?: error("Провайдер не вернул итоговый ответ.")
+            message.optString("content").takeIf { it.isNotBlank() }
+                ?: "Инструмент выполнен; модель не вернула дополнительный текст."
+        } finally {
+            client.close()
+        }
+    }
+
     suspend fun complete(
         protocol: String,
         baseUrl: String,
