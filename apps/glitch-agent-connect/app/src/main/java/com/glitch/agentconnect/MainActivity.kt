@@ -177,30 +177,34 @@ class MainActivity : ComponentActivity() {
                         )
                         OutlinedTextField(
                             value = providerProtocol,
+                            enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { providerProtocol = it.trim().lowercase().take(40); clearAgentProposal() },
                             label = { Text("Protocol: openai-responses / openai-compatible / anthropic / gemini") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = providerUrl,
+                            enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { providerUrl = it; clearAgentProposal() },
                             label = { Text("Provider base URL") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = model,
+                            enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { model = it; clearAgentProposal() },
                             label = { Text("Model ID") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = apiKey,
+                            enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { apiKey = it; clearAgentProposal() },
                             label = { Text("API key (encrypted)") },
                             modifier = Modifier.fillMaxWidth(),
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                         )
-                        Button(onClick = {
+                        Button(enabled = !agentBusy && !busy && !providerBusy, onClick = {
                             runCatching {
                                 require(
                                     providerUrl.startsWith("https://") ||
@@ -219,12 +223,13 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Сохранить профиль") }
                         OutlinedTextField(
                             value = providerPrompt,
+                            enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { providerPrompt = it.take(8_000); clearAgentProposal() },
                             label = { Text("Тестовый запрос") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2
                         )
-                        Button(enabled = !providerBusy, onClick = {
+                        Button(enabled = !providerBusy && !agentBusy && !busy, onClick = {
                             providerBusy = true
                             scope.launch {
                                 try {
@@ -440,12 +445,14 @@ class MainActivity : ComponentActivity() {
                         Text("Remote MCP должен поддерживать Streamable HTTP. Удалённым серверам нужен HTTPS; HTTP разрешён только на localhost.")
                         OutlinedTextField(
                             value = endpoint,
+                            enabled = !agentBusy && !busy,
                             onValueChange = { endpoint = it; clearAgentProposal() },
                             label = { Text("MCP endpoint URL") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = token,
+                            enabled = !agentBusy && !busy,
                             onValueChange = { token = it; clearAgentProposal() },
                             label = { Text("Bearer token") },
                             modifier = Modifier.fillMaxWidth(),
@@ -505,6 +512,7 @@ class MainActivity : ComponentActivity() {
                         }
                         OutlinedTextField(
                             value = arguments,
+                            enabled = !busy && !agentBusy,
                             onValueChange = {
                                 arguments = it.take(16_000)
                                 remoteToolApproved = false
