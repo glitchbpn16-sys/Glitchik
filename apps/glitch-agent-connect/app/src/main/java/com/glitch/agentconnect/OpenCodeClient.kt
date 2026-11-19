@@ -107,7 +107,10 @@ class OpenCodeClient {
                 val info = message.optJSONObject("info") ?: message
                 if (info.optString("type") != "assistant") continue
 
+                // OpenCode v1 wrapped message text in "parts"; v2 exposes
+                // assistant text blocks as "content". Accept both wire shapes.
                 val parts = message.optJSONArray("parts")
+                    ?: message.optJSONArray("content")
                     ?: info.optJSONArray("content")
                     ?: JSONArray()
 
