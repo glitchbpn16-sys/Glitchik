@@ -13,6 +13,8 @@ import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class McpToolInfo(
     val name: String,
@@ -68,7 +70,15 @@ class McpConnection {
                         description = tool.description?.take(2_000)
                             ?.ifBlank { "Сервер не предоставил описание." }
                             ?: "Сервер не предоставил описание.",
-                        inputSchema = tool.inputSchema.toString().take(6_000)
+                        inputSchema = JSONObject().apply {
+                            put("type", "object")
+                            put(
+                                "properties",
+                                JSONObject(tool.inputSchema.properties?.toString() ?: "{}")
+                            )
+                            tool.inputSchema.required?.let { put("required", JSONArray(it)) }
+                            tool.inputSchema.schema?.let { put("$" + "schema", it) }
+                        }.toString().take(6_000)
                     )
                 }
             httpClient = http
