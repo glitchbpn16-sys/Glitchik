@@ -14,12 +14,19 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+data class McpToolInfo(
+    val name: String,
+    val description: String,
+    val inputSchema: String
+)
+
 @OptIn(ExperimentalMcpApi::class)
 class McpConnection {
     private var httpClient: HttpClient? = null
     private var client: Client? = null
+    private var allowedToolNames: Set<String> = emptySet()
 
-    suspend fun connect(endpoint: String, token: String): List<String> = withContext(Dispatchers.IO) {
+    suspend fun connect(endpoint: String, token: String): List<McpToolInfo> = withContext(Dispatchers.IO) {
         disconnectInternal()
         val normalized = endpoint.trim()
         val uri = Uri.parse(normalized)
@@ -53,9 +60,20 @@ class McpConnection {
                 }
             )
             mcp.connect(transport)
-            val tools = mcp.listTools().tools.map { it.name }.take(100)
+            val tools = mcp.listTools().tools
+                .take(100)
+                .map { tool ->
+                    McpToolInfo(
+                        name = tool.name,
+                        description = tool.description?.take(2_000)
+                            ?.ifBlank { "Сервер не предоставил описание." }
+                            ?: "Сервер не предоставил описание.",
+                        inputSchema = tool.inputSchema.toString().take(6_000)
+                    )
+                }
             httpClient = http
             client = mcp
+            allowedToolNames = tools.map { it.name }.toSet()
             tools
         } catch (error: Throwable) {
             runCatching { mcp.close() }
@@ -67,11 +85,13 @@ class McpConnection {
     suspend fun callTool(name: String, arguments: Map<String, Any?>): String = withContext(Dispatchers.IO) {
         val active = checkNotNull(client) { "Сначала подключись к MCP-серверу." }
         require(name.isNotBlank() && name.length <= 128)
+        require(name in allowedToolNames) { "Можно вызывать только инструменты, полученные от подключённого сервера." }
         val result = active.callTool(name, arguments)
-        result.content.joinToString("\n") { content ->
+        val body = result.content.joinToString("\n") { content ->
             if (content is io.modelcontextprotocol.kotlin.sdk.types.TextContent) content.text
             else content.toString()
         }.take(12_000)
+        if (result.isError == true) "Ошибка инструмента: " + body else body
     }
 
     suspend fun disconnect() = withContext(Dispatchers.IO) {
@@ -83,6 +103,7 @@ class McpConnection {
         val oldHttp = httpClient
         client = null
         httpClient = null
+        allowedToolNames = emptySet()
         runCatching { oldClient?.close() }
         runCatching { oldHttp?.close() }
     }
