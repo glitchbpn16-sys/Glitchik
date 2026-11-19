@@ -2891,19 +2891,22 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
     Surface(
         modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(onClick = onClick).animateContentSize(),
         shape = cardShape,
-        color = if (selected) Color(0x263EBAA0) else Color(0x14FFFFFF),
-        border = BorderStroke(1.dp, if (selected) Color(0xFF9CE9DC) else Color(0x30FFFFFF))
+        color = if (selected) palette.primary.copy(alpha = 0.14f) else palette.surface.copy(alpha = 0.34f),
+        border = BorderStroke(
+            if (preset.surfaceStyle == SurfaceStyle.BRUTAL) 2.dp else 1.dp,
+            if (selected) palette.primary else palette.border
+        )
     ) {
         Row(modifier = Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(if (isLiquid) RoundedCornerShape(21.dp) else RoundedCornerShape(17.dp, 25.dp, 17.dp, 25.dp)).background(Brush.linearGradient(preview)),
+                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(RoundedCornerShape(preset.radiusDp.dp)).background(Brush.linearGradient(preview)),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     modifier = Modifier.size(33.dp),
-                    shape = if (isLiquid) CircleShape else RoundedCornerShape(12.dp, 19.dp, 12.dp, 19.dp),
-                    color = Color.White.copy(alpha = if (isLiquid) 0.24f else 0.30f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                    shape = RoundedCornerShape((preset.radiusDp / 2).coerceAtLeast(6).dp),
+                    color = palette.primary.copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, palette.border.copy(alpha = 0.75f))
                 ) { }
             }
             Spacer(Modifier.width(14.dp))
@@ -2914,9 +2917,9 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
                 if (selected) {
                     Spacer(Modifier.height(7.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF9CE9DC), modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = palette.primary, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Выбрано", color = Color(0xFF9CE9DC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Выбрано", color = palette.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
