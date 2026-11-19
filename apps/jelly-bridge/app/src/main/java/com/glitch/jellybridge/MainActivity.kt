@@ -56,7 +56,6 @@ import android.util.Base64
 
 @UnstableApi
 class MainActivity : ComponentActivity() {
-    private val editorMcp = EditorMcpServer()
     private var activeTransformer: Transformer? = null
     private var activeTempFile: File? = null
     private var completedExportUri by mutableStateOf<Uri?>(null)
@@ -71,7 +70,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        editorMcp.stop()
         if (exporting) {
             activeTransformer?.cancel()
             exporting = false
@@ -90,9 +88,11 @@ class MainActivity : ComponentActivity() {
         var durationMs by remember { mutableLongStateOf(0L) }
         var startText by remember { mutableStateOf("0") }
         var endText by remember { mutableStateOf("") }
-        var mcpEnabled by remember { mutableStateOf(false) }
-        var mcpToken by remember { mutableStateOf("") }
-        var proposalMessage by remember { mutableStateOf("") }
+        val mcpEnabled = EditorMcpRuntime.running
+        val mcpStarting = EditorMcpRuntime.starting
+        val mcpToken = EditorMcpRuntime.token
+        val proposalMessageState = remember { mutableStateOf("") }
+        var proposalMessage by proposalMessageState
 
         val sourcePicker = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocument()
@@ -252,35 +252,39 @@ class MainActivity : ComponentActivity() {
                     item {
                         HorizontalDivider()
                         Text("MCP Connect для монтажных агентов", style = MaterialTheme.typography.titleLarge)
-                        Text("Сервер работает только на этом телефоне (127.0.0.1) и только пока приложение открыто.")
-                        if (!mcpEnabled) {
+                        Text("Сервер доступен только на этом телефоне (127.0.0.1). При включении остаётся активным при переключении в Agent Connect; Android показывает постоянное уведомление с кнопкой остановки.")
+                        if (!mcpEnabled && !mcpStarting) {
                             Button(onClick = {
-                                mcpToken = createToken()
+                                val token = createToken()
+                                EditorMcpRuntime.token = token
+                                EditorMcpRuntime.starting = true
+                                EditorMcpRuntime.status = "Запуск MCP-сервера…"
                                 runCatching {
-                                    editorMcp.start(mcpToken)
-                                    mcpEnabled = true
-                                    exportStatus = "MCP сервер запущен на 127.0.0.1:" + EditorMcpServer.PORT
+                                    EditorMcpService.start(this@MainActivity, token)
                                 }.onFailure {
-                                    mcpToken = ""
-                                    exportStatus = "Не удалось запустить MCP: " + (it.message ?: "ошибка")
+                                    EditorMcpRuntime.starting = false
+                                    EditorMcpRuntime.token = ""
+                                    EditorMcpRuntime.status = "Не удалось запустить MCP: " + (it.message ?: "ошибка")
                                 }
                             }) { Text("Включить MCP Connect") }
-                        } else {
+                        } else if (mcpStarting) {
+                            Text("Запускается MCP-сервер…")
+                        }
+                        if (mcpEnabled) {
                             Text("Endpoint: http://127.0.0.1:" + EditorMcpServer.PORT + "/mcp")
                             Text("Bearer token: " + mcpToken)
-                            Button(onClick = {
-                                editorMcp.stop()
-                                mcpEnabled = false
-                                mcpToken = ""
-                            }) { Text("Отключить MCP") }
+                            Button(onClick = { EditorMcpService.stop(this@MainActivity) }) {
+                                Text("Отключить MCP")
+                            }
                         }
+                        Text(EditorMcpRuntime.status)
                         Text("Инструменты: get_editor_status (read-only), propose_trim (только предлагает диапазон). Экспорт запускается только вручную в приложении.")
                     }
                     item {
                         HorizontalDivider()
                         Text("Профиль слабого устройства", style = MaterialTheme.typography.titleLarge)
                         Text("В MVP нет фонового декодирования превью или генерации миниатюр. Экспорт — один за раз; прогресс проверяется раз в секунду только во время активного экспорта.")
-                        Text("Постоянные wake lock и фоновые очереди не используются. При уходе приложения в фон сервер MCP закрывается, экспорт отменяется.")
+                        Text("Постоянные wake lock и фоновые очереди не используются. MCP работает только после ручного включения; отдельная служба показывает уведомление и не запускает периодические задачи. При уходе приложения в фон экспорт отменяется.")
                     }
                 }
             }
