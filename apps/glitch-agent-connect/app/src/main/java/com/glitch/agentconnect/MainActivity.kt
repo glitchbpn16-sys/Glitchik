@@ -306,8 +306,8 @@ class MainActivity : ComponentActivity() {
                                                 proposal,
                                                 toolOutput
                                             )
-                                            agentAnswer = "Результат инструмента:\\n" + toolOutput +
-                                                "\\n\\nОтвет модели:\\n" + followUp
+                                            agentAnswer = "Результат инструмента:\n" + toolOutput +
+                                                "\n\nОтвет модели:\n" + followUp
                                             pendingAgentProposal = null
                                             agentToolApproved = false
                                         } catch (error: Throwable) {
