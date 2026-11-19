@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AgentConnectScreen() {
         val scope = rememberCoroutineScope()
-        var endpoint by remember { mutableStateOf("http://127.0.0.1:8081/mcp") }
+        var endpoint by remember { mutableStateOf("") }
         var token by remember { mutableStateOf("") }
         var providerName by remember { mutableStateOf("Custom OpenAI-compatible") }
         var providerProtocol by remember { mutableStateOf("openai-compatible") }
@@ -183,7 +183,8 @@ class MainActivity : ComponentActivity() {
                             value = apiKey,
                             onValueChange = { apiKey = it },
                             label = { Text("API key (encrypted)") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                         )
                         Button(onClick = {
                             runCatching {
@@ -333,6 +334,7 @@ class MainActivity : ComponentActivity() {
                     item {
                         HorizontalDivider()
                         Text("MCP Connect — подключиться к ИИ-инструментам", style = MaterialTheme.typography.titleLarge)
+                        Text("Удалённый сервер должен поддерживать MCP Streamable HTTP и HTTPS. HTTP разрешён только для localhost.")
                         OutlinedTextField(
                             value = endpoint,
                             onValueChange = { endpoint = it },
@@ -343,7 +345,8 @@ class MainActivity : ComponentActivity() {
                             value = token,
                             onValueChange = { token = it },
                             label = { Text("Bearer token") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(enabled = !busy, onClick = {
