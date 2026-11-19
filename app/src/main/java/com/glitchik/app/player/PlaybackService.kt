@@ -1,5 +1,6 @@
 package com.glitchik.app.player
 
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.media.audiofx.Equalizer
@@ -11,7 +12,12 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.glitchik.app.AudioMoodMonitor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.glitchik.app.history.ListeningHistoryStore
@@ -101,7 +107,21 @@ class PlaybackService : MediaSessionService() {
         equalizerSettings = EqualizerSettingsStore(applicationContext)
         equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
-        val exoPlayer = ExoPlayer.Builder(this)
+        val moodProcessor = MoodAudioProcessor(AudioMoodMonitor::publish)
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean
+            ): AudioSink {
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(false)
+                    .setAudioProcessors(arrayOf<AudioProcessor>(moodProcessor))
+                    .build()
+            }
+        }
+
+        val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
@@ -132,6 +152,7 @@ class PlaybackService : MediaSessionService() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
         persistPlaybackState()
         releaseEqualizer()
+        AudioMoodMonitor.clear()
         equalizerSettings.publishStatus("Включи музыку, чтобы подключить системный эквалайзер", available = false)
         equalizerSettings.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         player?.removeListener(persistenceListener)
