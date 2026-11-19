@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
         fun clearAgentProposal() {
             pendingAgentProposal = null
             agentToolApproved = false
+            remoteToolApproved = false
             agentAnswer = ""
         }
 
