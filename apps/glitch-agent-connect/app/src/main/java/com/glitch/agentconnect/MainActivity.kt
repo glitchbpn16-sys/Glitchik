@@ -132,6 +132,11 @@ class MainActivity : ComponentActivity() {
         var busy by remember { mutableStateOf(false) }
         val tools = remember { mutableStateListOf<McpToolInfo>() }
 
+        fun clearAgentProposal() {
+            pendingAgentProposal = null
+            agentToolApproved = false
+        }
+
         LaunchedEffect(Unit) {
             providerProtocol = secrets.read("provider_protocol") ?: providerProtocol
             providerUrl = secrets.read("provider_url") ?: providerUrl
@@ -167,25 +172,25 @@ class MainActivity : ComponentActivity() {
                         )
                         OutlinedTextField(
                             value = providerProtocol,
-                            onValueChange = { providerProtocol = it.trim().lowercase().take(40) },
+                            onValueChange = { providerProtocol = it.trim().lowercase().take(40); clearAgentProposal() },
                             label = { Text("Protocol: openai-responses / openai-compatible / anthropic / gemini") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = providerUrl,
-                            onValueChange = { providerUrl = it },
+                            onValueChange = { providerUrl = it; clearAgentProposal() },
                             label = { Text("Provider base URL") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = model,
-                            onValueChange = { model = it },
+                            onValueChange = { model = it; clearAgentProposal() },
                             label = { Text("Model ID") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = apiKey,
-                            onValueChange = { apiKey = it },
+                            onValueChange = { apiKey = it; clearAgentProposal() },
                             label = { Text("API key (encrypted)") },
                             modifier = Modifier.fillMaxWidth(),
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
@@ -209,7 +214,7 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Сохранить профиль") }
                         OutlinedTextField(
                             value = providerPrompt,
-                            onValueChange = { providerPrompt = it.take(8_000) },
+                            onValueChange = { providerPrompt = it.take(8_000); clearAgentProposal() },
                             label = { Text("Тестовый запрос") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2
@@ -428,13 +433,13 @@ class MainActivity : ComponentActivity() {
                         Text("Remote MCP должен поддерживать Streamable HTTP. Удалённым серверам нужен HTTPS; HTTP разрешён только на localhost.")
                         OutlinedTextField(
                             value = endpoint,
-                            onValueChange = { endpoint = it },
+                            onValueChange = { endpoint = it; clearAgentProposal() },
                             label = { Text("MCP endpoint URL") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = token,
-                            onValueChange = { token = it },
+                            onValueChange = { token = it; clearAgentProposal() },
                             label = { Text("Bearer token") },
                             modifier = Modifier.fillMaxWidth(),
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
@@ -444,6 +449,7 @@ class MainActivity : ComponentActivity() {
                                 tools.clear()
                                 selectedTool = ""
                                 remoteToolApproved = false
+                                clearAgentProposal()
                                 busy = true
                                 scope.launch {
                                     try {
@@ -467,6 +473,7 @@ class MainActivity : ComponentActivity() {
                                     tools.clear()
                                     selectedTool = ""
                                     remoteToolApproved = false
+                                    clearAgentProposal()
                                     connectionState = "Отключено"
                                 }
                             }) { Text("Отключить") }
