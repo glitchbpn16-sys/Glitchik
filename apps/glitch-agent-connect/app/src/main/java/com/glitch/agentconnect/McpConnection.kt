@@ -34,6 +34,8 @@ class McpConnection {
         require(token.isNotBlank()) { "Нужен отдельный токен подключения." }
 
         val http = HttpClient(CIO) {
+            // Never forward a bearer token to a redirect target.
+            followRedirects = false
             install(SSE)
             install(HttpTimeout) {
                 connectTimeoutMillis = 10_000
