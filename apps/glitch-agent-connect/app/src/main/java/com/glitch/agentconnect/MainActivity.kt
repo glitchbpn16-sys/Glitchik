@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -120,6 +121,7 @@ class MainActivity : ComponentActivity() {
         var openCodeBusy by remember { mutableStateOf(false) }
         var selectedTool by remember { mutableStateOf("") }
         var arguments by remember { mutableStateOf("{}") }
+        var remoteToolApproved by remember { mutableStateOf(false) }
         var connectionState by remember { mutableStateOf("Не подключено") }
         var resultText by remember { mutableStateOf("") }
         var report by remember { mutableStateOf<DeviceReport?>(null) }
@@ -162,7 +164,7 @@ class MainActivity : ComponentActivity() {
                         OutlinedTextField(
                             value = providerProtocol,
                             onValueChange = { providerProtocol = it.trim().lowercase().take(40) },
-                            label = { Text("Protocol: openai-compatible / anthropic / gemini") },
+                            label = { Text("Protocol: openai-responses / openai-compatible / anthropic / gemini") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
@@ -353,6 +355,7 @@ class MainActivity : ComponentActivity() {
                                         tools.clear()
                                         tools.addAll(found)
                                         selectedTool = found.firstOrNull().orEmpty()
+                                        remoteToolApproved = false
                                         connectionState = "Подключено. Инструментов: " + found.size
                                     } catch (error: Throwable) {
                                         connectionState = "Ошибка: " + (error.message ?: "подключение")
@@ -377,19 +380,36 @@ class MainActivity : ComponentActivity() {
                         Text("Инструменты только перечисляются автоматически. Вызов — после ручного выбора и отдельного нажатия.")
                         OutlinedTextField(
                             value = selectedTool,
-                            onValueChange = { selectedTool = it },
+                            onValueChange = {
+                                selectedTool = it
+                                remoteToolApproved = false
+                            },
                             label = { Text("Имя инструмента") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = arguments,
-                            onValueChange = { arguments = it },
+                            onValueChange = {
+                                arguments = it
+                                remoteToolApproved = false
+                            },
                             label = { Text("Аргументы JSON") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Checkbox(
+                                checked = remoteToolApproved,
+                                onCheckedChange = { remoteToolApproved = it }
+                            )
+                            Text("Я проверил сервер, имя инструмента и аргументы и разрешаю этот вызов.")
+                        }
                         Button(
-                            enabled = !busy && selectedTool.isNotBlank() && mcpConnection.isConnected,
+                            enabled = !busy && remoteToolApproved &&
+                                selectedTool.isNotBlank() && mcpConnection.isConnected,
                             onClick = {
                                 busy = true
                                 scope.launch {
