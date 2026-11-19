@@ -111,7 +111,7 @@ class EditorMcpServer {
             val note = request.arguments?.get("note")?.jsonPrimitive?.content ?: "AI edit proposal"
             val duration = EditorSession.durationMs
             if (!EditorSession.sourceReady || start == null || end == null ||
-                start < 0 || end <= start || end > duration
+                !TrimRangeValidator.isValid(duration, start, end)
             ) {
                 CallToolResult(
                     content = listOf(TextContent("Proposal rejected: choose a video and valid trim range.")),
