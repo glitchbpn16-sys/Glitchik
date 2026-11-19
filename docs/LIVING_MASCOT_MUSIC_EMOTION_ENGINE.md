@@ -51,7 +51,8 @@ Scene can be selected manually or follow local clock using on-device time only. 
 ## Character roster
 
 - Blobby: primary pink jelly mascot, original 2D anime/game design, short feet, tiny arms, expressive face, no 3D assets.
-- Optional boy mascots: at least two original designs with distinct silhouettes, palettes, personalities and voice profiles. They are optional player companions; never gender-lock features or assume a user's gender.
+- Bloop: first boy companion, blue palette, forward fringe and neckerchief silhouette, energetic and slightly impatient voice lines.
+- Nox: second boy companion, violet palette, separate swept fringe and scarf silhouette, calmer dry humour and lower-pitched voice lines. They are optional player companions; never gender-lock features or assume a user's gender.
 - Character packs use a shared 2D rig/animation contract: idle, blink, happy, curious, annoyed, sleepy, dance, walk, listen, loading, reduced-motion static pose.
 - Character choice and visibility are user-controlled. Avoid sexualized designs and direct copies of existing game/anime characters.
 
@@ -99,9 +100,10 @@ Implemented in Kotlin:
 - MascotScene follows local time for sunrise, day, sunset, twilight and night. These are small 2D visual cues, not full animated landscape backgrounds.
 - MascotPose currently covers idle, walk, bicycle, dance, sleep, pout and rock.
 - Track-title/artist matching in resolveMascotBehavior implements the named special cases. These rules are deterministic metadata matching, not whole-catalogue emotion recognition.
-- The Canvas renderer has short arms and feet, face/mood states, a red cosmetic scar and a glow state.
+- The Canvas renderer has short arms and feet, face/mood states, the red cosmetic scar and its glow state, plus distinct Bloop/Nox hair-and-scarf silhouettes.
+- Infinite mascot motion is suspended while paused, in Android battery saver, or when the system animator scale is set to zero.
 - AudioMoodFeatures and moodFromAudioFeatures define a future audio-feature interface. They are not wired to an audio decoder, DSP pipeline or Media3 PCM output. No microphone is requested and no audio is uploaded.
 - Android Text-to-Speech remains the active greeting path. The ElevenLabs sample was estimated at 64 credits ($0.64) and has not been generated or embedded.
 - Android PiP and landscape navigation support are added in this branch; custom overlay-window permission is not requested.
 
-Still outstanding: tempo/BPM extraction, vocal-presence and instrument recognition, beat-synced timing, rich multi-frame anime sprites/rigs, more boy mascot designs beyond the blue Bloop variant, optional rain ambience/scene backgrounds, reduced-motion/battery-saver controls, a manual track-mapping editor, and screenshot/device QA across screen sizes.
+Still outstanding: tempo/BPM extraction, vocal-presence and instrument recognition, beat-synced timing, rich multi-frame anime sprites/rigs, additional boy/girl character packs beyond the first three mascots, optional rain ambience/scene backgrounds, reduced-motion/battery-saver controls, a manual track-mapping editor, and screenshot/device QA across screen sizes.
