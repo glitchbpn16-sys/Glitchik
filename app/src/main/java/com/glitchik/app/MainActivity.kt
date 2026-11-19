@@ -255,6 +255,7 @@ class MainActivity : ComponentActivity() {
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
     private val mascotCharacterState = mutableStateOf(MascotCharacter.BLOBBY)
+    private val pictureInPictureModeState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -317,6 +318,7 @@ class MainActivity : ComponentActivity() {
                 surfaceTreatment = surfaceTreatmentState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
                 mascotCharacter = mascotCharacterState.value,
+                isPipMode = pictureInPictureModeState.value,
                 onMascotCharacterChange = ::saveMascotCharacter,
                 onVisualPresetChange = ::saveVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
@@ -385,6 +387,24 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             Toast.makeText(this, "Не удалось открыть YouTube. Проверь браузер или приложение YouTube.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && controllerState.value?.isPlaying == true) {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+                .build()
+            enterPictureInPictureMode(params)
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pictureInPictureModeState.value = isInPictureInPictureMode
     }
 
     override fun onStop() {
@@ -892,6 +912,7 @@ private fun GlitchikApp(
     surfaceTreatment: SurfaceTreatment,
     miniPlayerPlacement: MiniPlayerPlacement,
     mascotCharacter: MascotCharacter,
+    isPipMode: Boolean,
     onMascotCharacterChange: (MascotCharacter) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
