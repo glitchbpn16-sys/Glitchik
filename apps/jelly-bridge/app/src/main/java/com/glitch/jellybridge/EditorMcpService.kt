@@ -44,10 +44,17 @@ class EditorMcpService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                if (server != null) return START_NOT_STICKY
+                if (server != null) {
+                    EditorMcpRuntime.starting = false
+                    EditorMcpRuntime.running = true
+                    EditorMcpRuntime.token = token
+                    return START_NOT_STICKY
+                }
 
-                startForegroundCompat()
                 runCatching {
+                    // Promote before binding the local socket so Android can keep this
+                    // explicitly user-started endpoint alive while the user switches apps.
+                    startForegroundCompat()
                     val instance = EditorMcpServer()
                     instance.start(token)
                     server = instance
@@ -62,7 +69,7 @@ class EditorMcpService : Service() {
                     EditorMcpRuntime.token = ""
                     EditorMcpRuntime.status =
                         "Ошибка запуска MCP: " + (error.message ?: "неизвестная ошибка")
-                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
                     stopSelf(startId)
                 }.also {
                     EditorMcpRuntime.starting = false
