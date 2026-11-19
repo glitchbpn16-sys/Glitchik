@@ -15,6 +15,22 @@ Standalone Android video workflow app and local MCP server.
 - MCP server listens on loopback only, uses a random Bearer token and is started only by the user. An Android special-use foreground service keeps it available with a persistent notification while the user switches to Agent Connect; it performs no periodic work and can be stopped from the notification or app.
 - Export start is refused when Android reports severe thermal status or above.
 
+## Connect to Glitch Agent Connect
+
+1. In Jelly Bridge, choose a video and wait until its duration is shown.
+2. Press **Enable MCP Connect**. Android displays an ongoing notification while the local server is active.
+3. Copy the Bearer token from Jelly Bridge.
+4. Open Glitch Agent Connect. Keep the endpoint as `http://127.0.0.1:8765/mcp`, paste the token and press **Connect**.
+5. Choose `propose_trim` from the discovered tool list. Enter JSON arguments such as:
+
+       {"startMs": 0, "endMs": 30000, "note": "intro cut proposal"}
+
+   Review the server, tool name and arguments, tick the approval checkbox, then invoke the tool.
+6. Return to Jelly Bridge. Review the proposed range and press **Accept range** or **Reject**. Only after acceptance does the proposal clear and the export button become available.
+7. Start export manually and choose a new destination file. The original video is not modified.
+
+The provider test request and the MCP client are separate controls in this version. The user manually chooses and invokes MCP tools; automatic LLM function-calling/orchestration between a provider and MCP is not implemented yet.
+
 ## Build
 
 From repository root:
@@ -30,4 +46,4 @@ This is an editor core, not a replacement for CapCut or a complete multi-track N
 
 ## Energy policy
 
-No background media scan, no continuous full-resolution preview decode, no permanent wake lock, and one export at a time. Timeline thumbnails are not generated in the background. Progress is checked once per second only while a user-started export is active. Moving the app to the background stops the local MCP server and cancels the export. Severe thermal status blocks a new export; no automatic performance or battery changes are made.
+No background media scan, no continuous full-resolution preview decode, no permanent wake lock, and one export at a time. Timeline thumbnails are not generated in the background. Progress is checked once per second only while a user-started export is active. Moving the app to the background cancels an active export. The MCP endpoint can remain alive only when the user explicitly enabled its foreground service; its visible notification provides a Stop action. Severe thermal status blocks a new export; no automatic performance or battery changes are made.
