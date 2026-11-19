@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
         var resultText by remember { mutableStateOf("") }
         var report by remember { mutableStateOf<DeviceReport?>(null) }
         var busy by remember { mutableStateOf(false) }
-        val tools = remember { mutableStateListOf<String>() }
+        val tools = remember { mutableStateListOf<McpToolInfo>() }
 
         LaunchedEffect(Unit) {
             providerProtocol = secrets.read("provider_protocol") ?: providerProtocol
@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity() {
                                         val found = mcpConnection.connect(endpoint, token)
                                         tools.clear()
                                         tools.addAll(found)
-                                        selectedTool = found.firstOrNull().orEmpty()
+                                        selectedTool = found.firstOrNull()?.name.orEmpty()
                                         remoteToolApproved = false
                                         connectionState = "Подключено. Инструментов: " + found.size
                                     } catch (error: Throwable) {
@@ -372,6 +372,8 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     mcpConnection.disconnect()
                                     tools.clear()
+                                    selectedTool = ""
+                                    remoteToolApproved = false
                                     connectionState = "Отключено"
                                 }
                             }) { Text("Отключить") }
@@ -381,16 +383,19 @@ class MainActivity : ComponentActivity() {
 
                     item {
                         Text("Инструменты удалённого сервера", style = MaterialTheme.typography.titleMedium)
-                        Text("Инструменты только перечисляются автоматически. Вызов — после ручного выбора и отдельного нажатия.")
+                        Text("Выбери инструмент из списка. Перед вызовом показываются описание и схема входных данных, полученные от сервера.")
+                        Text("Описание и схема не являются гарантией безопасности. Проверяй адрес сервера, содержимое аргументов и последствия вызова.")
                         OutlinedTextField(
                             value = selectedTool,
-                            onValueChange = {
-                                selectedTool = it
-                                remoteToolApproved = false
-                            },
-                            label = { Text("Имя инструмента") },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Выбранный инструмент") },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        tools.firstOrNull { it.name == selectedTool }?.let { selected ->
+                            Text("Описание: " + selected.description)
+                            Text("Схема входных данных: " + selected.inputSchema)
+                        }
                         OutlinedTextField(
                             value = arguments,
                             onValueChange = {
@@ -413,7 +418,8 @@ class MainActivity : ComponentActivity() {
                         }
                         Button(
                             enabled = !busy && remoteToolApproved &&
-                                selectedTool.isNotBlank() && mcpConnection.isConnected,
+                                selectedTool.isNotBlank() && tools.any { it.name == selectedTool } &&
+                                mcpConnection.isConnected,
                             onClick = {
                                 busy = true
                                 scope.launch {
@@ -430,12 +436,23 @@ class MainActivity : ComponentActivity() {
                             }
                         ) { Text("Вызвать выбранный инструмент") }
                     }
-                    items(tools) { toolName ->
-                        Text(
-                            text = "• " + toolName,
-                            modifier = Modifier.fillMaxWidth().clickable { selectedTool = toolName }
-                                .padding(vertical = 4.dp)
-                        )
+                    items(tools) { tool ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedTool = tool.name
+                                    remoteToolApproved = false
+                                }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = if (tool.name == selectedTool) "✓ " + tool.name else tool.name,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(tool.description)
+                            Text("Схема: " + tool.inputSchema)
+                        }
                     }
 
                     item {
