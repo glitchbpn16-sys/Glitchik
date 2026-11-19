@@ -249,7 +249,7 @@ class MainActivity : ComponentActivity() {
                         Text("ИИ + подключённые MCP-инструменты", style = MaterialTheme.typography.titleLarge)
                         Text("Режим использует OpenAI Chat Completions-compatible tool calling. Модель может предложить один инструмент; выполнение возможно только после просмотра аргументов и отдельного подтверждения.")
                         Button(
-                            enabled = !agentBusy && providerProtocol == "openai-compatible" &&
+                            enabled = !agentBusy && !busy && providerProtocol == "openai-compatible" &&
                                 providerPrompt.isNotBlank() && tools.isNotEmpty() && mcpConnection.isConnected,
                             onClick = {
                                 pendingAgentProposal = null
@@ -292,12 +292,13 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Checkbox(
                                     checked = agentToolApproved,
+                                    enabled = !agentBusy && !busy,
                                     onCheckedChange = { agentToolApproved = it }
                                 )
                                 Text("Проверил адрес сервера, инструмент, схему и аргументы. Разрешаю один вызов.")
                             }
                             Button(
-                                enabled = !agentBusy && agentToolApproved && mcpConnection.isConnected &&
+                                enabled = !agentBusy && !busy && agentToolApproved && mcpConnection.isConnected &&
                                     tools.any { it.name == proposal.toolName },
                                 onClick = {
                                     agentToolApproved = false
@@ -451,7 +452,7 @@ class MainActivity : ComponentActivity() {
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(enabled = !busy, onClick = {
+                            Button(enabled = !busy && !agentBusy, onClick = {
                                 tools.clear()
                                 selectedTool = ""
                                 remoteToolApproved = false
@@ -473,7 +474,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }) { Text(if (busy) "Подключение…" else "Подключить") }
-                            Button(enabled = !busy, onClick = {
+                            Button(enabled = !busy && !agentBusy, onClick = {
                                 scope.launch {
                                     mcpConnection.disconnect()
                                     tools.clear()
@@ -518,12 +519,13 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Checkbox(
                                 checked = remoteToolApproved,
+                                enabled = !busy && !agentBusy,
                                 onCheckedChange = { remoteToolApproved = it }
                             )
                             Text("Я проверил сервер, имя инструмента и аргументы и разрешаю этот вызов.")
                         }
                         Button(
-                            enabled = !busy && remoteToolApproved &&
+                            enabled = !busy && !agentBusy && remoteToolApproved &&
                                 selectedTool.isNotBlank() && tools.any { it.name == selectedTool } &&
                                 mcpConnection.isConnected,
                             onClick = {
@@ -548,7 +550,7 @@ class MainActivity : ComponentActivity() {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .clickable(enabled = !busy && !agentBusy) {
                                     selectedTool = tool.name
                                     remoteToolApproved = false
                                     clearAgentProposal()
