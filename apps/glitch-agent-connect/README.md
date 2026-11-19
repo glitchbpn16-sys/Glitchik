@@ -26,6 +26,8 @@ The built-in provider client supports four wire protocols: OpenAI Responses API,
 
 ## Build
 
+Toolchain: Android Gradle Plugin 9.3.1, Kotlin/Compose Compiler 2.4.21, Gradle 9.7.0, JDK 17 and Android SDK 37. The project temporarily opts out of AGP built-in Kotlin so the compiler version matches MCP Kotlin SDK 0.16.0.
+
 From repository root:
 
     gradle --no-daemon -p apps/glitch-agent-connect :app:testDebugUnitTest
