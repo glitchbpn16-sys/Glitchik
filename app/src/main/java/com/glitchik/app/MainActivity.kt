@@ -938,6 +938,8 @@ private fun GlitchikApp(
     onMascotSpeak: () -> Unit
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
         if (visualPreset.isExpressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1064,7 +1066,26 @@ private fun GlitchikApp(
                 )
             }
 
-            Scaffold(
+            if (isPipMode) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MiniPlayerBar(
+                        title = trackTitle,
+                        artist = if (hasTrack) trackArtist else "Глитчик",
+                        isPlaying = isPlaying,
+                        hasTrack = hasTrack,
+                        progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                        artworkUri = artworkUri,
+                        colors = colors,
+                        preset = visualPreset,
+                        onOpen = { },
+                        onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
+                    )
+                }
+            } else {
+                Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
                     Column {
@@ -1248,6 +1269,7 @@ private fun GlitchikApp(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -1937,7 +1959,13 @@ private fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height((LocalConfiguration.current.screenHeightDp.dp * 0.30f).coerceIn(185.dp, 278.dp))
+                        .height(
+                            if (LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) {
+                                (LocalConfiguration.current.screenHeightDp.dp * 0.38f).coerceIn(116.dp, 190.dp)
+                            } else {
+                                (LocalConfiguration.current.screenHeightDp.dp * 0.30f).coerceIn(150.dp, 278.dp)
+                            }
+                        )
                         .clip(if (isExpressive) RoundedCornerShape(32.dp, 22.dp, 32.dp, 22.dp) else RoundedCornerShape(27.dp))
                         .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
                     contentAlignment = Alignment.Center
