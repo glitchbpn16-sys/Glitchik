@@ -7,7 +7,9 @@ Standalone Android app project (Kotlin + Jetpack Compose) for AI provider connec
 - Store provider URL, model and API key with AES-GCM using a key generated in Android Keystore.
 - Send bounded, user-triggered test requests using OpenAI Responses, OpenAI Chat Completions-compatible, Anthropic Messages or Gemini generateContent protocols. OpenAI-compatible endpoints include many hosted and local services.
 - Connect to remote MCP Streamable HTTP servers with a user-supplied Bearer token. The app displays each discovered tool's description and input schema, restricts invocation to tools returned by that connection, and requires a separate confirmation before each call. JSON arguments are capped at 16 KB. Bearer tokens are not forwarded across redirects.
-- Manually select a discovered MCP tool, edit its JSON arguments, and invoke it after reviewing and approving that exact call. Provider test requests and MCP tool calls are separate in this version; automatic LLM function-calling/orchestration between providers and MCP is not implemented yet.
+- Manually select a discovered MCP tool, edit its JSON arguments, and invoke it after reviewing and approving that exact call.
+- OpenAI Chat Completions-compatible providers can receive the connected MCP tool catalog and propose one function call per turn. Agent Connect shows the model's exact tool name, description, schema and arguments, then requires a separate approval before calling it. The result is returned to the provider for one follow-up answer. Multiple simultaneous calls and autonomous multi-step loops are deliberately not enabled.
+- Anthropic Messages, Gemini generateContent and OpenAI Responses currently support text requests only; their native tool-calling adapters are not yet implemented.
 - Optionally host a local MCP server at `http://127.0.0.1:8766/mcp` with a random Bearer token.
 - Local MCP tools expose on-demand device diagnostics (including the safe recommendations) and Shizuku permission status.
 - A local MCP tool can propose opening a whitelisted Android Settings screen; the user must confirm inside the app before the screen is opened.
