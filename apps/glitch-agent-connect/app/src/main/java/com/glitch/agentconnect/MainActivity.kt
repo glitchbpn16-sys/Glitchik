@@ -32,6 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AgentConnectScreen() {
         val scope = rememberCoroutineScope()
+        val clipboardManager = LocalClipboardManager.current
         var endpoint by remember { mutableStateOf("http://127.0.0.1:8765/mcp") }
         var token by remember { mutableStateOf("") }
         var providerName by remember { mutableStateOf("Custom OpenAI-compatible") }
@@ -575,12 +579,17 @@ class MainActivity : ComponentActivity() {
                             }) { Text("Включить локальный MCP") }
                         } else {
                             Text("Endpoint: http://127.0.0.1:" + AgentConnectMcpServer.PORT + "/mcp")
-                            Text("Bearer token: " + localMcpToken)
-                            Button(onClick = {
-                                localMcpServer.stop()
-                                localMcpToken = ""
-                                localMcpActive = false
-                            }) { Text("Отключить локальный MCP") }
+                            Text("Bearer token скрыт. Скопируй его кнопкой и вставь в MCP-клиент.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    clipboardManager.setText(AnnotatedString(localMcpToken))
+                                }) { Text("Скопировать токен") }
+                                Button(onClick = {
+                                    localMcpServer.stop()
+                                    localMcpToken = ""
+                                    localMcpActive = false
+                                }) { Text("Отключить локальный MCP") }
+                            }
                         }
                         Text("Доступные инструменты: get_device_diagnostics, get_shizuku_permission_status, propose_open_settings.")
                     }
