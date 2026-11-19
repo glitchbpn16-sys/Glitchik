@@ -6,7 +6,7 @@ Standalone Android app project (Kotlin + Jetpack Compose) for AI provider connec
 
 - Store provider URL, model and API key with AES-GCM using a key generated in Android Keystore.
 - Send bounded, user-triggered test requests using OpenAI Responses, OpenAI Chat Completions-compatible, Anthropic Messages or Gemini generateContent protocols. OpenAI-compatible endpoints include many hosted and local services.
-- Connect to remote MCP Streamable HTTP servers with a user-supplied Bearer token. The app lists tools and requires a separate confirmation before each call. Bearer tokens are not forwarded across redirects.
+- Connect to remote MCP Streamable HTTP servers with a user-supplied Bearer token. The app displays each discovered tool's description and input schema, restricts invocation to tools returned by that connection, and requires a separate confirmation before each call. JSON arguments are capped at 16 KB. Bearer tokens are not forwarded across redirects.
 - Manually select a discovered MCP tool, edit its JSON arguments, and invoke it after reviewing and approving that exact call. Provider test requests and MCP tool calls are separate in this version; automatic LLM function-calling/orchestration between providers and MCP is not implemented yet.
 - Optionally host a local MCP server at `http://127.0.0.1:8766/mcp` with a random Bearer token.
 - Local MCP tools expose on-demand device diagnostics (including the safe recommendations) and Shizuku permission status.
