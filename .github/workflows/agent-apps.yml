@@ -7,6 +7,12 @@ on:
       - "apps/glitch-agent-connect/**"
       - "apps/jelly-bridge/**"
       - ".github/workflows/agent-apps.yml"
+  push:
+    branches: [ feature/glitch-agent-connect-jelly-bridge ]
+    paths:
+      - "apps/glitch-agent-connect/**"
+      - "apps/jelly-bridge/**"
+      - ".github/workflows/agent-apps.yml"
   workflow_dispatch:
 
 permissions:
