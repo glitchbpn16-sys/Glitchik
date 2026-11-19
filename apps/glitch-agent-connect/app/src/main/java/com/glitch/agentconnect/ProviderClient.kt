@@ -28,7 +28,7 @@ class ProviderClient {
             "Текст запроса должен содержать от 1 до 8 000 символов."
         }
         require(tools.isNotEmpty()) { "Подключённый MCP-сервер не предоставил инструментов." }
-        require(tools.size <= 100) { "Слишком много MCP-инструментов." }
+        require(tools.size <= 50) { "В этом режиме поддерживается не более 50 MCP-инструментов." }
         require(model.isNotBlank() && model.length <= 160) { "Укажи Model ID." }
 
         val normalized = baseUrl.trim().trimEnd('/')
@@ -73,6 +73,9 @@ class ProviderClient {
             .put("tool_choice", "auto")
             .put("parallel_tool_calls", false)
             .put("max_tokens", 1_200)
+        require(toolDefinitions.toString().length <= 64_000) {
+            "Слишком большой каталог MCP-инструментов. Отключи лишние инструменты на сервере."
+        }
 
         val client = HttpClient(CIO) {
             followRedirects = false
