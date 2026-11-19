@@ -6,7 +6,7 @@ Glitch projects use Model Context Protocol (MCP) as the shared interface between
 
 - **Glitch Agent Connect** is an MCP client. It can connect to an MCP endpoint, list its tools and call a selected tool after the user confirms the action.
 - **Glitch Agent Connect** can also host a local MCP endpoint while its Activity is foregrounded. It exposes on-demand device diagnostics, Shizuku permission status and a proposal to open one of a small set of Android Settings screens.
-- **Jelly Bridge** hosts a local MCP endpoint while foregrounded. It exposes editor status and trim proposals. A trim proposal never starts an export.
+- **Jelly Bridge** hosts a local MCP endpoint only after the user enables it. A visible Android special-use foreground service may keep the loopback endpoint alive while the user switches to Agent Connect. It exposes editor status and trim proposals; a proposal never starts an export.
 - **Gemini-on-ds** provides a remote MCP bridge to its configured AI providers. Its MCP server is opt-in, token-protected and bound to loopback by default.
 
 ## Transport and authentication
@@ -42,11 +42,21 @@ Never expose a generic shell, arbitrary process execution, unrestricted file acc
 
 MCP is a protocol, not a universal remote-control bypass. An application must expose an MCP server, public API, documented intent or an explicit plugin adapter. If a closed editor exposes no supported integration surface, no protocol can safely invent one. Prefer a plugin that translates a small set of editor-native operations into typed MCP tools.
 
+## Jelly Bridge to Agent Connect handoff
+
+1. Select a source video in Jelly Bridge.
+2. Enable the MCP foreground service and copy its Bearer token.
+3. In Agent Connect, connect to `http://127.0.0.1:8765/mcp` with that token.
+4. Manually select `propose_trim`, review the JSON arguments and approve the tool call.
+5. Return to Jelly Bridge and accept or reject the proposed range. Export remains a manual action and writes to a new destination file.
+
+Provider test requests and MCP calls are separate in this MVP. Automatic LLM function-calling between the provider and MCP is not implemented. A closed third-party editor is not remotely controlled unless it exposes a supported API or intent; Jelly Bridge currently hands completed media to Android Sharesheet.
+
 ## Energy policy
 
 - Start MCP listeners only after the user enables Connect mode.
 - Bind local listeners to 127.0.0.1.
-- Stop listeners and close transports when the app leaves the foreground.
+- Stop ordinary listeners and close client transports when the app leaves the foreground. A specifically documented foreground service may keep a user-enabled Jelly Bridge listener alive with a visible notification; it has no periodic work and is stopped explicitly by the user.
 - Limit session count and idle lifetime.
 - Do not poll for tools continuously; refresh only on connect or manual action.
 - Keep media analysis/export separate from the MCP request thread and expose cancellation.
