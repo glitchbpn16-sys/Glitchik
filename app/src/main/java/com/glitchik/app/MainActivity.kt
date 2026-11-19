@@ -374,9 +374,27 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Голосовой движок Android ещё запускается", Toast.LENGTH_SHORT).show()
             return
         }
-        tts.setPitch(1.58f)
-        tts.setSpeechRate(1.02f)
-        tts.speak("Привет! Я Блобби! Давай включим что-нибудь классное!", TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting")
+        val lines = if (mascotCharacterState.value == MascotCharacter.BLOOP) {
+            listOf(
+                "О, наконец-то! Я уже заскучал. Что слушаем?",
+                "Эй, не переключай так быстро! Я ещё не дослушал!",
+                "Ладно, ладно. Но следующий трек выбираю я.",
+                "Серьёзно? Опять тишина? Включай что-нибудь!",
+                "Мне нравится этот ритм. Только не останавливай!"
+            )
+        } else {
+            listOf(
+                "Эй! Я тут главный по музыке. Ну, почти!",
+                "Не трогай следующий трек! Этот мне ещё нравится!",
+                "Хм! Я ожидал чего-нибудь повеселее. Давай ещё раз!",
+                "Ой, опять пауза? Я только начал танцевать!",
+                "Ладно, включай. Но если песня скучная, я буду ворчать!",
+                "А вот это уже лучше! Продолжай, пожалуйста. Хотя нет, я не прошу!"
+            )
+        }
+        tts.setPitch(if (mascotCharacterState.value == MascotCharacter.BLOBBY) 1.78f else 1.42f)
+        tts.setSpeechRate(1.12f)
+        tts.speak(lines.random(), TextToSpeech.QUEUE_FLUSH, null, "glitchik-mascot-line")
     }
 
     private fun openYoutubeSearch(query: String) {
@@ -944,6 +962,7 @@ private fun GlitchikApp(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val useNavigationRail = isLandscape || configuration.screenWidthDp >= 600
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
         if (visualPreset.isExpressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1092,7 +1111,7 @@ private fun GlitchikApp(
                 Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    if (!isLandscape) {
+                    if (!useNavigationRail) {
                     Column {
                         if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
@@ -1146,7 +1165,7 @@ private fun GlitchikApp(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isLandscape) {
+                    if (useNavigationRail) {
                         NavigationRail(
                             containerColor = colors.nav,
                             contentColor = colors.text
@@ -2003,6 +2022,8 @@ private fun PlayerScreen(
                         .height(
                             if (LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) {
                                 (LocalConfiguration.current.screenHeightDp.dp * 0.38f).coerceIn(116.dp, 190.dp)
+                            } else if (LocalConfiguration.current.screenWidthDp >= 600) {
+                                (LocalConfiguration.current.screenHeightDp.dp * 0.34f).coerceIn(220.dp, 340.dp)
                             } else {
                                 (LocalConfiguration.current.screenHeightDp.dp * 0.30f).coerceIn(150.dp, 278.dp)
                             }
