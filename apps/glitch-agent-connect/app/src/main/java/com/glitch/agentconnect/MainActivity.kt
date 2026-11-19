@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
         fun clearAgentProposal() {
             pendingAgentProposal = null
             agentToolApproved = false
+            agentAnswer = ""
         }
 
         LaunchedEffect(Unit) {
