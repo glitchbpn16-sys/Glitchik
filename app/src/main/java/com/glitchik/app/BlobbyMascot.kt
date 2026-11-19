@@ -20,6 +20,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import android.os.PowerManager
+import android.provider.Settings
 
 /** Lightweight 2D cel-shaded companion. No 3D assets or camera effects. */
 @Composable
@@ -30,9 +34,33 @@ fun BlobbyMascot(
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {}
 ) {
-    val motion=rememberInfiniteTransition(label="mascot-motion")
-    val bounce by motion.animateFloat(-1.5f,2f,infiniteRepeatable(tween(if(behavior.pose==MascotPose.DANCE)330 else 1650),RepeatMode.Reverse),label="mascot-bounce")
-    val step by motion.animateFloat(-1f,1f,infiniteRepeatable(tween(if(behavior.pose==MascotPose.WALK||behavior.pose==MascotPose.BICYCLE)420 else 1400),RepeatMode.Reverse),label="mascot-step")
+    val context = LocalContext.current
+    val powerSave = remember(context) {
+        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+    }
+    val reduceMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) <= 0f
+        }.getOrDefault(false)
+    }
+    val animationValues = if (behavior.isPlaying && !powerSave && !reduceMotion) {
+        val motion = rememberInfiniteTransition(label="mascot-motion")
+        val bounce by motion.animateFloat(
+            -1.5f, 2f,
+            infiniteRepeatable(tween(if(behavior.pose==MascotPose.DANCE)330 else 1650), RepeatMode.Reverse),
+            label="mascot-bounce"
+        )
+        val step by motion.animateFloat(
+            -1f, 1f,
+            infiniteRepeatable(tween(if(behavior.pose==MascotPose.WALK || behavior.pose==MascotPose.BICYCLE)420 else 1400), RepeatMode.Reverse),
+            label="mascot-step"
+        )
+        bounce to step
+    } else {
+        0f to 0f
+    }
+    val bounce = animationValues.first
+    val step = animationValues.second
 
     Canvas(modifier=modifier.size(size).clipToBounds().clickable(onClick=onTap)) {
         val w=this.size.width
