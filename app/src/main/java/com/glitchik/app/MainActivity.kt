@@ -2,6 +2,7 @@ package com.glitchik.app
 
 import android.Manifest
 import android.app.DownloadManager
+import android.app.PictureInPictureParams
 import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.content.ComponentName
