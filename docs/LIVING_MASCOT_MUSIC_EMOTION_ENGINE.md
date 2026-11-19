@@ -1,6 +1,6 @@
 # Glitchik Living Mascot & Music Emotion Engine
 
-Status: product specification / implementation target
+Status: partially implemented prototype; see implementation notes below
 Branch: feature/design-system-22
 
 ## Product intent
@@ -32,7 +32,7 @@ Do not claim perfect emotion recognition. Prefer provider metadata or user-selec
 - Sad/low energy: quiet sitting, gentle expression; never shame or diagnose the listener.
 - Strong guitar profile: show Blobby's optional red glowing cheek/eye-side lightning scar accent, with intensity mapped to the track's guitar confidence. This is a fictional cosmetic cue, not injury imagery.
 - Vocal-forward: subtle mouth animation and speech-reactive idle only if a licensed/available audio feature or user metadata exists. Do not synthesize lyrics or imitate a real singer.
-- Special artist/track presets are user-editable cosmetic mappings. Initial examples requested: Three Days Grace tracks "Nonstop Obsession" and "Не смотри наверх"; guitar-associated reaction for "Криптонайт"; dance reaction for tracks by "Люди Дайте Танк". These are opt-in examples, not hard-coded assumptions about the whole artist catalogue. Resolve tracks by local metadata/IDs and let the user edit or disable mappings.
+- Special artist/track presets are user-editable cosmetic mappings. Initial examples requested: the user-named tracks "Nonstop Obsession" and "Не смотри наверх" (scar); "Гитары" and "Криптонайт" by «Три дня дождя» (red glowing scar); and "Люди" by «Дайте Танк!» (dance). These are opt-in examples, not hard-coded assumptions about the whole artist catalogue. Resolve tracks by local metadata/IDs and let the user edit or disable mappings.
 
 ## Scene and time-of-day system
 
@@ -90,3 +90,18 @@ Use WindowSizeClass and adaptive panes, not fixed dp assumptions. For PiP use An
 - Respect battery saver and reduced motion.
 - User can disable all character animation and voice.
 - Keep playback stable if all mascot systems are disabled.
+
+
+## Current implementation status (Design System 22 branch)
+
+Implemented in Kotlin:
+- MascotCharacter has two selectable variants: pink Blobby and blue Bloop.
+- MascotScene follows local time for sunrise, day, sunset, twilight and night. These are small 2D visual cues, not full animated landscape backgrounds.
+- MascotPose currently covers idle, walk, bicycle, dance, sleep, pout and rock.
+- Track-title/artist matching in resolveMascotBehavior implements the named special cases. These rules are deterministic metadata matching, not whole-catalogue emotion recognition.
+- The Canvas renderer has short arms and feet, face/mood states, a red cosmetic scar and a glow state.
+- AudioMoodFeatures and moodFromAudioFeatures define a future audio-feature interface. They are not wired to an audio decoder, DSP pipeline or Media3 PCM output. No microphone is requested and no audio is uploaded.
+- Android Text-to-Speech remains the active greeting path. The ElevenLabs sample was estimated at 64 credits ($0.64) and has not been generated or embedded.
+- Android PiP and landscape navigation support are added in this branch; custom overlay-window permission is not requested.
+
+Still outstanding: full offline signal analysis, beat-synced timing, rich multi-frame anime sprites/rigs, more boy mascot designs beyond the blue Bloop variant, optional rain ambience/scene backgrounds, reduced-motion/battery-saver controls, a manual track-mapping editor, and screenshot/device QA across screen sizes.
