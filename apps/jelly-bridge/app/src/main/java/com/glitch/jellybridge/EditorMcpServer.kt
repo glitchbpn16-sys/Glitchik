@@ -50,7 +50,6 @@ class EditorMcpServer {
             }
             mcpStreamableHttp(
                 path = "/mcp",
-                allowedHosts = listOf("127.0.0.1", "localhost"),
                 sessionIdleTimeout = 2.minutes,
                 maxSessions = 2
             ) { mcpServer }
