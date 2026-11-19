@@ -166,17 +166,6 @@ private data class TrackEntry(
         .build()
 }
 
-private enum class VisualPreset(val title: String, val description: String) {
-    LIQUID_GLASS(
-        title = "Liquid Glass",
-        description = "Светопреломление, стеклянные слои и мягкая глубина"
-    ),
-    MATERIAL3_EXPRESSIVE(
-        title = "Material 3 Expressive",
-        description = "Пружинящие переходы, адаптивные формы и выразительная геометрия"
-    )
-}
-
 // These are independent design tokens, not copies of any third-party service interface.
 private enum class AccentChoice(val title: String, val primary: Color, val secondary: Color) {
     ROSE("Розовый", Color(0xFFFF9BC5), Color(0xFF9CE9DC)),
@@ -197,58 +186,6 @@ private enum class MiniPlayerPlacement(val title: String, val description: Strin
     BOTTOM("Снизу", "Над нижней навигацией"),
     LEFT("Слева", "Узкая боковая панель"),
     RIGHT("Справа", "Узкая боковая панель")
-}
-
-private data class GlitchPalette(
-    val backgroundTop: Color,
-    val backgroundBottom: Color,
-    val surface: Color,
-    val surfaceStrong: Color,
-    val primary: Color,
-    val onPrimary: Color,
-    val secondary: Color,
-    val text: Color,
-    val muted: Color,
-    val border: Color,
-    val coverStart: Color,
-    val coverMiddle: Color,
-    val coverEnd: Color,
-    val nav: Color
-)
-
-private fun paletteFor(preset: VisualPreset) = when (preset) {
-    VisualPreset.LIQUID_GLASS -> GlitchPalette(
-        backgroundTop = Color(0xFF171A2A),
-        backgroundBottom = Color(0xFF080A11),
-        surface = Color(0x18FFFFFF),
-        surfaceStrong = Color(0x25FFFFFF),
-        primary = Color(0xFFFF9BC5),
-        onPrimary = Color(0xFF28131F),
-        secondary = Color(0xFF9CE9DC),
-        text = Color(0xFFF8F5FC),
-        muted = Color(0xFFBEB9CB),
-        border = Color(0x35FFFFFF),
-        coverStart = Color(0xFF794C79),
-        coverMiddle = Color(0xFF356C78),
-        coverEnd = Color(0xFF292D50),
-        nav = Color(0xD910121B)
-    )
-    VisualPreset.MATERIAL3_EXPRESSIVE -> GlitchPalette(
-        backgroundTop = Color(0xFF211A34),
-        backgroundBottom = Color(0xFF100F1B),
-        surface = Color(0xFF29243B),
-        surfaceStrong = Color(0xFF342C4B),
-        primary = Color(0xFFD0BCFF),
-        onPrimary = Color(0xFF2D1B4B),
-        secondary = Color(0xFFB5E7C8),
-        text = Color(0xFFF7F1FF),
-        muted = Color(0xFFC4B9D8),
-        border = Color(0xFF514568),
-        coverStart = Color(0xFF8058B5),
-        coverMiddle = Color(0xFF486C9C),
-        coverEnd = Color(0xFF3E8D83),
-        nav = Color(0xFF241F34)
-    )
 }
 
 private fun applyDesignTokens(
@@ -967,7 +904,7 @@ private fun GlitchikApp(
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (visualPreset.isExpressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpaper = dynamicDarkColorScheme(context)
             base.copy(
                 backgroundTop = wallpaper.surface,
@@ -1059,13 +996,13 @@ private fun GlitchikApp(
         }
     }
 
-    GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+    GlitchikTheme(colors = colors, expressive = visualPreset.isExpressive) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(colors.backgroundTop, colors.backgroundBottom)))
         ) {
-            if (visualPreset == VisualPreset.LIQUID_GLASS) {
+            if (visualPreset.isGlass) {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
                         .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
@@ -1310,10 +1247,15 @@ private fun GlitchPanel(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     content: @Composable () -> Unit
 ) {
-    val isLiquid = preset == VisualPreset.LIQUID_GLASS
+    val isLiquid = preset.isGlass
+    val panelShape = when (preset.surfaceStyle) {
+        SurfaceStyle.BRUTAL, SurfaceStyle.PIXEL -> RoundedCornerShape(8.dp)
+        SurfaceStyle.INDUSTRIAL, SurfaceStyle.OUTLINE -> RoundedCornerShape(10.dp)
+        else -> RoundedCornerShape(preset.radiusDp.dp)
+    }
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(panelShape)
             .background(
                 if (isLiquid) {
                     Brush.linearGradient(
@@ -1323,11 +1265,15 @@ private fun GlitchPanel(
                             Color(0xFF7C70A8).copy(alpha = 0.10f)
                         )
                     )
-                } else {
-                    Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
+                } else when (preset.surfaceStyle) {
+                    SurfaceStyle.NEON, SurfaceStyle.HOLOGRAPHIC, SurfaceStyle.AURORA, SurfaceStyle.GRADIENT ->
+                        Brush.linearGradient(listOf(colors.surfaceStrong, colors.surface, colors.primary.copy(alpha = 0.16f)))
+                    SurfaceStyle.BRUTAL, SurfaceStyle.PIXEL, SurfaceStyle.FLAT, SurfaceStyle.OUTLINE, SurfaceStyle.INDUSTRIAL ->
+                        Brush.linearGradient(listOf(colors.surfaceStrong, colors.surfaceStrong))
+                    else -> Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
                 }
             )
-            .border(1.dp, colors.border, shape),
+            .border(if (preset.surfaceStyle == SurfaceStyle.BRUTAL) 2.dp else 1.dp, colors.border, panelShape),
     ) {
         if (isLiquid) {
             // A restrained specular sheen creates a glass impression without an
@@ -1962,7 +1908,7 @@ private fun PlayerScreen(
     onPickAudio: () -> Unit,
     onMascotSpeak: () -> Unit
 ) {
-    val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
+    val isExpressive = preset.isExpressive
     val playMotion = if (isExpressive) {
         MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     } else {
@@ -2139,7 +2085,7 @@ private fun MiniPlayerBar(
     onOpen: () -> Unit,
     onTogglePlay: () -> Unit
 ) {
-    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
+    val shape = if (preset.isExpressive) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = shape,
@@ -2297,7 +2243,7 @@ private fun SearchScreen(
             singleLine = true,
             placeholder = { Text("Название или исполнитель") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            shape = RoundedCornerShape(if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) 24.dp else 20.dp),
+            shape = RoundedCornerShape(if (preset.isExpressive) 24.dp else 20.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = colors.text,
                 unfocusedTextColor = colors.text,
@@ -2770,12 +2716,10 @@ private fun SettingsScreen(
 
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
-    val isLiquid = preset == VisualPreset.LIQUID_GLASS
-    val preview = if (isLiquid) {
-        listOf(Color(0xFF604E83), Color(0xFF326B78), Color(0xFF1C2038))
-    } else {
-        listOf(Color(0xFF8C68C4), Color(0xFF587FA8), Color(0xFF61A58F))
-    }
+    val isLiquid = preset.isGlass
+    val palette = paletteFor(preset)
+    val preview = listOf(palette.coverStart, palette.coverMiddle, palette.coverEnd)
+    val cardShape = RoundedCornerShape(preset.radiusDp.dp)
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.985f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
@@ -2783,7 +2727,7 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
     )
     Surface(
         modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(onClick = onClick).animateContentSize(),
-        shape = if (isLiquid) RoundedCornerShape(25.dp) else RoundedCornerShape(19.dp, 29.dp, 19.dp, 29.dp),
+        shape = cardShape,
         color = if (selected) Color(0x263EBAA0) else Color(0x14FFFFFF),
         border = BorderStroke(1.dp, if (selected) Color(0xFF9CE9DC) else Color(0x30FFFFFF))
     ) {
