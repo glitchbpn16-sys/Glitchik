@@ -521,6 +521,7 @@ class MainActivity : ComponentActivity() {
                                 selectedTool.isNotBlank() && tools.any { it.name == selectedTool } &&
                                 mcpConnection.isConnected,
                             onClick = {
+                                clearAgentProposal()
                                 busy = true
                                 scope.launch {
                                     try {
@@ -543,6 +544,7 @@ class MainActivity : ComponentActivity() {
                                 .clickable {
                                     selectedTool = tool.name
                                     remoteToolApproved = false
+                                    clearAgentProposal()
                                 }
                                 .padding(vertical = 8.dp)
                         ) {
