@@ -104,4 +104,4 @@ Implemented in Kotlin:
 - Android Text-to-Speech remains the active greeting path. The ElevenLabs sample was estimated at 64 credits ($0.64) and has not been generated or embedded.
 - Android PiP and landscape navigation support are added in this branch; custom overlay-window permission is not requested.
 
-Still outstanding: full offline signal analysis, beat-synced timing, rich multi-frame anime sprites/rigs, more boy mascot designs beyond the blue Bloop variant, optional rain ambience/scene backgrounds, reduced-motion/battery-saver controls, a manual track-mapping editor, and screenshot/device QA across screen sizes.
+Still outstanding: tempo/BPM extraction, vocal-presence and instrument recognition, beat-synced timing, rich multi-frame anime sprites/rigs, more boy mascot designs beyond the blue Bloop variant, optional rain ambience/scene backgrounds, reduced-motion/battery-saver controls, a manual track-mapping editor, and screenshot/device QA across screen sizes.
