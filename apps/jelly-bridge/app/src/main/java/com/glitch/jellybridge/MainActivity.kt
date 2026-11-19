@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (mcpEnabled) {
                             Text("Endpoint: http://127.0.0.1:" + EditorMcpServer.PORT + "/mcp")
-                            Text("Bearer token: " + mcpToken)
+                            Text("Bearer token скрыт. Нажми «Скопировать токен» и вставь его в Agent Connect.")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     clipboardManager.setText(AnnotatedString(mcpToken))
@@ -301,6 +301,10 @@ class MainActivity : ComponentActivity() {
     @UnstableApi
     private fun startExport(source: Uri, destination: Uri, startMs: Long, endMs: Long) {
         if (exporting) return
+        if (source == destination) {
+            exportStatus = "Нельзя перезаписывать исходный видеофайл. Выбери другое место или имя."
+            return
+        }
         if (!TrimRangeValidator.isValid(EditorSession.durationMs, startMs, endMs)) {
             exportStatus = "Диапазон обрезки некорректен."
             return
