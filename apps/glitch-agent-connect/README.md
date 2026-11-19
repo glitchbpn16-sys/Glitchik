@@ -11,7 +11,7 @@ Standalone Android app project (Kotlin + Jetpack Compose) for AI provider connec
 - OpenAI Chat Completions-compatible providers can receive the connected MCP tool catalog (up to 50 tools, 64 KB of schema JSON total) and propose one function call per turn. Agent Connect shows the model's exact tool name, description, schema and arguments, then requires a separate approval before calling it. Tool schemas are capped at 6 KB each; arguments at 16 KB. The result is returned to the provider for one follow-up answer. Multiple simultaneous calls and autonomous multi-step loops are deliberately not enabled.
 - Changing the endpoint, Bearer token, provider URL, model, API key or prompt clears any pending tool proposal, its approval and the previous result. Tool descriptions and results are treated as untrusted data in model instructions.
 - Anthropic Messages, Gemini generateContent and OpenAI Responses currently support text requests only; their native tool-calling adapters are not yet implemented.
-- Optionally host a local MCP server at `http://127.0.0.1:8766/mcp` with a random Bearer token.
+- Optionally host a local MCP server at `http://127.0.0.1:8766/mcp` with a random Bearer token. The token stays hidden in the UI and can be copied using a button.
 - Local MCP tools expose on-demand device diagnostics (including the safe recommendations) and Shizuku permission status.
 - A local MCP tool can propose opening a whitelisted Android Settings screen; the user must confirm inside the app before the screen is opened.
 - Display Shizuku binder and permission state. This build does not run shell commands or directly change system settings.
