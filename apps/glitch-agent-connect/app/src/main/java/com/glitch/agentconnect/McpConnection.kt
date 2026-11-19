@@ -63,22 +63,30 @@ class McpConnection {
             )
             mcp.connect(transport)
             val tools = mcp.listTools().tools
-                .take(100)
+                .take(50)
                 .map { tool ->
+                    require(tool.name.isNotBlank() && tool.name.length <= 128) {
+                        "MCP-сервер вернул некорректное имя инструмента."
+                    }
+                    val schema = JSONObject().apply {
+                        put("type", "object")
+                        put(
+                            "properties",
+                            JSONObject(tool.inputSchema.properties?.toString() ?: "{}")
+                        )
+                        tool.inputSchema.required?.let { put("required", JSONArray(it)) }
+                        tool.inputSchema.schema?.let { put("$" + "schema", it) }
+                        tool.inputSchema.defs?.let { put("$" + "defs", JSONObject(it.toString())) }
+                    }.toString()
+                    require(schema.length <= 6_000) {
+                        "JSON-схема инструмента " + tool.name + " больше 6 КБ. Уменьши схему на MCP-сервере."
+                    }
                     McpToolInfo(
                         name = tool.name,
-                        description = tool.description?.take(2_000)
+                        description = tool.description?.take(1_000)
                             ?.ifBlank { "Сервер не предоставил описание." }
                             ?: "Сервер не предоставил описание.",
-                        inputSchema = JSONObject().apply {
-                            put("type", "object")
-                            put(
-                                "properties",
-                                JSONObject(tool.inputSchema.properties?.toString() ?: "{}")
-                            )
-                            tool.inputSchema.required?.let { put("required", JSONArray(it)) }
-                            tool.inputSchema.schema?.let { put("$" + "schema", it) }
-                        }.toString().take(6_000)
+                        inputSchema = schema
                     )
                 }
             httpClient = http
