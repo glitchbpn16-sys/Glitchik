@@ -41,6 +41,7 @@ class MoodAudioProcessorTest {
             C.ENCODING_PCM_16BIT
         )
         assertEquals(format, processor.configure(format))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
 
         processor.queueInput(input)
 
