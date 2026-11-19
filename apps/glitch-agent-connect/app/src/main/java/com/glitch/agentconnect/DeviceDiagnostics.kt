@@ -15,7 +15,8 @@ data class DeviceReport(
     val lowMemory: Boolean,
     val batterySaver: Boolean,
     val thermalStatus: String,
-    val batteryPercent: Int?
+    val batteryPercent: Int?,
+    val recommendations: List<String>
 )
 
 object DeviceDiagnostics {
@@ -42,6 +43,13 @@ object DeviceDiagnostics {
             PowerManager.THERMAL_STATUS_SHUTDOWN -> "Перегрев — отключение"
             else -> "Недоступно"
         }
+        val recommendations = DeviceAdvice.recommendations(
+            availableMemoryMb = memory.availMem / (1024 * 1024),
+            lowMemory = memory.lowMemory,
+            batterySaver = power.isPowerSaveMode,
+            batteryPercent = percent,
+            thermalStatus = thermalText
+        )
         return DeviceReport(
             model = Build.MANUFACTURER + " " + Build.MODEL,
             android = "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
@@ -49,7 +57,8 @@ object DeviceDiagnostics {
             lowMemory = memory.lowMemory,
             batterySaver = power.isPowerSaveMode,
             thermalStatus = thermalText,
-            batteryPercent = percent
+            batteryPercent = percent,
+            recommendations = recommendations
         )
     }
 }
