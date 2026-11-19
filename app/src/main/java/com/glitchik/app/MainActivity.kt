@@ -1062,7 +1062,10 @@ private fun GlitchikApp(
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
-                    if (!playing) audioMoodFeatures = null
+                    if (!playing) {
+                        audioMoodFeatures = null
+                        AudioMoodMonitor.clear()
+                    }
                     if (playing) onRecordPlayback(activePlayer)
                 }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
