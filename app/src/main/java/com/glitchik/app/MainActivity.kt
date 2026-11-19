@@ -1049,6 +1049,7 @@ private fun GlitchikApp(
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     syncPlayerDetails()
                     audioMoodFeatures = null
+                    AudioMoodMonitor.clear()
                     if (activePlayer.isPlaying) onRecordPlayback(activePlayer)
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
