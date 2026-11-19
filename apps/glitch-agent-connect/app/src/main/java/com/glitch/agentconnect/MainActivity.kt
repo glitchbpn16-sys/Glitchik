@@ -351,6 +351,9 @@ class MainActivity : ComponentActivity() {
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(enabled = !busy, onClick = {
+                                tools.clear()
+                                selectedTool = ""
+                                remoteToolApproved = false
                                 busy = true
                                 scope.launch {
                                     try {
@@ -399,10 +402,10 @@ class MainActivity : ComponentActivity() {
                         OutlinedTextField(
                             value = arguments,
                             onValueChange = {
-                                arguments = it
+                                arguments = it.take(16_000)
                                 remoteToolApproved = false
                             },
-                            label = { Text("Аргументы JSON") },
+                            label = { Text("Аргументы JSON (до 16 КБ)") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2
                         )
