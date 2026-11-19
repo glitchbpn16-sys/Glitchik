@@ -7,12 +7,12 @@ Standalone Android video workflow app and local MCP server.
 - Pick a video using Android Storage Access Framework and retain the URI read permission where the provider supports it.
 - Read display name and duration metadata on demand.
 - Validate a trim interval and export the selected clip to a new MP4 file through Media3 Transformer.
-- Keep the original source unchanged. The output location is chosen through Android's document picker.
+- Keep the original source unchanged. The output location is chosen through Android's document picker; Jelly Bridge rejects a destination URI that equals the source URI.
 - Show export progress while the editor is visible; allow cancellation.
 - Share a completed export through Android Sharesheet with a compatible editor or media app.
 - Expose two MCP tools over Streamable HTTP: `get_editor_status` and `propose_trim`.
 - The AI tool can propose trim timestamps, but it cannot start an export. The user must review and accept the proposal in the app.
-- MCP server listens on loopback only, uses a random Bearer token and is started only by the user. An Android special-use foreground service keeps it available with a persistent notification while the user switches to Agent Connect; it performs no periodic work and can be stopped from the notification or app.
+- MCP server listens on loopback only, uses a random Bearer token and is started only by the user. The token is hidden in the UI and copied only with a button. An Android special-use foreground service keeps it available with a persistent notification while the user switches to Agent Connect; it performs no periodic work and can be stopped from the notification or app.
 - Export start is refused when Android reports severe thermal status or above.
 
 ## Connect to Glitch Agent Connect
@@ -29,7 +29,7 @@ Standalone Android video workflow app and local MCP server.
 6. Return to Jelly Bridge. Review the proposed range and press **Accept range** or **Reject**. Only after acceptance does the proposal clear and the export button become available.
 7. Start export manually and choose a new destination file. The original video is not modified.
 
-The provider test request and the MCP client are separate controls in this version. The user manually chooses and invokes MCP tools; automatic LLM function-calling/orchestration between a provider and MCP is not implemented yet.
+Glitch Agent Connect can now pass Jelly Bridge's MCP tool definitions to an OpenAI Chat Completions-compatible model, display one proposed call and require user approval before executing it. The result is returned to the model for one follow-up answer. Multi-step autonomous loops are disabled. Anthropic, Gemini and OpenAI Responses currently use text-only requests.
 
 ## Build
 
