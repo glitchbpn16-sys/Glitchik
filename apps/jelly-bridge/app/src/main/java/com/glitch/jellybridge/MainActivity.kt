@@ -36,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
@@ -83,6 +85,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun JellyBridgeScreen() {
         val scope = rememberCoroutineScope()
+        val clipboardManager = LocalClipboardManager.current
         var sourceUri by remember { mutableStateOf<Uri?>(null) }
         var destinationUri by remember { mutableStateOf<Uri?>(null) }
         var durationMs by remember { mutableLongStateOf(0L) }
@@ -273,8 +276,13 @@ class MainActivity : ComponentActivity() {
                         if (mcpEnabled) {
                             Text("Endpoint: http://127.0.0.1:" + EditorMcpServer.PORT + "/mcp")
                             Text("Bearer token: " + mcpToken)
-                            Button(onClick = { EditorMcpService.stop(this@MainActivity) }) {
-                                Text("Отключить MCP")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    clipboardManager.setText(AnnotatedString(mcpToken))
+                                }) { Text("Скопировать токен") }
+                                Button(onClick = { EditorMcpService.stop(this@MainActivity) }) {
+                                    Text("Отключить MCP")
+                                }
                             }
                         }
                         Text(EditorMcpRuntime.status)
