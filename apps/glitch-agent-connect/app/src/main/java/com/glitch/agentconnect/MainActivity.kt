@@ -539,6 +539,8 @@ class MainActivity : ComponentActivity() {
                                     "; заряд: " + (it.batteryPercent?.let { value -> value.toString() + "%" } ?: "—")
                             )
                             Text("Термальное состояние: " + it.thermalStatus)
+                            Text("Рекомендации (без автоматических изменений):")
+                            it.recommendations.forEach { advice -> Text("• " + advice) }
                         }
                         Text("Съём показателей выполняется один раз по нажатию, без постоянного мониторинга.")
                     }
