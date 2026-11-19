@@ -994,6 +994,7 @@ private fun GlitchikApp(
         }
     }
 
+    var audioMoodFeatures by remember { mutableStateOf<AudioMoodFeatures?>(null) }
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
     var isShuffle by remember(player) { mutableStateOf(player?.shuffleModeEnabled == true) }
     var repeatMode by remember(player) { mutableIntStateOf(player?.repeatMode ?: Player.REPEAT_MODE_OFF) }
@@ -1010,8 +1011,9 @@ private fun GlitchikApp(
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPosition by remember { mutableFloatStateOf(0f) }
     val hasTrack = (player?.mediaItemCount ?: 0) > 0
-    val mascotBehavior = remember(trackTitle, trackArtist, isPlaying, localHour) {
-        resolveMascotBehavior(trackTitle, trackArtist, isPlaying, localHour)
+    val activeAudioFeatures = if (isPlaying) audioMoodFeatures else null
+    val mascotBehavior = remember(trackTitle, trackArtist, isPlaying, localHour, activeAudioFeatures) {
+        resolveMascotBehavior(trackTitle, trackArtist, isPlaying, localHour, activeAudioFeatures)
     }
     val libraryCurrentIndex = library.indexOfFirst { it.uri == player?.currentMediaItem?.localConfiguration?.uri }
 
@@ -1040,10 +1042,12 @@ private fun GlitchikApp(
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
+                    if (!playing) audioMoodFeatures = null
                     if (playing) onRecordPlayback(activePlayer)
                 }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     syncPlayerDetails()
+                    audioMoodFeatures = null
                     if (activePlayer.isPlaying) onRecordPlayback(activePlayer)
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
@@ -1063,6 +1067,7 @@ private fun GlitchikApp(
         syncPlayerDetails()
         while (isPlaying && !isScrubbing) {
             positionMs = activePlayer.currentPosition.coerceAtLeast(0L).toFloat()
+            audioMoodFeatures = AudioMoodMonitor.current()
             delay(1_000)
         }
     }
