@@ -64,7 +64,7 @@ fun resolveMascotBehavior(title:String,artist:String,isPlaying:Boolean,localHour
 
     if(peopleSong) return MascotBehavior(scene,MascotPose.DANCE,MascotMood.EXCITED,isPlaying=true)
     if(rainArtist && glowSong) return MascotBehavior(scene,MascotPose.ROCK,MascotMood.CAPRICIOUS,true,true,true)
-    if(scarSong) return MascotBehavior(scene,MascotPose.POUT,MascotMood.MELANCHOLIC,true,false,true)
+    if(rainArtist && scarSong) return MascotBehavior(scene,MascotPose.POUT,MascotMood.MELANCHOLIC,true,false,true)
     return when(scene) {
         MascotScene.SUNRISE, MascotScene.SUNSET -> MascotBehavior(scene,MascotPose.BICYCLE,MascotMood.HAPPY,isPlaying=true)
         MascotScene.DAY -> MascotBehavior(scene,MascotPose.WALK,MascotMood.HAPPY,isPlaying=true)
