@@ -8,9 +8,10 @@ Standalone Android app project (Kotlin + Jetpack Compose) for AI provider connec
 - Send bounded, user-triggered test requests using OpenAI Responses, OpenAI Chat Completions-compatible, Anthropic Messages or Gemini generateContent protocols. OpenAI-compatible endpoints include many hosted and local services.
 - Connect to remote MCP Streamable HTTP servers with a user-supplied Bearer token. The app lists tools and requires a separate confirmation before each call. Bearer tokens are not forwarded across redirects.
 - Optionally host a local MCP server at `http://127.0.0.1:8766/mcp` with a random Bearer token.
-- Local MCP tools expose on-demand device diagnostics and Shizuku permission status.
+- Local MCP tools expose on-demand device diagnostics (including the safe recommendations) and Shizuku permission status.
 - A local MCP tool can propose opening a whitelisted Android Settings screen; the user must confirm inside the app before the screen is opened.
 - Display Shizuku binder and permission state. This build does not run shell commands or directly change system settings.
+- Take a one-time snapshot of available RAM, battery saver, charge and thermal status. Generate conservative recommendations for high temperature, low memory and low charge; these are advice only and never alter device settings.
 
 The built-in provider client supports four wire protocols: OpenAI Responses API, OpenAI Chat Completions-compatible (including gateways such as OpenRouter and xAI where configured), Anthropic Messages and Gemini generateContent. Other API formats need a dedicated adapter or gateway. MCP can connect to tools exposed by other applications when they provide an API, MCP server or supported plugin. The app does not scrape API keys from repositories or provide third-party tokens. OAuth requires each provider's own official flow.
 
