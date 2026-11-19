@@ -21,7 +21,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 
@@ -35,9 +42,28 @@ fun BlobbyMascot(
     onTap: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val powerSave = remember(context) {
-        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+    val powerSaveState = remember(context) {
+        mutableStateOf(context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true)
     }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                powerSaveState.value =
+                    context?.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+            }
+        }
+        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            context.registerReceiver(receiver, filter)
+        }
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+    val powerSave = powerSaveState.value
     val reduceMotion = remember(context) {
         runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) <= 0f
