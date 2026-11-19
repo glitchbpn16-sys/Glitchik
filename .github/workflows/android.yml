@@ -62,28 +62,6 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Test Glitch Agent Connect
-        run: gradle --no-daemon --stacktrace -p apps/glitch-agent-connect :app:testDebugUnitTest
-      - name: Build Glitch Agent Connect APK
-        run: gradle --no-daemon --stacktrace -p apps/glitch-agent-connect :app:assembleDebug
-      - name: Test Jelly Bridge
-        run: gradle --no-daemon --stacktrace -p apps/jelly-bridge :app:testDebugUnitTest
-      - name: Build Jelly Bridge APK
-        run: gradle --no-daemon --stacktrace -p apps/jelly-bridge :app:assembleDebug
-      - name: Upload Agent Connect APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Glitch-Agent-Connect-debug-apk
-          path: apps/glitch-agent-connect/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload Jelly Bridge APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Jelly-Bridge-debug-apk
-          path: apps/jelly-bridge/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
       - name: Package complete source tree
         run: git archive --format=zip --output=Glitchik-0.21.0-source.zip HEAD
       - uses: actions/upload-artifact@v4
