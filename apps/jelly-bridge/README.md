@@ -33,6 +33,8 @@ The provider test request and the MCP client are separate controls in this versi
 
 ## Build
 
+Toolchain: Android Gradle Plugin 9.3.1, Kotlin/Compose Compiler 2.4.21, Gradle 9.7.0, JDK 17 and Android SDK 37. The project temporarily opts out of AGP built-in Kotlin so the compiler version matches MCP Kotlin SDK 0.16.0.
+
 From repository root:
 
     gradle --no-daemon -p apps/jelly-bridge :app:testDebugUnitTest
