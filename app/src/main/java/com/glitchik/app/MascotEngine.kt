@@ -3,7 +3,8 @@ package com.glitchik.app
 /** Local companion reactions; no microphone capture or cloud audio upload. */
 enum class MascotCharacter(val title:String,val description:String,val mainColor:Long,val shadowColor:Long,val highlightColor:Long) {
     BLOBBY("Блобби","Розовый желейный компаньон",0xFFFF77C8L,0xFF8F2F9FL,0xFFFFD9F0L),
-    BLOOP("Блуп","Сине-фиолетовый компаньон",0xFF76C9FFL,0xFF3751AFL,0xFFE0F6FFL)
+    BLOOP("Блуп","Сине-голубой мальчик-компаньон",0xFF76C9FFL,0xFF3751AFL,0xFFE0F6FFL),
+    NOX("Нокс","Фиолетовый мальчик-компаньон с более спокойным характером",0xFF9A8BFFL,0xFF413177L,0xFFE5DFFFL)
 }
 enum class MascotScene { SUNRISE, DAY, SUNSET, TWILIGHT, NIGHT }
 enum class MascotPose { IDLE, WALK, BICYCLE, DANCE, SLEEP, POUT, ROCK }
