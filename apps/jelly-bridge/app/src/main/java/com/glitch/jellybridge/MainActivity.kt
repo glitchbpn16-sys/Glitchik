@@ -1,9 +1,13 @@
 package com.glitch.jellybridge
 
 import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.media.MediaMetadataRetriever
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -55,7 +59,7 @@ class MainActivity : ComponentActivity() {
     private val editorMcp = EditorMcpServer()
     private var activeTransformer: Transformer? = null
     private var activeTempFile: File? = null
-    private var exportDestination: Uri? = null
+    private var completedExportUri by mutableStateOf<Uri?>(null)
     private var exporting by mutableStateOf(false)
     private var progressPercent by mutableIntStateOf(0)
     private var exportStatus by mutableStateOf("Выбери видео для начала.")
@@ -95,14 +99,21 @@ class MainActivity : ComponentActivity() {
         ) { uri ->
             if (uri != null) {
                 sourceUri = uri
+                runCatching {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                completedExportUri = null
                 scope.launch {
-                    val duration = withContext(Dispatchers.IO) {
-                        readDurationMs(contentResolver, uri)
+                    val (duration, displayName) = withContext(Dispatchers.IO) {
+                        readDurationMs(contentResolver, uri) to readDisplayName(uri)
                     }
                     durationMs = duration
                     startText = "0"
                     endText = duration.toString()
-                    EditorSession.sourceName = uri.lastPathSegment ?: "Selected video"
+                    EditorSession.sourceName = displayName
                     EditorSession.durationMs = duration
                     EditorSession.sourceReady = duration > 0
                     EditorSession.proposal = null
@@ -185,11 +196,11 @@ class MainActivity : ComponentActivity() {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 enabled = sourceUri != null && !exporting &&
-                                    startText.toLongOrNull() != null &&
-                                    endText.toLongOrNull() != null &&
-                                    (startText.toLongOrNull() ?: -1) >= 0 &&
-                                    (endText.toLongOrNull() ?: 0) <= durationMs &&
-                                    (endText.toLongOrNull() ?: 0) > (startText.toLongOrNull() ?: 0),
+                                    TrimRangeValidator.isValid(
+                                        durationMs,
+                                        startText.toLongOrNull() ?: -1L,
+                                        endText.toLongOrNull() ?: -1L
+                                    ),
                                 onClick = { destinationPicker.launch("JellyBridge-export.mp4") }
                             ) { Text("Экспортировать копию") }
                             Button(
@@ -205,6 +216,11 @@ class MainActivity : ComponentActivity() {
                             ) { Text("Отмена") }
                         }
                         Text(exportStatus)
+                        if (completedExportUri != null) {
+                            Button(onClick = { shareExport() }) {
+                                Text("Передать видео в редактор / приложение")
+                            }
+                        }
                         if (exporting) {
                             Slider(
                                 value = progressPercent.coerceIn(0, 100).toFloat(),
@@ -274,9 +290,16 @@ class MainActivity : ComponentActivity() {
     @UnstableApi
     private fun startExport(source: Uri, destination: Uri, startMs: Long, endMs: Long) {
         if (exporting) return
-        if (startMs < 0 || endMs <= startMs || endMs > EditorSession.durationMs) {
+        if (!TrimRangeValidator.isValid(EditorSession.durationMs, startMs, endMs)) {
             exportStatus = "Диапазон обрезки некорректен."
             return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val thermal = getSystemService(PowerManager::class.java).currentThermalStatus
+            if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+                exportStatus = "Экспорт остановлен: телефон сильно нагрет. Дай ему остыть и повтори."
+                return
+            }
         }
 
         val temp = File(cacheDir, "jelly-export-" + System.nanoTime() + ".mp4")
@@ -290,7 +313,7 @@ class MainActivity : ComponentActivity() {
             .build()
         val editedItem = EditedMediaItem.Builder(mediaItem).build()
 
-        exportDestination = destination
+        completedExportUri = null
         activeTempFile = temp
         progressPercent = 0
         exportStatus = "Экспорт начат…"
@@ -313,9 +336,11 @@ class MainActivity : ComponentActivity() {
                     temp.delete()
                     activeTempFile = null
                     exportStatus = if (result.isSuccess) {
+                        completedExportUri = destination
                         progressPercent = 100
                         "Экспорт завершён. Сохранена новая копия."
                     } else {
+                        completedExportUri = null
                         "Экспорт собран, но сохранение не удалось: " +
                             (result.exceptionOrNull()?.message ?: "ошибка записи")
                     }
@@ -331,6 +356,7 @@ class MainActivity : ComponentActivity() {
                 activeTransformer = null
                 temp.delete()
                 activeTempFile = null
+                completedExportUri = null
                 exportStatus = "Ошибка экспорта: " + (exportException.message ?: "неизвестная ошибка")
             }
         }
@@ -346,8 +372,42 @@ class MainActivity : ComponentActivity() {
             activeTransformer = null
             temp.delete()
             activeTempFile = null
+            completedExportUri = null
             exportStatus = "Не удалось начать экспорт: " + (it.message ?: "ошибка")
         }
+    }
+
+    private fun shareExport() {
+        val uri = completedExportUri ?: return
+        runCatching {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "video/mp4"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newUri(
+                    contentResolver,
+                    "Jelly Bridge export",
+                    uri
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "Передать видео"))
+        }.onFailure {
+            exportStatus = "Не удалось открыть меню передачи: " + (it.message ?: "ошибка")
+        }
+    }
+
+    private fun readDisplayName(uri: Uri): String {
+        val name = contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+        }
+        return name?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "Selected video"
     }
 
     private suspend fun readDurationMs(resolver: ContentResolver, uri: Uri): Long =
