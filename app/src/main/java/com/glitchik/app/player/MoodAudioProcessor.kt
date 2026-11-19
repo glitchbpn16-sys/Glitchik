@@ -30,6 +30,7 @@ class MoodAudioProcessor(
     private val real = FloatArray(FFT_SIZE)
     private val imaginary = FloatArray(FFT_SIZE)
     private var windowPosition = 0
+    private var decimationCounter = 0
     private var squareSum = 0.0
     private var sampleCount = 0L
     private var centroidSum = 0.0
@@ -71,13 +72,15 @@ class MoodAudioProcessor(
     private fun analyseSample(sample: Float) {
         squareSum += sample.toDouble() * sample.toDouble()
         sampleCount++
-        window[windowPosition++] = sample
-
-        if (windowPosition == FFT_SIZE) {
-            centroidSum += calculateSpectralCentroid()
-            centroidFrames++
-            windowPosition = 0
+        if (decimationCounter == 0) {
+            window[windowPosition++] = sample
+            if (windowPosition == FFT_SIZE) {
+                centroidSum += calculateSpectralCentroid()
+                centroidFrames++
+                windowPosition = 0
+            }
         }
+        decimationCounter = (decimationCounter + 1) % FFT_DECIMATION
 
         val now = System.nanoTime()
         if (now - lastPublishNanos >= FEATURE_INTERVAL_NANOS && sampleCount > 0L) {
@@ -162,7 +165,7 @@ class MoodAudioProcessor(
                 real[bin].toDouble() * real[bin].toDouble() +
                     imaginary[bin].toDouble() * imaginary[bin].toDouble()
             )
-            val frequencyHz = bin.toDouble() * sampleRateHz / FFT_SIZE
+            val frequencyHz = bin.toDouble() * (sampleRateHz / FFT_DECIMATION) / FFT_SIZE
             magnitudeSum += magnitude
             weightedMagnitude += frequencyHz * magnitude
         }
@@ -182,6 +185,7 @@ class MoodAudioProcessor(
 
     private fun resetWindow() {
         windowPosition = 0
+        decimationCounter = 0
         squareSum = 0.0
         sampleCount = 0L
         centroidSum = 0.0
@@ -191,6 +195,7 @@ class MoodAudioProcessor(
 
     private companion object {
         const val FFT_SIZE = 256
+        const val FFT_DECIMATION = 4
         const val FEATURE_INTERVAL_NANOS = 500_000_000L
     }
 }
