@@ -25,23 +25,42 @@ data class AudioMoodFeatures(
     val tempoBpm:Float?=null,
     val rmsEnergy:Float?=null,
     val spectralCentroidHz:Float?=null,
-    val vocalPresence:Float?=null
+    val vocalPresence:Float?=null,
+    val capturedAtMs:Long=System.currentTimeMillis()
 )
 
 fun moodFromAudioFeatures(features:AudioMoodFeatures):MascotMood {
-    val bpm=features.tempoBpm?:0f
-    val energy=features.rmsEnergy?:0f
-    val brightness=features.spectralCentroidHz?:0f
+    val bpm=features.tempoBpm
+    val energy=features.rmsEnergy ?: 0f
+    val brightness=features.spectralCentroidHz ?: 0f
     return when {
-        bpm>=122f && energy>=0.55f -> MascotMood.EXCITED
-        bpm<=78f && energy<=0.25f -> MascotMood.SLEEPY
-        brightness>=3000f && energy>=0.35f -> MascotMood.HAPPY
-        energy<=0.18f -> MascotMood.MELANCHOLIC
+        bpm != null && bpm >= 118f && energy >= 0.18f -> MascotMood.EXCITED
+        bpm != null && bpm <= 72f && energy <= 0.12f -> MascotMood.SLEEPY
+        energy >= 0.28f && brightness >= 2_600f -> MascotMood.EXCITED
+        energy >= 0.18f -> MascotMood.HAPPY
+        energy <= 0.06f -> MascotMood.SLEEPY
+        energy <= 0.14f && brightness <= 1_600f -> MascotMood.MELANCHOLIC
         else -> MascotMood.CALM
     }
 }
 
-fun resolveMascotBehavior(title:String,artist:String,isPlaying:Boolean,localHour:Int):MascotBehavior {
+object AudioMoodMonitor {
+    private val latest = java.util.concurrent.atomic.AtomicReference<AudioMoodFeatures?>(null)
+    fun publish(features: AudioMoodFeatures) { latest.set(features) }
+    fun current(): AudioMoodFeatures? {
+        val value = latest.get() ?: return null
+        return value.takeIf { System.currentTimeMillis() - it.capturedAtMs <= 2_000L }
+    }
+    fun clear() { latest.set(null) }
+}
+
+fun resolveMascotBehavior(
+    title:String,
+    artist:String,
+    isPlaying:Boolean,
+    localHour:Int,
+    audioFeatures:AudioMoodFeatures?=null
+):MascotBehavior {
     val scene=when(localHour.coerceIn(0,23)) {
         in 5..7 -> MascotScene.SUNRISE
         in 8..16 -> MascotScene.DAY
@@ -65,6 +84,18 @@ fun resolveMascotBehavior(title:String,artist:String,isPlaying:Boolean,localHour
     if(peopleSong) return MascotBehavior(scene,MascotPose.DANCE,MascotMood.EXCITED,isPlaying=true)
     if(rainArtist && glowSong) return MascotBehavior(scene,MascotPose.ROCK,MascotMood.CAPRICIOUS,true,true,true)
     if(rainArtist && scarSong) return MascotBehavior(scene,MascotPose.POUT,MascotMood.MELANCHOLIC,true,false,true)
+
+    val audioMood = audioFeatures?.let(::moodFromAudioFeatures)
+    if (audioMood != null) {
+        when (audioMood) {
+            MascotMood.EXCITED -> return MascotBehavior(scene, MascotPose.DANCE, audioMood, isPlaying=true)
+            MascotMood.HAPPY -> return MascotBehavior(scene, MascotPose.WALK, audioMood, isPlaying=true)
+            MascotMood.MELANCHOLIC -> return MascotBehavior(scene, MascotPose.POUT, audioMood, isPlaying=true)
+            MascotMood.SLEEPY -> return MascotBehavior(scene, MascotPose.SLEEP, audioMood, isPlaying=true)
+            MascotMood.CAPRICIOUS -> return MascotBehavior(scene, MascotPose.ROCK, audioMood, isPlaying=true)
+            MascotMood.CALM -> return MascotBehavior(scene, MascotPose.IDLE, audioMood, isPlaying=true)
+        }
+    }
     return when(scene) {
         MascotScene.SUNRISE, MascotScene.SUNSET -> MascotBehavior(scene,MascotPose.BICYCLE,MascotMood.HAPPY,isPlaying=true)
         MascotScene.DAY -> MascotBehavior(scene,MascotPose.WALK,MascotMood.HAPPY,isPlaying=true)
