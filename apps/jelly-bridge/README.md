@@ -12,7 +12,7 @@ Standalone Android video workflow app and local MCP server.
 - Share a completed export through Android Sharesheet with a compatible editor or media app.
 - Expose two MCP tools over Streamable HTTP: `get_editor_status` and `propose_trim`.
 - The AI tool can propose trim timestamps, but it cannot start an export. The user must review and accept the proposal in the app.
-- MCP server listens on loopback only, uses a random Bearer token and runs only while the app is foregrounded.
+- MCP server listens on loopback only, uses a random Bearer token and is started only by the user. An Android special-use foreground service keeps it available with a persistent notification while the user switches to Agent Connect; it performs no periodic work and can be stopped from the notification or app.
 - Export start is refused when Android reports severe thermal status or above.
 
 ## Build
