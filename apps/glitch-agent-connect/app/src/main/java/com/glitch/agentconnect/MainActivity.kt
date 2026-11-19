@@ -111,6 +111,10 @@ class MainActivity : ComponentActivity() {
         var providerPrompt by remember { mutableStateOf("Привет. Кратко представься.") }
         var providerResult by remember { mutableStateOf("") }
         var providerBusy by remember { mutableStateOf(false) }
+        var pendingAgentProposal by remember { mutableStateOf<ProviderToolProposal?>(null) }
+        var agentToolApproved by remember { mutableStateOf(false) }
+        var agentAnswer by remember { mutableStateOf("") }
+        var agentBusy by remember { mutableStateOf(false) }
         var openCodeUrl by remember { mutableStateOf("") }
         var openCodeUsername by remember { mutableStateOf("opencode") }
         var openCodePassword by remember { mutableStateOf("") }
@@ -230,6 +234,92 @@ class MainActivity : ComponentActivity() {
                             }
                         }) { Text(if (providerBusy) "Запрос…" else "Проверить провайдера") }
                         Text(providerResult)
+
+                        HorizontalDivider()
+                        Text("ИИ + подключённые MCP-инструменты", style = MaterialTheme.typography.titleLarge)
+                        Text("Режим использует OpenAI Chat Completions-compatible tool calling. Модель может предложить один инструмент; выполнение возможно только после просмотра аргументов и отдельного подтверждения.")
+                        Button(
+                            enabled = !agentBusy && providerProtocol == "openai-compatible" &&
+                                providerPrompt.isNotBlank() && tools.isNotEmpty() && mcpConnection.isConnected,
+                            onClick = {
+                                pendingAgentProposal = null
+                                agentToolApproved = false
+                                agentAnswer = ""
+                                agentBusy = true
+                                scope.launch {
+                                    try {
+                                        val result = ProviderClient().requestMcpTool(
+                                            providerUrl, model, apiKey, providerPrompt, tools.toList()
+                                        )
+                                        pendingAgentProposal = result.proposal
+                                        agentAnswer = result.text.orEmpty()
+                                        if (result.proposal != null) {
+                                            agentAnswer = "Модель предложила инструмент. Проверь его описание и аргументы ниже."
+                                        }
+                                    } catch (error: Throwable) {
+                                        agentAnswer = "Ошибка запроса к ИИ: " + (error.message ?: "неизвестная ошибка")
+                                    } finally {
+                                        agentBusy = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (agentBusy) "ИИ анализирует…" else "Спросить ИИ с MCP") }
+                        pendingAgentProposal?.let { proposal ->
+                            Text("Предложенный инструмент: " + proposal.toolName)
+                            Text("Описание: " + proposal.description)
+                            Text("Схема: " + proposal.inputSchema)
+                            OutlinedTextField(
+                                value = proposal.argumentsJson,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Аргументы, предложенные моделью") },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 3
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Checkbox(
+                                    checked = agentToolApproved,
+                                    onCheckedChange = { agentToolApproved = it }
+                                )
+                                Text("Проверил адрес сервера, инструмент, схему и аргументы. Разрешаю один вызов.")
+                            }
+                            Button(
+                                enabled = !agentBusy && agentToolApproved && mcpConnection.isConnected &&
+                                    tools.any { it.name == proposal.toolName },
+                                onClick = {
+                                    agentBusy = true
+                                    scope.launch {
+                                        try {
+                                            val args = JSONObject(proposal.argumentsJson)
+                                            val toolOutput = mcpConnection.callTool(
+                                                proposal.toolName,
+                                                jsonObjectToMap(args)
+                                            )
+                                            val followUp = ProviderClient().completeAfterMcpTool(
+                                                providerUrl,
+                                                model,
+                                                apiKey,
+                                                providerPrompt,
+                                                proposal,
+                                                toolOutput
+                                            )
+                                            agentAnswer = "Результат инструмента:\\n" + toolOutput +
+                                                "\\n\\nОтвет модели:\\n" + followUp
+                                            pendingAgentProposal = null
+                                            agentToolApproved = false
+                                        } catch (error: Throwable) {
+                                            agentAnswer = "Вызов не завершён: " + (error.message ?: "неизвестная ошибка")
+                                        } finally {
+                                            agentBusy = false
+                                        }
+                                    }
+                                }
+                            ) { Text(if (agentBusy) "Выполняется…" else "Подтвердить и вызвать инструмент") }
+                        }
+                        Text(agentAnswer)
 
                         HorizontalDivider()
                         Text("OpenCode Cloud — задачи для кодирующего агента", style = MaterialTheme.typography.titleLarge)
