@@ -300,6 +300,7 @@ class MainActivity : ComponentActivity() {
                                 enabled = !agentBusy && agentToolApproved && mcpConnection.isConnected &&
                                     tools.any { it.name == proposal.toolName },
                                 onClick = {
+                                    agentToolApproved = false
                                     agentBusy = true
                                     scope.launch {
                                         try {
@@ -527,6 +528,7 @@ class MainActivity : ComponentActivity() {
                                 mcpConnection.isConnected,
                             onClick = {
                                 clearAgentProposal()
+                                remoteToolApproved = false
                                 busy = true
                                 scope.launch {
                                     try {
