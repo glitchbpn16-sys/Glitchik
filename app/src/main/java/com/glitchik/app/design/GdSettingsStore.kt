@@ -36,6 +36,9 @@ object GdSettingsStore {
             glass = enumValue("glass", GdGlassQuality.values(), GdGlassQuality.FULL),
             compactMini = p.getBoolean("compact_mini", false),
             m3Version = enumValue("m3_version", GdM3Version.values(), GdM3Version.V4),
+            navOverride = p.getString("nav_override", null)?.let { saved ->
+                GdNavKind.values().firstOrNull { it.name == saved }
+            },
         )
     }
 
@@ -53,6 +56,7 @@ object GdSettingsStore {
             .putString("glass", settings.glass.name)
             .putBoolean("compact_mini", settings.compactMini)
             .putString("m3_version", settings.m3Version.name)
+            .putString("nav_override", settings.navOverride?.name)
             .apply()
     }
 }

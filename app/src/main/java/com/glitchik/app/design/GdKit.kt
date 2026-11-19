@@ -350,10 +350,31 @@ fun GdNav(
     bd: GdBackdrop?,
     modifier: Modifier = Modifier,
 ) {
-    val navMod = if (spec.glass) Modifier.gdPanel(spec, bd, spec.rBar + 8.dp) else
-        Modifier.clip(RoundedCornerShape(spec.rBar + 8.dp)).background(spec.c.surface)
+    val navHeight = when (spec.nav) {
+        GdNavKind.BAR -> 72.dp
+        GdNavKind.PILL -> 64.dp
+        GdNavKind.DOCK -> 62.dp
+    }
+    val navRadius = when (spec.nav) {
+        GdNavKind.BAR -> spec.rBar + 8.dp
+        GdNavKind.PILL -> 50.dp
+        GdNavKind.DOCK -> 26.dp
+    }
+    val horizontalInset = when (spec.nav) {
+        GdNavKind.BAR -> 0.dp
+        GdNavKind.PILL -> 10.dp
+        GdNavKind.DOCK -> 22.dp
+    }
+    val navMod = if (spec.glass) Modifier.gdPanel(spec, bd, navRadius) else
+        Modifier.clip(RoundedCornerShape(navRadius)).background(spec.c.surface)
     Row(
-        modifier.then(Modifier.fillMaxWidth().height(72.dp).then(navMod).padding(horizontal = 5.dp, vertical = 5.dp)),
+        modifier.then(
+            Modifier.padding(horizontal = horizontalInset)
+                .fillMaxWidth()
+                .height(navHeight)
+                .then(navMod)
+                .padding(horizontal = 5.dp, vertical = 5.dp)
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {

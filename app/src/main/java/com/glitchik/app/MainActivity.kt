@@ -150,6 +150,7 @@ import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
 import com.glitchik.app.design.GdSource
+import com.glitchik.app.design.GdRepeat
 import com.glitchik.app.design.GdTrack
 import com.glitchik.app.services.OAuthTokenVault
 import com.glitchik.app.services.PeerTubeExtractor
@@ -663,7 +664,18 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onSearch = ::searchGdProvider,
-                    onDownload = ::downloadAuthorizedMedia
+                    onDownload = ::downloadAuthorizedMedia,
+                    onStop = { controllerState.value?.stop() },
+                    onSetRepeat = { mode ->
+                        controllerState.value?.repeatMode = when (mode) {
+                            GdRepeat.OFF -> Player.REPEAT_MODE_OFF
+                            GdRepeat.ALL -> Player.REPEAT_MODE_ALL
+                            GdRepeat.ONE -> Player.REPEAT_MODE_ONE
+                        }
+                    },
+                    onMascotSpeak = ::speakMascot,
+                    uiBuilderConfig = uiBuilderState.value,
+                    onUiBuilderChange = ::saveUiBuilder
                 )
             } else {
             GlitchikApp(
@@ -2448,7 +2460,7 @@ private fun Header(
 }
 
 @Composable
-private fun BlobbyMascot(
+internal fun BlobbyMascot(
     size: androidx.compose.ui.unit.Dp,
     onTap: () -> Unit = {}
 ) {
