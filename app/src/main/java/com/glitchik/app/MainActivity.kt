@@ -112,6 +112,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1386,60 +1387,90 @@ private fun GlitchPanel(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     content: @Composable () -> Unit
 ) {
-    val isLiquid = preset.isGlass
     val panelShape = when (preset.surfaceStyle) {
         SurfaceStyle.BRUTAL, SurfaceStyle.PIXEL -> RoundedCornerShape(8.dp)
         SurfaceStyle.INDUSTRIAL, SurfaceStyle.OUTLINE -> RoundedCornerShape(10.dp)
+        SurfaceStyle.MATTE, SurfaceStyle.PAPER, SurfaceStyle.PASTEL, SurfaceStyle.EXPRESSIVE -> shape
         else -> RoundedCornerShape(preset.radiusDp.dp)
     }
+    val panelBrush = when (preset.surfaceStyle) {
+        SurfaceStyle.GLASS -> Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.15f), colors.surface.copy(alpha = 0.78f), colors.secondary.copy(alpha = 0.10f))
+        )
+        SurfaceStyle.EXPRESSIVE -> Brush.linearGradient(
+            listOf(colors.surfaceStrong, colors.surface, colors.secondary.copy(alpha = 0.12f))
+        )
+        SurfaceStyle.NEON -> Brush.linearGradient(
+            listOf(colors.surfaceStrong, colors.surface, colors.primary.copy(alpha = 0.20f))
+        )
+        SurfaceStyle.HOLOGRAPHIC -> Brush.linearGradient(
+            listOf(colors.primary.copy(alpha = 0.23f), colors.secondary.copy(alpha = 0.17f), colors.surfaceStrong, colors.primary.copy(alpha = 0.12f))
+        )
+        SurfaceStyle.AURORA -> Brush.linearGradient(
+            listOf(colors.surfaceStrong, colors.secondary.copy(alpha = 0.15f), colors.primary.copy(alpha = 0.17f), colors.surface)
+        )
+        SurfaceStyle.GRADIENT -> Brush.linearGradient(
+            listOf(colors.primary.copy(alpha = 0.18f), colors.surfaceStrong, colors.secondary.copy(alpha = 0.14f))
+        )
+        SurfaceStyle.PASTEL -> Brush.linearGradient(
+            listOf(colors.surfaceStrong, colors.primary.copy(alpha = 0.10f), colors.secondary.copy(alpha = 0.13f))
+        )
+        SurfaceStyle.NEUMORPHIC -> Brush.verticalGradient(
+            listOf(colors.surfaceStrong, colors.surface, colors.surfaceStrong.copy(alpha = 0.94f))
+        )
+        SurfaceStyle.PAPER -> Brush.verticalGradient(
+            listOf(colors.surfaceStrong, colors.surfaceStrong.copy(alpha = 0.97f))
+        )
+        SurfaceStyle.BRUTAL, SurfaceStyle.PIXEL, SurfaceStyle.FLAT, SurfaceStyle.OUTLINE ->
+            Brush.linearGradient(listOf(colors.surfaceStrong, colors.surfaceStrong))
+        SurfaceStyle.INDUSTRIAL -> Brush.verticalGradient(
+            listOf(colors.surfaceStrong, colors.surface.copy(alpha = 0.98f))
+        )
+        SurfaceStyle.MATTE -> Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
+    }
+    val panelBorder = when (preset.surfaceStyle) {
+        SurfaceStyle.BRUTAL -> Color(0xFF171717)
+        SurfaceStyle.NEON -> colors.primary.copy(alpha = 0.92f)
+        SurfaceStyle.HOLOGRAPHIC -> colors.secondary.copy(alpha = 0.72f)
+        SurfaceStyle.PAPER -> colors.border.copy(alpha = 0.88f)
+        else -> colors.border
+    }
+    val borderWidth = if (preset.surfaceStyle == SurfaceStyle.BRUTAL) 2.dp else 1.dp
+    val elevation = when (preset.surfaceStyle) {
+        SurfaceStyle.BRUTAL -> 3.dp
+        SurfaceStyle.NEUMORPHIC -> 5.dp
+        SurfaceStyle.NEON -> 4.dp
+        else -> 0.dp
+    }
+    val shadowColor = when (preset.surfaceStyle) {
+        SurfaceStyle.BRUTAL -> Color.Black.copy(alpha = 0.45f)
+        SurfaceStyle.NEUMORPHIC -> Color.Black.copy(alpha = 0.16f)
+        SurfaceStyle.NEON -> colors.primary.copy(alpha = 0.25f)
+        else -> Color.Transparent
+    }
+
     Box(
         modifier = modifier
+            .shadow(elevation, panelShape, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(panelShape)
-            .background(
-                if (isLiquid) {
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.15f),
-                            colors.surface.copy(alpha = 0.78f),
-                            Color(0xFF7C70A8).copy(alpha = 0.10f)
-                        )
-                    )
-                } else when (preset.surfaceStyle) {
-                    SurfaceStyle.NEON, SurfaceStyle.HOLOGRAPHIC, SurfaceStyle.AURORA, SurfaceStyle.GRADIENT ->
-                        Brush.linearGradient(listOf(colors.surfaceStrong, colors.surface, colors.primary.copy(alpha = 0.16f)))
-                    SurfaceStyle.BRUTAL, SurfaceStyle.PIXEL, SurfaceStyle.FLAT, SurfaceStyle.OUTLINE, SurfaceStyle.INDUSTRIAL ->
-                        Brush.linearGradient(listOf(colors.surfaceStrong, colors.surfaceStrong))
-                    else -> Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
-                }
-            )
-            .border(if (preset.surfaceStyle == SurfaceStyle.BRUTAL) 2.dp else 1.dp, colors.border, panelShape),
+            .background(panelBrush)
+            .border(borderWidth, panelBorder, panelShape)
     ) {
-        if (isLiquid) {
-            // A restrained specular sheen creates a glass impression without an
-            // always-on blur pass, keeping the player lighter on battery.
+        if (preset.surfaceStyle == SurfaceStyle.GLASS) {
+            // A restrained specular sheen avoids an always-on blur pass.
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
+                Modifier.fillMaxWidth().height(1.dp)
                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.62f), Color.Transparent)))
                     .align(Alignment.TopCenter)
             )
             Box(
-                Modifier
-                    .fillMaxWidth(0.48f)
-                    .height(72.dp)
-                    .align(Alignment.TopEnd)
+                Modifier.fillMaxWidth(0.48f).height(72.dp).align(Alignment.TopEnd)
                     .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(contentPadding)
-        ) { content() }
+        Box(Modifier.fillMaxWidth().padding(contentPadding)) { content() }
     }
 }
-
 @Composable
 private fun Header(
     colors: GlitchPalette,
