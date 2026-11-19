@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AgentConnectScreen() {
         val scope = rememberCoroutineScope()
-        var endpoint by remember { mutableStateOf("") }
+        var endpoint by remember { mutableStateOf("http://127.0.0.1:8765/mcp") }
         var token by remember { mutableStateOf("") }
         var providerName by remember { mutableStateOf("Custom OpenAI-compatible") }
         var providerProtocol by remember { mutableStateOf("openai-compatible") }
@@ -334,7 +334,8 @@ class MainActivity : ComponentActivity() {
                     item {
                         HorizontalDivider()
                         Text("MCP Connect — подключиться к ИИ-инструментам", style = MaterialTheme.typography.titleLarge)
-                        Text("Удалённый сервер должен поддерживать MCP Streamable HTTP и HTTPS. HTTP разрешён только для localhost.")
+                        Text("Для связки с Jelly Bridge на этом телефоне: включи там MCP-сервер (уведомление останется в фоне), затем оставь этот адрес и вставь его Bearer token. Для других серверов укажи их адрес вручную.")
+                        Text("Remote MCP должен поддерживать Streamable HTTP. Удалённым серверам нужен HTTPS; HTTP разрешён только на localhost.")
                         OutlinedTextField(
                             value = endpoint,
                             onValueChange = { endpoint = it },
