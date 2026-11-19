@@ -84,6 +84,8 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -1088,6 +1090,7 @@ private fun GlitchikApp(
                 Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
+                    if (!isLandscape) {
                     Column {
                         if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
@@ -1134,12 +1137,46 @@ private fun GlitchikApp(
                             }
                         }
                     }
+                    }
                 }
             ) { innerPadding ->
                 Row(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (isLandscape) {
+                        NavigationRail(
+                            containerColor = colors.nav,
+                            contentColor = colors.text
+                        ) {
+                            listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.SEARCH, AppTab.YOUTUBE).forEach { tab ->
+                                NavigationRailItem(
+                                    selected = selectedTab == tab ||
+                                        (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
+                                        (selectedTab == AppTab.QUEUE && tab == AppTab.LIBRARY) ||
+                                        (selectedTab == AppTab.EQUALIZER && tab == AppTab.HOME),
+                                    onClick = { selectedTab = tab },
+                                    icon = {
+                                        Icon(
+                                            when (tab) {
+                                                AppTab.HOME -> Icons.Filled.MusicNote
+                                                AppTab.NOW_PLAYING -> Icons.Filled.Album
+                                                AppTab.SEARCH -> Icons.Filled.Search
+                                                AppTab.LIBRARY -> Icons.Filled.LibraryMusic
+                                                AppTab.QUEUE -> Icons.Filled.QueueMusic
+                                                AppTab.SETTINGS -> Icons.Filled.Settings
+                                                AppTab.EQUALIZER -> Icons.Filled.GraphicEq
+                                                AppTab.YOUTUBE -> Icons.Filled.PlayCircle
+                                            },
+                                            contentDescription = tab.title
+                                        )
+                                    },
+                                    label = { Text(tab.title) },
+                                    alwaysShowLabel = false
+                                )
+                            }
+                        }
+                    }
                     if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
@@ -1167,7 +1204,9 @@ private fun GlitchikApp(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
-                    if (selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
+                    if (selectedTab != AppTab.NOW_PLAYING &&
+                        (miniPlayerPlacement == MiniPlayerPlacement.TOP ||
+                            (isLandscape && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM))) {
                         MiniPlayerBar(
                             title = trackTitle,
                             artist = if (hasTrack) trackArtist else "Выбери музыку из медиатеки",
