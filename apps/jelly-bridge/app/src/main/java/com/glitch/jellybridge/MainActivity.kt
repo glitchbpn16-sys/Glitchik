@@ -1,7 +1,9 @@
 package com.glitch.jellybridge
 
+import android.Manifest
 import android.content.ContentResolver
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -96,6 +98,47 @@ class MainActivity : ComponentActivity() {
         val mcpToken = EditorMcpRuntime.token
         val proposalMessageState = remember { mutableStateOf("") }
         var proposalMessage by proposalMessageState
+
+        val notificationPermissionLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                runCatching {
+                    EditorMcpService.start(this@MainActivity, EditorMcpRuntime.token)
+                }.onFailure {
+                    EditorMcpRuntime.starting = false
+                    EditorMcpRuntime.token = ""
+                    EditorMcpRuntime.status =
+                        "Не удалось запустить MCP: " + (it.message ?: "ошибка")
+                }
+            } else {
+                EditorMcpRuntime.starting = false
+                EditorMcpRuntime.token = ""
+                EditorMcpRuntime.status =
+                    "MCP не запущен: нужно разрешить уведомления, чтобы показывать активную службу и кнопку остановки."
+            }
+        }
+
+        fun startMcpWithVisibleNotification() {
+            val token = createToken()
+            EditorMcpRuntime.token = token
+            EditorMcpRuntime.starting = true
+            EditorMcpRuntime.status = "Запуск MCP-сервера…"
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                runCatching {
+                    EditorMcpService.start(this@MainActivity, token)
+                }.onFailure {
+                    EditorMcpRuntime.starting = false
+                    EditorMcpRuntime.token = ""
+                    EditorMcpRuntime.status =
+                        "Не удалось запустить MCP: " + (it.message ?: "ошибка")
+                }
+            }
+        }
 
         val sourcePicker = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocument()
@@ -256,19 +299,9 @@ class MainActivity : ComponentActivity() {
                         Text("MCP Connect для монтажных агентов", style = MaterialTheme.typography.titleLarge)
                         Text("Сервер доступен только на этом телефоне (127.0.0.1). При включении остаётся активным при переключении в Agent Connect; Android показывает постоянное уведомление с кнопкой остановки.")
                         if (!mcpEnabled && !mcpStarting) {
-                            Button(onClick = {
-                                val token = createToken()
-                                EditorMcpRuntime.token = token
-                                EditorMcpRuntime.starting = true
-                                EditorMcpRuntime.status = "Запуск MCP-сервера…"
-                                runCatching {
-                                    EditorMcpService.start(this@MainActivity, token)
-                                }.onFailure {
-                                    EditorMcpRuntime.starting = false
-                                    EditorMcpRuntime.token = ""
-                                    EditorMcpRuntime.status = "Не удалось запустить MCP: " + (it.message ?: "ошибка")
-                                }
-                            }) { Text("Включить MCP Connect") }
+                            Button(onClick = { startMcpWithVisibleNotification() }) {
+                                Text("Включить MCP Connect")
+                            }
                         } else if (mcpStarting) {
                             Text("Запускается MCP-сервер…")
                         }
