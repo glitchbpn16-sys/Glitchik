@@ -36,7 +36,6 @@ class MoodAudioProcessor(
     private var samplesSincePublish = 0L
     private var centroidSum = 0.0
     private var centroidFrames = 0
-    private var lastPublishNanos = System.nanoTime()
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         sampleRateHz = inputAudioFormat.sampleRate
@@ -193,7 +192,6 @@ class MoodAudioProcessor(
         samplesSincePublish = 0L
         centroidSum = 0.0
         centroidFrames = 0
-        lastPublishNanos = System.nanoTime()
     }
 
     private companion object {
