@@ -33,6 +33,7 @@ class MoodAudioProcessor(
     private var decimationCounter = 0
     private var squareSum = 0.0
     private var sampleCount = 0L
+    private var samplesSincePublish = 0L
     private var centroidSum = 0.0
     private var centroidFrames = 0
     private var lastPublishNanos = System.nanoTime()
@@ -72,6 +73,7 @@ class MoodAudioProcessor(
     private fun analyseSample(sample: Float) {
         squareSum += sample.toDouble() * sample.toDouble()
         sampleCount++
+        samplesSincePublish++
         if (decimationCounter == 0) {
             window[windowPosition++] = sample
             if (windowPosition == FFT_SIZE) {
@@ -82,8 +84,8 @@ class MoodAudioProcessor(
         }
         decimationCounter = (decimationCounter + 1) % FFT_DECIMATION
 
-        val now = System.nanoTime()
-        if (now - lastPublishNanos >= FEATURE_INTERVAL_NANOS && sampleCount > 0L) {
+        val publishIntervalSamples = (sampleRateHz / 2).coerceAtLeast(1)
+        if (samplesSincePublish >= publishIntervalSamples && sampleCount > 0L) {
             val rms = sqrt(squareSum / sampleCount).toFloat().coerceIn(0f, 1f)
             val centroid = if (centroidFrames > 0) {
                 (centroidSum / centroidFrames).toFloat().coerceAtLeast(0f)
@@ -102,7 +104,7 @@ class MoodAudioProcessor(
             sampleCount = 0L
             centroidSum = 0.0
             centroidFrames = 0
-            lastPublishNanos = now
+            samplesSincePublish = 0L
         }
     }
 
@@ -188,6 +190,7 @@ class MoodAudioProcessor(
         decimationCounter = 0
         squareSum = 0.0
         sampleCount = 0L
+        samplesSincePublish = 0L
         centroidSum = 0.0
         centroidFrames = 0
         lastPublishNanos = System.nanoTime()
@@ -196,6 +199,5 @@ class MoodAudioProcessor(
     private companion object {
         const val FFT_SIZE = 256
         const val FFT_DECIMATION = 4
-        const val FEATURE_INTERVAL_NANOS = 500_000_000L
     }
 }
