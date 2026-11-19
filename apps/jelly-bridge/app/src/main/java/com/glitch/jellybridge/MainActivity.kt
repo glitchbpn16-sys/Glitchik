@@ -160,8 +160,6 @@ class MainActivity : ComponentActivity() {
 
         LaunchedEffect(EditorSession.proposal) {
             EditorSession.proposal?.let {
-                startText = it.startMs.toString()
-                endText = it.endMs.toString()
                 proposalMessage = "AI предлагает: " + it.startMs + "–" + it.endMs + " ms. " + it.note
             }
         }
@@ -199,6 +197,7 @@ class MainActivity : ComponentActivity() {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 enabled = sourceUri != null && !exporting &&
+                                    EditorSession.proposal == null &&
                                     TrimRangeValidator.isValid(
                                         durationMs,
                                         startText.toLongOrNull() ?: -1L,
