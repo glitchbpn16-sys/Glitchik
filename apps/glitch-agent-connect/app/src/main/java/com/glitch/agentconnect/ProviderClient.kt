@@ -152,7 +152,7 @@ class ProviderClient {
                                 if (type == "output_text" || type == "text") {
                                     val value = block.optString("text")
                                     if (value.isNotBlank()) {
-                                        if (isNotEmpty()) append('\\n')
+                                        if (isNotEmpty()) append('\n')
                                         append(value)
                                     }
                                 }
