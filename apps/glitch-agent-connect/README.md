@@ -45,3 +45,15 @@ No periodic polling, auto-starting agents or permanent wake lock. Remote MCP is 
 ## Device-control boundary
 
 Shizuku permissions differ between ADB and root and between Android versions. This version reads permission and UID only. Remote agents can propose opening a small set of Android Settings screens, but cannot apply settings, execute arbitrary shell commands, access private app data or flash firmware. No automated bootloader unlocking or bypassing device protections is included. Any future write operations must be allowlisted, previewed and confirmed individually.
+
+## Permissioned app launching
+
+The local MCP server exposes:
+- `list_launchable_apps`: lists user-launchable apps (label and package name) only; read-only.
+- `propose_launch_app`: creates a proposal for a selected package in normal or adjacent-window mode.
+
+Neither tool launches an app. Glitch Agent Connect displays the exact target and requested mode in the foreground UI; the user must tap **Подтвердить запуск**. The app revalidates that the package is still launchable before asking Android to start it.
+
+Adjacent mode uses Android's `FLAG_ACTIVITY_LAUNCH_ADJACENT` with `FLAG_ACTIVITY_NEW_TASK`. It is only a request: Android, the device launcher and the target app determine whether split-screen/adjacent placement is available. Unsupported launches may be opened normally or rejected by Android.
+
+The manifest uses an intent-scoped `<queries>` declaration for launcher activities instead of requesting `QUERY_ALL_PACKAGES`. No arbitrary shell command, silent settings toggle, accessibility takeover or unattended automation is added.
