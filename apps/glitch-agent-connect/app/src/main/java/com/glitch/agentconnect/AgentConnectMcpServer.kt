@@ -167,6 +167,66 @@ class AgentConnectMcpServer(context: Context) {
                 )
             }
         }
+
+        server.addTool(
+            name = "list_launchable_apps",
+            description = "List user-launchable apps by display name and package name. Read-only; does not start any app.",
+            inputSchema = ToolSchema(properties = buildJsonObject {}),
+            toolAnnotations = ToolAnnotations(readOnlyHint = true, openWorldHint = false)
+        ) {
+            val apps = AppLaunchCatalog.list(appContext)
+            val text = if (apps.isEmpty()) {
+                "No launchable apps were found."
+            } else {
+                apps.joinToString("\\n") { it.label + " | " + it.packageName }
+            }
+            CallToolResult(content = listOf(TextContent(text)))
+        }
+
+        server.addTool(
+            name = "propose_launch_app",
+            description = "Propose launching a user-launchable app. The phone user must review and approve the exact app and window mode before Android starts it. This tool never launches the app itself.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    putJsonObject("packageName") { put("type", "string") }
+                    putJsonObject("openAdjacent") { put("type", "boolean") }
+                },
+                required = listOf("packageName", "openAdjacent")
+            ),
+            toolAnnotations = ToolAnnotations(readOnlyHint = false, destructiveHint = false, openWorldHint = false)
+        ) { request ->
+            val packageName = request.arguments?.get("packageName")?.jsonPrimitive?.content.orEmpty()
+            val adjacentText = request.arguments?.get("openAdjacent")?.jsonPrimitive?.content.orEmpty()
+            val app = AppLaunchCatalog.find(appContext, packageName)
+            if (app == null) {
+                CallToolResult(
+                    content = listOf(TextContent("App is not in the launchable-app list. Call list_launchable_apps and choose one of its package names.")),
+                    isError = true
+                )
+            } else if (adjacentText != "true" && adjacentText != "false") {
+                CallToolResult(
+                    content = listOf(TextContent("openAdjacent must be a boolean.")),
+                    isError = true
+                )
+            } else {
+                val adjacent = adjacentText == "true"
+                AgentDeviceSession.pendingLaunch = AppLaunchProposal(
+                    packageName = app.packageName,
+                    appLabel = app.label,
+                    openAdjacent = adjacent
+                )
+                CallToolResult(
+                    content = listOf(
+                        TextContent(
+                            "Launch proposal saved for " + app.label + " (" + app.packageName + "). " +
+                                (if (adjacent) "Adjacent/split-screen launch was requested." else "Normal launch was requested.") +
+                                " Nothing has launched. The user must approve on the phone."
+                        )
+                    )
+                )
+            }
+        }
+
         return server
     }
 
