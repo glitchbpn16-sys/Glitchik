@@ -18,6 +18,21 @@ import org.json.JSONObject
 
 class ProviderClient {
     suspend fun requestMcpTool(
+        protocol: String,
+        baseUrl: String,
+        model: String,
+        apiKey: String,
+        prompt: String,
+        tools: List<McpToolInfo>
+    ): ProviderAgentResult = when (protocol.lowercase()) {
+        "openai-compatible" -> requestOpenAiCompatibleMcpTool(baseUrl, model, apiKey, prompt, tools)
+        "anthropic", "gemini" -> NativeMcpToolClient().request(
+            protocol.lowercase(), baseUrl, model, apiKey, prompt, tools
+        )
+        else -> error("Вызовы MCP-инструментов поддерживаются для openai-compatible, anthropic и gemini.")
+    }
+
+    private suspend fun requestOpenAiCompatibleMcpTool(
         baseUrl: String,
         model: String,
         apiKey: String,
@@ -149,6 +164,24 @@ class ProviderClient {
     }
 
     suspend fun completeAfterMcpTool(
+        protocol: String,
+        baseUrl: String,
+        model: String,
+        apiKey: String,
+        prompt: String,
+        proposal: ProviderToolProposal,
+        toolOutput: String
+    ): String = when (protocol.lowercase()) {
+        "openai-compatible" -> completeAfterOpenAiTool(
+            baseUrl, model, apiKey, prompt, proposal, toolOutput
+        )
+        "anthropic", "gemini" -> NativeMcpToolClient().completeAfterTool(
+            protocol.lowercase(), baseUrl, model, apiKey, prompt, proposal, toolOutput
+        )
+        else -> error("Ответ после MCP-инструмента поддерживается для openai-compatible, anthropic и gemini.")
+    }
+
+    private suspend fun completeAfterOpenAiTool(
         baseUrl: String,
         model: String,
         apiKey: String,
