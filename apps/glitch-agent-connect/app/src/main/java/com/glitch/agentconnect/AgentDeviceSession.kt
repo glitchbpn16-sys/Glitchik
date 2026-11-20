@@ -8,6 +8,7 @@ data class SettingsProposal(val target: String, val title: String)
 
 object AgentDeviceSession {
     var pendingSettings by mutableStateOf<SettingsProposal?>(null)
+    var pendingLaunch by mutableStateOf<AppLaunchProposal?>(null)
 }
 
 data class AppLaunchProposal(
