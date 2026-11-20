@@ -294,9 +294,9 @@ class MainActivity : ComponentActivity() {
 
                         HorizontalDivider()
                         Text("ИИ + подключённые MCP-инструменты", style = MaterialTheme.typography.titleLarge)
-                        Text("Режим использует OpenAI Chat Completions-compatible tool calling. Модель может предложить один инструмент; выполнение возможно только после просмотра аргументов и отдельного подтверждения.")
+                        Text("Режим MCP-инструментов поддерживает OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
                         Button(
-                            enabled = !agentBusy && !busy && providerProtocol == "openai-compatible" &&
+                            enabled = !agentBusy && !busy && providerProtocol.lowercase() in setOf("openai-compatible", "anthropic", "gemini") &&
                                 providerPrompt.isNotBlank() && tools.isNotEmpty() && mcpConnection.isConnected,
                             onClick = {
                                 pendingAgentProposal = null
@@ -306,7 +306,7 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     try {
                                         val result = ProviderClient().requestMcpTool(
-                                            providerUrl, model, apiKey, providerPrompt, tools.toList()
+                                            providerProtocol, providerUrl, model, apiKey, providerPrompt, tools.toList()
                                         )
                                         pendingAgentProposal = result.proposal
                                         agentAnswer = result.text.orEmpty()
@@ -358,6 +358,7 @@ class MainActivity : ComponentActivity() {
                                                 jsonObjectToMap(args)
                                             )
                                             val followUp = ProviderClient().completeAfterMcpTool(
+                                                providerProtocol,
                                                 providerUrl,
                                                 model,
                                                 apiKey,
