@@ -1,12 +1,17 @@
 package com.glitch.agentconnect
 
+import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -135,6 +140,38 @@ class MainActivity : ComponentActivity() {
         var report by remember { mutableStateOf<DeviceReport?>(null) }
         var busy by remember { mutableStateOf(false) }
         val tools = remember { mutableStateListOf<McpToolInfo>() }
+        val speechRecognitionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { speechResult ->
+            if (speechResult.resultCode == Activity.RESULT_OK) {
+                val recognized = speechResult.data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (!recognized.isNullOrBlank()) {
+                    providerPrompt = recognized.take(8_000)
+                    clearAgentProposal()
+                    resultText = "Распознанный запрос добавлен в поле. Проверь текст и нажми отправку."
+                }
+            }
+        }
+        val microphonePermissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                val voiceIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Скажи команду или вопрос")
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                }
+                runCatching { speechRecognitionLauncher.launch(voiceIntent) }
+                    .onFailure { resultText = "Голосовой ввод недоступен: " + (it.message ?: "ошибка") }
+            } else {
+                resultText = "Разрешение микрофона не выдано. Можно продолжить вводить запрос текстом."
+            }
+        }
+
 
         fun clearAgentProposal() {
             pendingAgentProposal = null
@@ -230,6 +267,10 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2
                         )
+                        Button(
+                            enabled = !providerBusy && !agentBusy && !busy,
+                            onClick = { microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                        ) { Text("Сказать запрос") }
                         Button(enabled = !providerBusy && !agentBusy && !busy, onClick = {
                             providerBusy = true
                             scope.launch {
