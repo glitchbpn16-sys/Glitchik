@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var shizukuState by mutableStateOf("Проверка не выполнялась")
     private var localMcpActive by mutableStateOf(false)
     private var localMcpToken by mutableStateOf("")
+    private var preserveMcpForSpeech = false
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { code, result ->
         if (code == requestCode) {
@@ -80,10 +81,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        lifecycleScope.launch { mcpConnection.disconnect() }
-        localMcpServer.stop()
-        localMcpActive = false
-        localMcpToken = ""
+        // Android's one-shot speech recognizer is an external Activity. Keep
+        // the user-approved MCP session alive only for that short round trip.
+        if (!preserveMcpForSpeech) {
+            lifecycleScope.launch { mcpConnection.disconnect() }
+            localMcpServer.stop()
+            localMcpActive = false
+            localMcpToken = ""
+        }
     }
 
     override fun onDestroy() {
@@ -150,6 +155,7 @@ class MainActivity : ComponentActivity() {
         val speechRecognitionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { speechResult ->
+            preserveMcpForSpeech = false
             if (speechResult.resultCode == Activity.RESULT_OK) {
                 val recognized = speechResult.data
                     ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
@@ -200,8 +206,12 @@ class MainActivity : ComponentActivity() {
                     putExtra(RecognizerIntent.EXTRA_PROMPT, "Скажи команду или вопрос")
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                 }
+                preserveMcpForSpeech = true
                 runCatching { speechRecognitionLauncher.launch(voiceIntent) }
-                    .onFailure { resultText = "Голосовой ввод недоступен: " + (it.message ?: "ошибка") }
+                    .onFailure {
+                        preserveMcpForSpeech = false
+                        resultText = "Голосовой ввод недоступен: " + (it.message ?: "ошибка")
+                    }
             } else {
                 resultText = "Разрешение микрофона не выдано. Можно продолжить вводить запрос текстом."
             }
