@@ -140,6 +140,13 @@ class MainActivity : ComponentActivity() {
         var report by remember { mutableStateOf<DeviceReport?>(null) }
         var busy by remember { mutableStateOf(false) }
         val tools = remember { mutableStateListOf<McpToolInfo>() }
+        fun clearAgentProposal() {
+            pendingAgentProposal = null
+            agentToolApproved = false
+            remoteToolApproved = false
+            agentAnswer = ""
+        }
+
         val speechRecognitionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { speechResult ->
@@ -172,13 +179,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-
-        fun clearAgentProposal() {
-            pendingAgentProposal = null
-            agentToolApproved = false
-            remoteToolApproved = false
-            agentAnswer = ""
-        }
 
         LaunchedEffect(Unit) {
             providerProtocol = secrets.read("provider_protocol") ?: providerProtocol
