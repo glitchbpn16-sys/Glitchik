@@ -1,0 +1,7 @@
+name = "glitchik-soundcloud-gateway"
+main = "src/index.js"
+compatibility_date = "2026-11-03"
+
+[vars]
+# No credentials belong in this file. Add SC_CLIENT_ID and SC_CLIENT_SECRET
+# with "wrangler secret put" so they stay in Cloudflare's secret store.

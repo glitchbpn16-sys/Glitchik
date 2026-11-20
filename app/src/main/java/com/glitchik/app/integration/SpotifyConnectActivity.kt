@@ -1,0 +1,301 @@
+package com.glitchik.app.integration
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Native Spotify account connection and saved-library metadata screen.
+ *
+ * This Activity deliberately contains no WebView and no fake playback controls.
+ * Search results are rendered in Glitchik's native Search tab. Spotify catalog
+ * metadata is not an audio stream; native playback is only possible when a
+ * matching local file exists.
+ */
+class SpotifyConnectActivity : ComponentActivity() {
+    private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val oauthClient by lazy { SpotifyOAuthClient(applicationContext) }
+
+    private var account by mutableStateOf<SpotifyAccount?>(null)
+    private var savedTracks by mutableStateOf<List<SpotifySavedTrack>>(emptyList())
+    private var status by mutableStateOf("Проверяю подключение Spotify…")
+    private var busy by mutableStateOf(false)
+    private var loadedCount by mutableStateOf(0)
+    private var totalCount by mutableStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)
+                    ) {
+                        Text(
+                            "Spotify",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            "Нативное API-подключение · без встроенного веб-плеера",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(16.dp))
+
+                        val currentAccount = account
+                        if (currentAccount == null) {
+                            Button(
+                                onClick = { connectSpotify() },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Войти через Spotify")
+                            }
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(
+                                        "Аккаунт подключён",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        currentAccount.displayName,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = { syncSavedTracks() },
+                                            enabled = !busy,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Загрузить Liked Songs")
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                oauthClient.disconnect()
+                                                account = null
+                                                savedTracks = emptyList()
+                                                loadedCount = 0
+                                                totalCount = 0
+                                                status = "Spotify отключён."
+                                            },
+                                            enabled = !busy
+                                        ) {
+                                            Text("Отключить")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        if (busy) {
+                            LinearProgressIndicator(
+                                progress = {
+                                    if (totalCount > 0) {
+                                        (loadedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)
+                                    } else 0f
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            if (totalCount > 0) {
+                                Text(
+                                    "Получено $loadedCount из $totalCount",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                        Text(
+                            status,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Важно о воспроизведении",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Spotify Web API возвращает названия, исполнителей, альбомы и обложки, но не аудиофайлы. Поиск Spotify доступен в общей вкладке «Поиск». Глитчик воспроизведёт совпадающий локальный файл, если он есть; защищённый поток Spotify не выдаётся в Media3.",
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        if (savedTracks.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "Liked Songs · ${savedTracks.size}",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            items(savedTracks, key = { it.id }) { track ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(15.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.MusicNote,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(Modifier.height(1.dp))
+                                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                            Text(
+                                                track.title,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                track.artists + if (track.album.isBlank()) "" else " · ${track.album}",
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        Text(
+                                            "Spotify",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        screenScope.launch {
+            runCatching { oauthClient.getStoredAccount() }
+                .onSuccess { saved ->
+                    account = saved
+                    status = if (saved == null) {
+                        "Spotify пока не подключён."
+                    } else {
+                        "Подключение сохранено. Каталог и Liked Songs доступны через официальный API."
+                    }
+                }
+                .onFailure {
+                    account = null
+                    status = "Не удалось проверить сессию. Можно подключить аккаунт заново."
+                }
+        }
+    }
+
+    private fun connectSpotify() {
+        screenScope.launch {
+            busy = true
+            status = "Открой страницу Spotify и подтверди доступ…"
+            runCatching { oauthClient.connect(this@SpotifyConnectActivity) }
+                .onSuccess { connected ->
+                    account = connected
+                    savedTracks = emptyList()
+                    status = "Spotify подключён. Поиск доступен в общей вкладке «Поиск»."
+                }
+                .onFailure { error ->
+                    status = error.message?.takeIf { it.isNotBlank() }
+                        ?: "Не удалось подключить Spotify. Попробуй ещё раз."
+                }
+            busy = false
+        }
+    }
+
+    private fun syncSavedTracks() {
+        screenScope.launch {
+            busy = true
+            loadedCount = 0
+            totalCount = 0
+            status = "Загружаю сохранённую медиатеку Spotify…"
+            runCatching {
+                oauthClient.getSavedTracks { loaded, total ->
+                    loadedCount = loaded
+                    totalCount = total
+                }
+            }
+                .onSuccess { tracks ->
+                    savedTracks = tracks
+                    status = "Получены сведения о композициях: ${tracks.size}. Аудиофайлы Spotify не передаются API."
+                }
+                .onFailure { error ->
+                    status = error.message?.takeIf { it.isNotBlank() }
+                        ?: "Не удалось загрузить Liked Songs. Повтори попытку позже."
+                }
+            busy = false
+        }
+    }
+
+    override fun onDestroy() {
+        screenScope.cancel()
+        super.onDestroy()
+    }
+}
