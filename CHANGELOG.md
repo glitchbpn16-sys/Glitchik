@@ -1,3 +1,10 @@
+## 0.15.0
+- Expanded Design Studio from two base styles to ten independently selectable visual presets: Material 3 Expressive, Liquid Glass, One UI 9 concept, YouTube Music-inspired, YouTube-inspired, Spotify-inspired, MySpoti, SoundCloud-inspired, Windows Fluent and Linux/Adwaita-inspired.
+- Added a distinct palette and preview treatment for each preset.
+- Kept Windows/Linux as visual references only; the application remains Android-only.
+- Preserved original Glitchik layouts and assets rather than copying third-party brand screens, logos or artwork.
+- Documented the actual integration status and provider-specific restrictions for YouTube, Spotify and SoundCloud.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.

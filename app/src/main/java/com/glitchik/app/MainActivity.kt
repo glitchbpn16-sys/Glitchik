@@ -167,13 +167,45 @@ private data class TrackEntry(
 }
 
 private enum class VisualPreset(val title: String, val description: String) {
-    LIQUID_GLASS(
-        title = "Liquid Glass",
-        description = "Светопреломление, стеклянные слои и мягкая глубина"
-    ),
     MATERIAL3_EXPRESSIVE(
         title = "Material 3 Expressive",
-        description = "Пружинящие переходы, адаптивные формы и выразительная геометрия"
+        description = "Выразительная геометрия, динамические цвета и пружинящая навигация"
+    ),
+    LIQUID_GLASS(
+        title = "Liquid Glass",
+        description = "Полупрозрачные слои, блики и глубина без постоянного тяжёлого blur"
+    ),
+    ONE_UI_9(
+        title = "One UI 9 · concept",
+        description = "Крупная типографика, спокойные поверхности и удобные зоны касания"
+    ),
+    YOUTUBE_MUSIC(
+        title = "YouTube Music · inspired",
+        description = "Тёмная музыкальная подача, крупные обложки и выразительный акцент"
+    ),
+    YOUTUBE(
+        title = "YouTube · inspired",
+        description = "Контрастная видеоподача, строгая сетка и красный акцент"
+    ),
+    SPOTIFY(
+        title = "Spotify · inspired",
+        description = "Глубокие тёмные оттенки и зелёный музыкальный акцент"
+    ),
+    MYSPOTI(
+        title = "MySpoti",
+        description = "Персональная фиолетово-розовая тема Глитчика"
+    ),
+    SOUNDCLOUD(
+        title = "SoundCloud · inspired",
+        description = "Графитовая основа и тёплый оранжевый акцент"
+    ),
+    WINDOWS_FLUENT(
+        title = "Windows Fluent",
+        description = "Сдержанная акриловая многослойность и холодная синяя палитра"
+    ),
+    LINUX_ADWAITA(
+        title = "Linux · Adwaita inspired",
+        description = "Нейтральная графитовая поверхность и ясные системные акценты"
     )
 }
 
@@ -216,39 +248,101 @@ private data class GlitchPalette(
     val nav: Color
 )
 
-private fun paletteFor(preset: VisualPreset) = when (preset) {
-    VisualPreset.LIQUID_GLASS -> GlitchPalette(
-        backgroundTop = Color(0xFF171A2A),
-        backgroundBottom = Color(0xFF080A11),
-        surface = Color(0x18FFFFFF),
-        surfaceStrong = Color(0x25FFFFFF),
-        primary = Color(0xFFFF9BC5),
-        onPrimary = Color(0xFF28131F),
-        secondary = Color(0xFF9CE9DC),
-        text = Color(0xFFF8F5FC),
-        muted = Color(0xFFBEB9CB),
-        border = Color(0x35FFFFFF),
-        coverStart = Color(0xFF794C79),
-        coverMiddle = Color(0xFF356C78),
-        coverEnd = Color(0xFF292D50),
-        nav = Color(0xD910121B)
+private fun paletteFor(preset: VisualPreset): GlitchPalette {
+    fun palette(
+        backgroundTop: Long,
+        backgroundBottom: Long,
+        surface: Long,
+        surfaceStrong: Long,
+        primary: Long,
+        onPrimary: Long,
+        secondary: Long,
+        text: Long,
+        muted: Long,
+        border: Long,
+        coverStart: Long,
+        coverMiddle: Long,
+        coverEnd: Long,
+        nav: Long
+    ) = GlitchPalette(
+        backgroundTop = Color(backgroundTop),
+        backgroundBottom = Color(backgroundBottom),
+        surface = Color(surface),
+        surfaceStrong = Color(surfaceStrong),
+        primary = Color(primary),
+        onPrimary = Color(onPrimary),
+        secondary = Color(secondary),
+        text = Color(text),
+        muted = Color(muted),
+        border = Color(border),
+        coverStart = Color(coverStart),
+        coverMiddle = Color(coverMiddle),
+        coverEnd = Color(coverEnd),
+        nav = Color(nav)
     )
-    VisualPreset.MATERIAL3_EXPRESSIVE -> GlitchPalette(
-        backgroundTop = Color(0xFF211A34),
-        backgroundBottom = Color(0xFF100F1B),
-        surface = Color(0xFF29243B),
-        surfaceStrong = Color(0xFF342C4B),
-        primary = Color(0xFFD0BCFF),
-        onPrimary = Color(0xFF2D1B4B),
-        secondary = Color(0xFFB5E7C8),
-        text = Color(0xFFF7F1FF),
-        muted = Color(0xFFC4B9D8),
-        border = Color(0xFF514568),
-        coverStart = Color(0xFF8058B5),
-        coverMiddle = Color(0xFF486C9C),
-        coverEnd = Color(0xFF3E8D83),
-        nav = Color(0xFF241F34)
-    )
+
+    return when (preset) {
+        VisualPreset.LIQUID_GLASS -> palette(
+            0xFF171A2A, 0xFF080A11, 0x18FFFFFF, 0x25FFFFFF,
+            0xFFFF9BC5, 0xFF28131F, 0xFF9CE9DC, 0xFFF8F5FC,
+            0xFFBEB9CB, 0x35FFFFFF, 0xFF794C79, 0xFF356C78,
+            0xFF292D50, 0xD910121B
+        )
+        VisualPreset.MATERIAL3_EXPRESSIVE -> palette(
+            0xFF211A34, 0xFF100F1B, 0xFF29243B, 0xFF342C4B,
+            0xFFD0BCFF, 0xFF2D1B4B, 0xFFB5E7C8, 0xFFF7F1FF,
+            0xFFC4B9D8, 0xFF514568, 0xFF8058B5, 0xFF486C9C,
+            0xFF3E8D83, 0xFF241F34
+        )
+        VisualPreset.ONE_UI_9 -> palette(
+            0xFF18212C, 0xFF0D1219, 0xFF26313E, 0xFF303D4B,
+            0xFF8AB4F8, 0xFF10243E, 0xFF9ADBCB, 0xFFF0F4F9,
+            0xFFB3C0CE, 0xFF465565, 0xFF456F9B, 0xFF4B8E8A,
+            0xFF283C59, 0xFF141D28
+        )
+        VisualPreset.YOUTUBE_MUSIC -> palette(
+            0xFF291725, 0xFF120D16, 0xFF352331, 0xFF432D3E,
+            0xFFFF8FAE, 0xFF42182B, 0xFFFFC0D1, 0xFFFFF2F6,
+            0xFFD0B8C2, 0xFF624151, 0xFF9B4767, 0xFF71466F,
+            0xFF3F3154, 0xFF20151F
+        )
+        VisualPreset.YOUTUBE -> palette(
+            0xFF202020, 0xFF101010, 0xFF292929, 0xFF353535,
+            0xFFFF555F, 0xFF4A1016, 0xFFFFB9B9, 0xFFF7F7F7,
+            0xFFBDBDBD, 0xFF505050, 0xFFB9434A, 0xFF75434A,
+            0xFF34343A, 0xFF181818
+        )
+        VisualPreset.SPOTIFY -> palette(
+            0xFF10251C, 0xFF07140F, 0xFF1C3328, 0xFF254536,
+            0xFF1ED760, 0xFF062D16, 0xFFAFE8C2, 0xFFF1F8F3,
+            0xFFB1C7B8, 0xFF3C5D49, 0xFF2B8651, 0xFF27634B,
+            0xFF183B31, 0xFF0D1D15
+        )
+        VisualPreset.MYSPOTI -> palette(
+            0xFF21132F, 0xFF0D0915, 0xFF30213F, 0xFF3E2A52,
+            0xFFD7A8FF, 0xFF321348, 0xFFFFA8D6, 0xFFFAF2FF,
+            0xFFCBB8D8, 0xFF5A426A, 0xFF8858B6, 0xFFB05A9A,
+            0xFF3D3A70, 0xFF1A1025
+        )
+        VisualPreset.SOUNDCLOUD -> palette(
+            0xFF271B14, 0xFF100D0A, 0xFF33251D, 0xFF443126,
+            0xFFFF873D, 0xFF46200A, 0xFFFFC08E, 0xFFFFF5EC,
+            0xFFD0BBAA, 0xFF654B39, 0xFFB75B28, 0xFF8B482A,
+            0xFF49301F, 0xFF1D140F
+        )
+        VisualPreset.WINDOWS_FLUENT -> palette(
+            0xFF182438, 0xFF0B1220, 0xFF223149, 0xFF2D405B,
+            0xFF83B9FF, 0xFF102846, 0xFFB2D9FF, 0xFFF1F6FC,
+            0xFFB6C5D8, 0xFF415773, 0xFF456EAB, 0xFF427D9E,
+            0xFF293F68, 0xFF121D30
+        )
+        VisualPreset.LINUX_ADWAITA -> palette(
+            0xFF242A32, 0xFF11151B, 0xFF303842, 0xFF3B4652,
+            0xFF8AB4F8, 0xFF182C49, 0xFFB8D4FA, 0xFFF1F3F5,
+            0xFFB9C1CA, 0xFF515D69, 0xFF547AA8, 0xFF557D8D,
+            0xFF34465F, 0xFF1C222A
+        )
+    }
 }
 
 private fun applyDesignTokens(
@@ -1310,10 +1404,17 @@ private fun GlitchPanel(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     content: @Composable () -> Unit
 ) {
-    val isLiquid = preset == VisualPreset.LIQUID_GLASS
+    val isLiquid = preset == VisualPreset.LIQUID_GLASS || preset == VisualPreset.WINDOWS_FLUENT
+    val panelShape = when (preset) {
+        VisualPreset.ONE_UI_9 -> RoundedCornerShape(32.dp)
+        VisualPreset.YOUTUBE, VisualPreset.SPOTIFY -> RoundedCornerShape(16.dp)
+        VisualPreset.WINDOWS_FLUENT -> RoundedCornerShape(14.dp)
+        VisualPreset.LINUX_ADWAITA -> RoundedCornerShape(18.dp)
+        else -> shape
+    }
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(panelShape)
             .background(
                 if (isLiquid) {
                     Brush.linearGradient(
@@ -1327,7 +1428,7 @@ private fun GlitchPanel(
                     Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
                 }
             )
-            .border(1.dp, colors.border, shape),
+            .border(1.dp, colors.border, panelShape),
     ) {
         if (isLiquid) {
             // A restrained specular sheen creates a glass impression without an
@@ -2630,7 +2731,7 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Это не готовые копии музыкальных сервисов: это два независимых движка оформления, поверх которых можно менять отдельные элементы.",
+            "Это оригинальные темы Глитчика, вдохновлённые разными визуальными направлениями. Названия сервисов обозначают только настроение оформления: логотипы, фирменные экраны и закрытые элементы не копируются.",
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(11.dp))
@@ -2770,11 +2871,21 @@ private fun SettingsScreen(
 
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
+    val colors = paletteFor(preset)
     val isLiquid = preset == VisualPreset.LIQUID_GLASS
-    val preview = if (isLiquid) {
-        listOf(Color(0xFF604E83), Color(0xFF326B78), Color(0xFF1C2038))
-    } else {
-        listOf(Color(0xFF8C68C4), Color(0xFF587FA8), Color(0xFF61A58F))
+    val isOneUi = preset == VisualPreset.ONE_UI_9
+    val isWindows = preset == VisualPreset.WINDOWS_FLUENT
+    val cardShape = when {
+        isLiquid -> RoundedCornerShape(25.dp)
+        isOneUi -> RoundedCornerShape(30.dp)
+        isWindows -> RoundedCornerShape(18.dp)
+        else -> RoundedCornerShape(19.dp, 28.dp, 19.dp, 28.dp)
+    }
+    val previewShape = when {
+        isLiquid -> RoundedCornerShape(21.dp)
+        isOneUi -> RoundedCornerShape(24.dp)
+        isWindows -> RoundedCornerShape(14.dp)
+        else -> RoundedCornerShape(17.dp, 25.dp, 17.dp, 25.dp)
     }
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.985f,
@@ -2782,20 +2893,35 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
         label = "preset-card-motion"
     )
     Surface(
-        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(onClick = onClick).animateContentSize(),
-        shape = if (isLiquid) RoundedCornerShape(25.dp) else RoundedCornerShape(19.dp, 29.dp, 19.dp, 29.dp),
-        color = if (selected) Color(0x263EBAA0) else Color(0x14FFFFFF),
-        border = BorderStroke(1.dp, if (selected) Color(0xFF9CE9DC) else Color(0x30FFFFFF))
+        modifier = Modifier.fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(onClick = onClick)
+            .animateContentSize(),
+        shape = cardShape,
+        color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceStrong.copy(alpha = 0.76f),
+        border = BorderStroke(
+            1.dp,
+            if (selected) colors.primary.copy(alpha = 0.78f) else colors.border.copy(alpha = 0.8f)
+        )
     ) {
-        Row(modifier = Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
-                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(if (isLiquid) RoundedCornerShape(21.dp) else RoundedCornerShape(17.dp, 25.dp, 17.dp, 25.dp)).background(Brush.linearGradient(preview)),
+                modifier = Modifier.size(width = 68.dp, height = 68.dp)
+                    .clip(previewShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     modifier = Modifier.size(33.dp),
-                    shape = if (isLiquid) CircleShape else RoundedCornerShape(12.dp, 19.dp, 12.dp, 19.dp),
-                    color = Color.White.copy(alpha = if (isLiquid) 0.24f else 0.30f),
+                    shape = if (isLiquid || isWindows) CircleShape else RoundedCornerShape(12.dp, 19.dp, 12.dp, 19.dp),
+                    color = Color.White.copy(alpha = if (isLiquid || isWindows) 0.24f else 0.30f),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
                 ) { }
             }
@@ -2803,13 +2929,23 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
             Column(modifier = Modifier.weight(1f)) {
                 Text(preset.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                Text(preset.description, color = Color(0xFFC4BED0), fontSize = 11.sp, lineHeight = 15.sp)
+                Text(preset.description, color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
                 if (selected) {
                     Spacer(Modifier.height(7.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF9CE9DC), modifier = Modifier.size(14.dp))
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
-                        Text("Выбрано", color = Color(0xFF9CE9DC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Выбрано",
+                            color = colors.primary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
