@@ -88,6 +88,8 @@ class MainActivity : ComponentActivity() {
             localMcpServer.stop()
             localMcpActive = false
             localMcpToken = ""
+            AgentDeviceSession.pendingSettings = null
+            AgentDeviceSession.pendingLaunch = null
         }
     }
 
@@ -150,6 +152,10 @@ class MainActivity : ComponentActivity() {
             agentToolApproved = false
             remoteToolApproved = false
             agentAnswer = ""
+            // Any change to the prompt/provider invalidates proposals created
+            // by the previous request, including a pending device-side launch.
+            AgentDeviceSession.pendingSettings = null
+            AgentDeviceSession.pendingLaunch = null
         }
 
         val speechRecognitionLauncher = rememberLauncherForActivityResult(
