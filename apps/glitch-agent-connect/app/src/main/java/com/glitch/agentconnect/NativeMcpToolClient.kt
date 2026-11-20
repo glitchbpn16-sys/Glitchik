@@ -74,7 +74,7 @@ class NativeMcpToolClient {
                                 .put("content", prompt)
                         )
                     )
-                    .put("tools", JSONArray().apply { definitions.forEach(::put) })
+                    .put("tools", JSONArray().apply { definitions.forEach { definition -> put(definition) } })
                     .put(
                         "tool_choice",
                         JSONObject()
@@ -85,7 +85,7 @@ class NativeMcpToolClient {
             "gemini" -> {
                 endpoint = geminiEndpoint(normalized, model)
                 headers["x-goog-api-key"] = apiKey
-                val functionDeclarations = JSONArray().apply { definitions.forEach(::put) }
+                val functionDeclarations = JSONArray().apply { definitions.forEach { definition -> put(definition) } }
                 payload = JSONObject()
                     .put(
                         "contents",
@@ -304,7 +304,7 @@ class NativeMcpToolClient {
         }
     }
 
-    private fun parseAnthropicProposal(
+    internal fun parseAnthropicProposal(
         body: String,
         tools: List<McpToolInfo>
     ): ProviderAgentResult {
@@ -339,7 +339,7 @@ class NativeMcpToolClient {
         )
     }
 
-    private fun parseGeminiProposal(
+    internal fun parseGeminiProposal(
         body: String,
         tools: List<McpToolInfo>
     ): ProviderAgentResult {
