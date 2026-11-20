@@ -640,6 +640,48 @@ class MainActivity : ComponentActivity() {
                     }
 
                     item {
+                        AgentDeviceSession.pendingLaunch?.let { proposal ->
+                            HorizontalDivider()
+                            Text("Запрос ИИ на запуск приложения", style = MaterialTheme.typography.titleLarge)
+                            Text("Приложение: " + proposal.appLabel)
+                            Text("Пакет: " + proposal.packageName)
+                            Text(
+                                if (proposal.openAdjacent) {
+                                    "Режим: попытка открыть рядом / в разделённом экране. Android может проигнорировать этот режим на неподдерживаемых устройствах или для приложений, запрещающих multi-window."
+                                } else {
+                                    "Режим: обычный запуск."
+                                }
+                            )
+                            Text("Ничего не запущено. Проверь приложение и режим перед подтверждением.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    val intent = AppLaunchCatalog.createLaunchIntent(
+                                        this@MainActivity,
+                                        proposal.packageName,
+                                        proposal.openAdjacent
+                                    )
+                                    AgentDeviceSession.pendingLaunch = null
+                                    if (intent == null) {
+                                        resultText = "Приложение больше недоступно для запуска."
+                                    } else {
+                                        runCatching { startActivity(intent) }
+                                            .onSuccess {
+                                                resultText = "Запрос запуска отправлен Android: " + proposal.appLabel
+                                            }
+                                            .onFailure {
+                                                resultText = "Android не смог открыть приложение: " + (it.message ?: "ошибка запуска")
+                                            }
+                                    }
+                                }) { Text("Подтвердить запуск") }
+                                Button(onClick = {
+                                    AgentDeviceSession.pendingLaunch = null
+                                    resultText = "Предложение запуска отклонено."
+                                }) { Text("Отклонить") }
+                            }
+                        }
+                    }
+
+                    item {
                         HorizontalDivider()
                         Text("Shizuku — проверка полномочий", style = MaterialTheme.typography.titleLarge)
                         Text(shizukuState)
