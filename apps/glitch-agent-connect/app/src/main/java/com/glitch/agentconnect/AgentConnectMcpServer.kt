@@ -182,7 +182,7 @@ class AgentConnectMcpServer(context: Context) {
             val text = if (apps.isEmpty()) {
                 "No launchable apps were found."
             } else {
-                apps.joinToString("\\n") { it.label + " | " + it.packageName }
+                apps.joinToString("\n") { it.label + " | " + it.packageName }
             }
             CallToolResult(content = listOf(TextContent(text)))
         }
