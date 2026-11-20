@@ -134,6 +134,8 @@ class AgentConnectMcpServer(context: Context) {
                             add(kotlinx.serialization.json.JsonPrimitive("display"))
                             add(kotlinx.serialization.json.JsonPrimitive("battery"))
                             add(kotlinx.serialization.json.JsonPrimitive("network"))
+                            add(kotlinx.serialization.json.JsonPrimitive("wifi"))
+                            add(kotlinx.serialization.json.JsonPrimitive("bluetooth"))
                             add(kotlinx.serialization.json.JsonPrimitive("storage"))
                             add(kotlinx.serialization.json.JsonPrimitive("app"))
                         })
@@ -148,6 +150,8 @@ class AgentConnectMcpServer(context: Context) {
                 "display" to "Экран и дисплей",
                 "battery" to "Батарея и энергосбережение",
                 "network" to "Сеть и подключение",
+                "wifi" to "Настройки Wi-Fi",
+                "bluetooth" to "Настройки Bluetooth",
                 "storage" to "Хранилище",
                 "app" to "Настройки Glitch Agent Connect"
             )
