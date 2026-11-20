@@ -158,7 +158,35 @@ class MainActivity : ComponentActivity() {
                 if (!recognized.isNullOrBlank()) {
                     providerPrompt = recognized.take(8_000)
                     clearAgentProposal()
-                    resultText = "Распознанный запрос добавлен в поле. Проверь текст и нажми отправку."
+                    if (
+                        providerProtocol.lowercase() in setOf("openai-compatible", "anthropic", "gemini") &&
+                        tools.isNotEmpty() &&
+                        mcpConnection.isConnected &&
+                        !agentBusy &&
+                        !busy
+                    ) {
+                        agentBusy = true
+                        resultText = "Голосовой запрос распознан. Помощник анализирует доступные инструменты…"
+                        scope.launch {
+                            try {
+                                val result = ProviderClient().requestMcpTool(
+                                    providerProtocol, providerUrl, model, apiKey, providerPrompt, tools.toList()
+                                )
+                                pendingAgentProposal = result.proposal
+                                agentAnswer = result.text.orEmpty()
+                                if (result.proposal != null) {
+                                    agentAnswer = "Помощник предложил действие. Проверь цель и аргументы; без твоего подтверждения ничего не запускается."
+                                }
+                            } catch (error: Throwable) {
+                                agentAnswer = "Не удалось обработать голосовой запрос: " +
+                                    (error.message ?: "ошибка провайдера")
+                            } finally {
+                                agentBusy = false
+                            }
+                        }
+                    } else {
+                        resultText = "Запрос распознан и помещён в поле. Подключи MCP и выбери поддерживаемый протокол, либо отправь текстовый запрос."
+                    }
                 }
             }
         }
