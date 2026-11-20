@@ -659,6 +659,8 @@ class MainActivity : ComponentActivity() {
                                         "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
                                         "battery" -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
                                         "network" -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                                        "wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+                                        "bluetooth" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
                                         "storage" -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
                                         "app" -> Intent(
                                             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
