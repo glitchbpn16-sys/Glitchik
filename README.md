@@ -91,7 +91,7 @@ Room, DataStore, расширенное чтение тегов для файл�
 ## Техническая конфигурация
 
 - Android Gradle Plugin: 9.2.0
-- Gradle: 9.3.1
+- Gradle: 9.4.1
 - AGP built-in Kotlin + Compose compiler plugin: 2.3.10
 - Compose BOM: 2026.09.00
 - Material 3: 1.5.0-beta02 (официальные Expressive theme/motion API)
