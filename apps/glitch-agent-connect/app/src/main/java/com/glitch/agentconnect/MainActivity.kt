@@ -604,7 +604,7 @@ class MainActivity : ComponentActivity() {
                                 }) { Text("Отключить локальный MCP") }
                             }
                         }
-                        Text("Доступные инструменты: get_device_diagnostics, get_shizuku_permission_status, propose_open_settings.")
+                        Text("Доступные инструменты: get_device_diagnostics, get_shizuku_permission_status, propose_open_settings, list_launchable_apps, propose_launch_app.")
                     }
 
                     item {
