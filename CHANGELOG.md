@@ -1,3 +1,16 @@
+## Unreleased — Design System 22, Reactive 2D Mascot and Adaptive Player
+- Added 22 theme presets with independent palettes, corner-radius tokens and surface-style families.
+- Added a dedicated design foundation module, theme-specific card previews and portable JSON tokens for all 22 presets.
+- Added a lightweight 2D cel-shaded mascot renderer with feet, arms, mood expressions and a decorative scar/glow state.
+- Added selectable pink Blobby, blue Bloop and violet Nox companions, each with distinct 2D face/hair/scarf styling and original TTS lines.
+- Added local-time scene states for sunrise, daylight, sunset, twilight and night, plus walk, bicycle, dance, rock, pout and sleep poses.
+- Added deterministic metadata reactions for the named track examples.
+- Connected a Media3 PCM AudioProcessor for local RMS/spectral-centroid analysis; it passes samples through unchanged and keeps only short-lived aggregate features.
+- Decimated the spectrum analysis and suspend mascot animation when paused, in battery saver or when system animations are disabled.
+- Added Android Picture-in-Picture mode and compact mini-player presentation.
+- Added landscape NavigationRail and responsive album-art height; declared the Activity resizable.
+- Android PiP, tablet/foldable layout and aspect-ratio behavior remain unverified on physical devices; no custom draw-over-other-apps permission is requested.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.
