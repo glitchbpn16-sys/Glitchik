@@ -8,9 +8,9 @@ Standalone Android app project (Kotlin + Jetpack Compose) for AI provider connec
 - Send bounded, user-triggered test requests using OpenAI Responses, OpenAI Chat Completions-compatible, Anthropic Messages or Gemini generateContent protocols. OpenAI-compatible endpoints include many hosted and local services.
 - Connect to remote MCP Streamable HTTP servers with a user-supplied Bearer token. The app displays each discovered tool's description and input schema, restricts invocation to tools returned by that connection, and requires a separate confirmation before each call. JSON arguments are capped at 16 KB. Bearer tokens are not forwarded across redirects.
 - Manually select a discovered MCP tool, edit its JSON arguments, and invoke it after reviewing and approving that exact call.
-- OpenAI Chat Completions-compatible providers can receive the connected MCP tool catalog (up to 50 tools, 64 KB of schema JSON total) and propose one function call per turn. Agent Connect shows the model's exact tool name, description, schema and arguments, then requires a separate approval before calling it. Tool schemas are capped at 6 KB each; arguments at 16 KB. The result is returned to the provider for one follow-up answer. Multiple simultaneous calls and autonomous multi-step loops are deliberately not enabled.
+- OpenAI Chat Completions-compatible, Anthropic Messages and Gemini generateContent providers can receive the connected MCP tool catalog (up to 50 tools, 64 KB of schema JSON total) and propose one function call per turn. Agent Connect shows the model's exact tool name, description, schema and arguments, then requires a separate approval before calling it. Tool schemas are capped at 6 KB each; arguments at 16 KB. The result is returned to the provider for one follow-up answer. Multiple simultaneous calls and autonomous multi-step loops are deliberately not enabled.
 - Changing the endpoint, Bearer token, provider URL, model, API key or prompt clears any pending tool proposal, its approval and the previous result. Tool descriptions and results are treated as untrusted data in model instructions.
-- Anthropic Messages, Gemini generateContent and OpenAI Responses currently support text requests only; their native tool-calling adapters are not yet implemented.
+- OpenAI Responses currently supports text requests only. Native MCP tool calling is implemented for Anthropic Messages and Gemini generateContent; availability depends on the selected model, API key, account and provider-side tool-calling support.
 - Optionally host a local MCP server at `http://127.0.0.1:8766/mcp` with a random Bearer token. The token stays hidden in the UI and can be copied using a button.
 - Local MCP tools expose on-demand device diagnostics (including the safe recommendations) and Shizuku permission status.
 - A local MCP tool can propose opening a whitelisted Android Settings screen; the user must confirm inside the app before the screen is opened.
@@ -60,8 +60,8 @@ The manifest uses an intent-scoped `<queries>` declaration for launcher activiti
 
 ## Voice input and approved system navigation
 
-- **Сказать запрос** opens Android's one-shot speech-recognition UI after the app requests microphone permission. The recognized text is placed in the editable prompt field; it is not sent to an AI provider automatically.
-- The user reviews or edits the transcript and then explicitly starts the AI request.
+- **Сказать запрос** opens Android's one-shot speech-recognition UI after the app requests microphone permission. When a supported provider and MCP connection are already active, the recognized text is sent as a user-initiated request to prepare one possible tool action.
+- The model can only propose a whitelisted MCP tool. The app displays the exact target and arguments; the user must approve the action before it is executed. If no MCP connection is active, the transcript remains in the editable prompt field.
 - The local MCP server can propose opening Display, Battery, Network, Wi-Fi, Bluetooth, Storage, or this app's details in Android Settings. Each proposal is shown in the app and requires a separate confirmation.
 - Android still controls restricted toggles. This app opens the relevant settings page; it does not silently turn radios or system features on/off.
 - There is no always-listening hotword, microphone background service, or continuous audio capture.
