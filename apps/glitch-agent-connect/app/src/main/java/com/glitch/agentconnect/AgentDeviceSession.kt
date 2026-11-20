@@ -9,3 +9,10 @@ data class SettingsProposal(val target: String, val title: String)
 object AgentDeviceSession {
     var pendingSettings by mutableStateOf<SettingsProposal?>(null)
 }
+
+data class AppLaunchProposal(
+    val packageName: String,
+    val appLabel: String,
+    val openAdjacent: Boolean
+)
+
