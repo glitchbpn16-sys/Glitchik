@@ -57,3 +57,11 @@ Neither tool launches an app. Glitch Agent Connect displays the exact target and
 Adjacent mode uses Android's `FLAG_ACTIVITY_LAUNCH_ADJACENT` with `FLAG_ACTIVITY_NEW_TASK`. It is only a request: Android, the device launcher and the target app determine whether split-screen/adjacent placement is available. Unsupported launches may be opened normally or rejected by Android.
 
 The manifest uses an intent-scoped `<queries>` declaration for launcher activities instead of requesting `QUERY_ALL_PACKAGES`. No arbitrary shell command, silent settings toggle, accessibility takeover or unattended automation is added.
+
+## Voice input and approved system navigation
+
+- **Сказать запрос** opens Android's one-shot speech-recognition UI after the app requests microphone permission. The recognized text is placed in the editable prompt field; it is not sent to an AI provider automatically.
+- The user reviews or edits the transcript and then explicitly starts the AI request.
+- The local MCP server can propose opening Display, Battery, Network, Wi-Fi, Bluetooth, Storage, or this app's details in Android Settings. Each proposal is shown in the app and requires a separate confirmation.
+- Android still controls restricted toggles. This app opens the relevant settings page; it does not silently turn radios or system features on/off.
+- There is no always-listening hotword, microphone background service, or continuous audio capture.
