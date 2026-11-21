@@ -1,35 +1,45 @@
-# ASUS ZE500KL — приложения и игры для Android 5.0.2
+# ASUS ZE500KL — расширенный пак APK (Android 5.0.2)
 
-Подборка APK из F-Droid. Все позиции ниже имеют версии, для которых в карточке F-Droid указана поддержка Android 5.0. Для старого ASUS безопаснее начинать с ARM32-варианта, если он предлагается: Snapdragon 410 умеет 64-bit, но установленная система может быть 32-bit.
+Цель: ASUS ZenFone 2 Laser ZE500KL, Android 5.0.2, Snapdragon 410, Adreno 306, 2 ГБ RAM. В списке только позиции, у которых на странице F-Droid указана совместимость с Android 5.0+ (либо более ранняя) и есть ARM32-сборка, если ABI опубликован. Это не гарантия плавной работы: тяжёлые эмуляторы и игры могут тормозить на 2 ГБ RAM.
 
-> Важно: Android 5 не умеет ставить пачку APK без подтверждения. Ссылки запускают скачивание каждого APK; после загрузки нужно открыть файл и подтвердить установку. Сайт не может автоматически подтвердить установку за пользователя.
+**Как скачивать:** нажимай на каждую ссылку APK. После загрузки открой файл в «Загрузках» и подтверди установку. Android 5 запросит разрешение на установку из неизвестных источников. Не отключай защиту целиком и не устанавливай файл, если Android/антивирус сообщает о подозрительной активности.
 
-## Игры
+## Игры — стратегия, физика, платформеры, головоломки
 
-- [Mindustry 8-fdroid-160.4 — APK, универсальная сборка (74 MiB)](https://f-droid.org/repo/io.anuke.mindustry_1112.apk) — фабрики, стратегия и tower defense. Android 5.0+, ARM64/ARM32.
-- [Shattered Pixel Dungeon 4.0.2 — APK (28 MiB)](https://f-droid.org/repo/com.shatteredpixel.shatteredpixeldungeon_922.apk) — пошаговый roguelike. Android 5.0+, ARM64/ARM32.
+- [Mindustry 8-fdroid-160.7 — APK, 74 МиБ](https://f-droid.org/repo/io.anuke.mindustry_1115.apk) — строительство фабрик, стратегия и tower defense. Android 5+, ARM32/ARM64.
+- [Unciv 5.0.0 — APK, 26 МиБ](https://f-droid.org/repo/com.unciv.app_1285.apk) — пошаговая 4X-стратегия в духе Civilization. Android 5+, ARM32/ARM64.
+- [Shattered Pixel Dungeon 4.0.2 — APK, 28 МиБ](https://f-droid.org/repo/com.shatteredpixel.shatteredpixeldungeon_922.apk) — пошаговый roguelike. Android 5+, ARM32/ARM64.
+- [Principia 2026.10.22 — APK, 28 МиБ](https://f-droid.org/repo/com.bithack.principia_46.apk) — физическая песочница с механизмами, схемами и пользовательскими уровнями. Android 5+, ARM32/ARM64.
+- [Open Surge 6.1.3.0 — APK, 42 МиБ](https://f-droid.org/repo/org.opensurge2d.surgeengine_30650.apk) — платформер в духе 16-битных игр и редактор уровней. Android 5+, ARM32/ARM64.
+- [Andor's Trail 0.8.19 — APK, 109 МиБ](https://f-droid.org/repo/com.gpl.rpg.AndorsTrail_91.apk) — большая сюжетная RPG. Android 5+.
+- [SudoQ 3.3.3 — APK, 2.8 МиБ](https://f-droid.org/repo/de.sudoq_65.apk) — судоку, включая Samurai и 16×16. Android 5+.
+- [Minesweeper 1.9 — APK, 0.9 МиБ](https://f-droid.org/repo/io.github.johnathan.minesweeper_10.apk) — сапёр, Material 3, без рекламы и трекеров. Android 5+, ARM32/ARM64.
+- [Block'Buster 1.5 — APK, 189 КиБ](https://f-droid.org/repo/org.asafonov.blockbuster_11.apk) — арканоид. Android 5+.
 
 ## Эмуляторы
 
-- [RetroArch 1.22.2 — APK (29 MiB)](https://f-droid.org/repo/com.retroarch_1597175267.apk) — мультисистемный эмулятор. Android 4.1+, несколько ABI.
-- [PPSSPP 1.19.3 — APK (39 MiB)](https://f-droid.org/repo/org.ppsspp.ppsspp_119030000.apk) — эмулятор PSP. Android 2.3+, ARM64/ARM32. Игры в комплект не входят.
+- [RetroArch 1.22.2 — APK, 29 МиБ](https://f-droid.org/repo/com.retroarch_1597175267.apk) — эмулятор множества старых игровых систем. Android 4.1+, ARM32/ARM64.
+- [PPSSPP 1.19.3 — APK, 39 МиБ](https://f-droid.org/repo/org.ppsspp.ppsspp_119030000.apk) — эмулятор PSP. Android 2.3+, ARM32/ARM64. Игры не включены; используй собственные образы или бесплатные homebrew-игры.
 
-## Приложения
+## Приложения и интерфейс
 
-- [Amaze File Manager 3.11.3 — APK (11 MiB)](https://f-droid.org/repo/com.amaze.filemanager_125.apk) — файловый менеджер с Material Design, архиватором и менеджером приложений. Android 5.0+.
-- [VLC 3.7.0 — ARM32 APK (45 MiB)](https://f-droid.org/repo/org.videolan.vlc_13070005.apk) — аудио- и видеоплеер. Android 4.2+.
-- [VLC 3.7.0 — ARM64 APK (47 MiB)](https://f-droid.org/repo/org.videolan.vlc_13070006.apk) — использовать только если система ASUS действительно 64-bit.
+- [Amaze File Manager 3.11.3 — APK, 11 МиБ](https://f-droid.org/repo/com.amaze.filemanager_125.apk) — файловый менеджер с Material Design, ZIP/RAR и менеджером APK. Android 5+, ARM32/ARM64.
+- [VLC 3.7.2 — APK ARM32, 45 МиБ](https://f-droid.org/repo/org.videolan.vlc_13070205.apk) — аудио- и видеоплеер. Android 4.2+.
+- [VLC 3.7.2 — APK ARM64, 47 МиБ](https://f-droid.org/repo/org.videolan.vlc_13070206.apk) — ставь только если установленная Android-система 64-битная.
 
-## Каталоги и проверка
+## Магазин и каталог старых совместимых приложений
 
-- [F-Droid — каталог приложений](https://f-droid.org/ru/)
-- [RetroArch — инструкция для Android](https://docs.libretro.com/guides/install-android/)
-- [PPSSPP — официальный сайт](https://www.ppsspp.org/)
+- [F-Droid: инструкция для Android 5.0 (API 21)](https://f-droid.org/ru/docs/Running_on_old_Android_versions/) — для Android 5.0 указан клиент F-Droid 1.12.1; там же описан архив старых версий. На Android 5 возможны проблемы с корневыми сертификатами.
 
-## Что исключено
+## Исключено по твоим условиям
 
-Не добавлены Hill Climb Racing, Angry Birds, игры со Swampy и Om Nom — они уже установлены. Также исключены Fruit Ninja, 2048 и Geometry Dash Lite по твоему запросу.
+- Уже установленные: Hill Climb Racing, Angry Birds, игры со Swampy и Om Nom.
+- Не добавлять: Fruit Ninja, 2048, Geometry Dash Lite.
 
-## Примечание
+## Что сознательно не включено
 
-Это стартовый набор проверенных ссылок, а не полный список всех ранее обсуждавшихся игр и модификаций. Для Android 5 старые версии некоторых сервисов могут больше не подключаться к серверам. Не ставь случайные модифицированные APK с неизвестных сайтов.
+Современные Spotify, YouTube Music, Discord, Instagram, VK и многие другие сервисы уже не гарантируют работу на Android 5. Старые модифицированные APK с неизвестными подписями могут содержать вредоносный код или красть учётные данные. Поэтому в этот список не добавлены случайные «моды» и сборки с сомнительных сайтов. Это не значит, что все исторические версии сервисов невозможно найти; просто их нельзя честно назвать проверенными и безопасными.
+
+**Примечание по ABI:** Snapdragon 410 поддерживает 64-битные инструкции, но это само по себе не доказывает, что установленная прошивка Android 5 — 64-битная. Поэтому для большинства приложений выбирай универсальный APK с ARM32/ARM64. Для VLC указаны оба отдельных варианта — по умолчанию выбирай ARM32.
+
+Список обновлён 21.11.2026. Перед установкой сверяй имя и размер файла с карточкой F-Droid. Прямые APK-ссылки не дают автоматических обновлений; для старого Android предпочтительнее каталог F-Droid с архивом совместимых версий.
