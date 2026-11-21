@@ -12,9 +12,21 @@
 - [Principia 2026.10.22 — APK, 28 МиБ](https://f-droid.org/repo/com.bithack.principia_46.apk) — физическая песочница с механизмами, схемами и пользовательскими уровнями. Android 5+, ARM32/ARM64.
 - [Open Surge 6.1.3.0 — APK, 42 МиБ](https://f-droid.org/repo/org.opensurge2d.surgeengine_30650.apk) — платформер в духе 16-битных игр и редактор уровней. Android 5+, ARM32/ARM64.
 - [Andor's Trail 0.8.19 — APK, 109 МиБ](https://f-droid.org/repo/com.gpl.rpg.AndorsTrail_91.apk) — большая сюжетная RPG. Android 5+.
+- [BlastOff 1.5.1 — APK, 56 МиБ](https://f-droid.org/repo/com.ranger.blastoff_100016.apk) — аркадная игра с управлением и препятствиями. Android 5+, ARM32/ARM64.
+- [Mines3D 1.7.1 — APK, 1.9 МиБ](https://f-droid.org/repo/cos.premy.mines_16.apk) — сапёр с несколькими уровнями сложности. Android 4.4+.
+- [TriPeaks 1.2.3 — APK, 1.1 МиБ](https://f-droid.org/repo/ogz.tripeaks_36.apk) — карточный пасьянс TriPeaks. Android 4.4+, ARM32/ARM64.
+- [Lona 1.0.2 — APK, 1.8 МиБ](https://f-droid.org/repo/io.github.lufte.lona_10002.apk) — необычная змейка. Android 4.4+.
 - [SudoQ 3.3.3 — APK, 2.8 МиБ](https://f-droid.org/repo/de.sudoq_65.apk) — судоку, включая Samurai и 16×16. Android 5+.
 - [Minesweeper 1.9 — APK, 0.9 МиБ](https://f-droid.org/repo/io.github.johnathan.minesweeper_10.apk) — сапёр, Material 3, без рекламы и трекеров. Android 5+, ARM32/ARM64.
 - [Block'Buster 1.5 — APK, 189 КиБ](https://f-droid.org/repo/org.asafonov.blockbuster_11.apk) — арканоид. Android 5+.
+
+## Музыка и аудио
+
+- [Apollo Music Player 1.7.9 — APK, 1.8 МиБ](https://f-droid.org/repo/org.nuclearfog.apollo_77.apk) — музыкальный плеер с библиотекой, темами и управлением воспроизведением. Android 5+.
+- [Metro 6.1.0 — APK, 8.5 МиБ](https://f-droid.org/repo/io.github.muntashirakon.Music_10603.apk) — локальный музыкальный плеер в стиле Material Design, темы, таймер сна, папки и виджеты. Android 5+.
+- [Odyssey Music Player 1.4.0 — APK, 5.8 МиБ](https://f-droid.org/repo/org.gateshipone.odyssey_42.apk) — быстрый плеер для больших библиотек, плейлисты, виджеты и Material-темы. Android 5+.
+- [DialogMusicPlayer 2.1.4 — APK, 2.1 МиБ](https://f-droid.org/repo/phone.vishnu.dialogmusicplayer_13.apk) — минималистичный плеер, открывается через «Открыть с помощью» или «Поделиться». Android 5+.
+- [Tūī 2026.13 — APK, 1.2 МиБ](https://f-droid.org/repo/com.rama.tui_13.apk) — локальный медиаплеер без доступа к интернету и трекеров. Android 5+.
 
 ## Эмуляторы
 
