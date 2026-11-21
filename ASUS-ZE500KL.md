@@ -1,6 +1,6 @@
 # ASUS ZE500KL — расширенный пак APK (Android 5.0.2)
 
-Цель: ASUS ZenFone 2 Laser ZE500KL, Android 5.0.2, Snapdragon 410, Adreno 306, 2 ГБ RAM. В списке только позиции, у которых на странице F-Droid указана совместимость с Android 5.0+ (либо более ранняя) и есть ARM32-сборка, если ABI опубликован. Это не гарантия плавной работы: тяжёлые эмуляторы и игры могут тормозить на 2 ГБ RAM.
+Цель: ASUS ZenFone 2 Laser ZE500KL, Android 5.0.2, Snapdragon 410, Adreno 306, 2 ГБ RAM. В списке позиции, у которых на странице F-Droid указана совместимость с Android 5.0+ (либо более ранняя) и есть ARM32-сборка, если ABI опубликован. Это не гарантия плавной работы: тяжёлые эмуляторы и игры могут тормозить на 2 ГБ RAM.
 
 **Как скачивать:** нажимай на каждую ссылку APK. После загрузки открой файл в «Загрузках» и подтверди установку. Android 5 запросит разрешение на установку из неизвестных источников. Не отключай защиту целиком и не устанавливай файл, если Android/антивирус сообщает о подозрительной активности.
 
@@ -16,6 +16,7 @@
 - [Mines3D 1.7.1 — APK, 1.9 МиБ](https://f-droid.org/repo/cos.premy.mines_16.apk) — сапёр с несколькими уровнями сложности. Android 4.4+.
 - [TriPeaks 1.2.3 — APK, 1.1 МиБ](https://f-droid.org/repo/ogz.tripeaks_36.apk) — карточный пасьянс TriPeaks. Android 4.4+, ARM32/ARM64.
 - [Lona 1.0.2 — APK, 1.8 МиБ](https://f-droid.org/repo/io.github.lufte.lona_10002.apk) — необычная змейка. Android 4.4+.
+- [Rocks 'n' Diamonds 4.2.2.0 — APK, 8.3 МиБ](https://f-droid.org/repo/org.artsoft.rocksndiamonds_4020200.apk) — аркадная головоломка в духе Boulder Dash, Supaplex и Sokoban. Android 4.2+, ARM32/ARM64. Проект давно не обновлялся.
 - [SudoQ 3.3.3 — APK, 2.8 МиБ](https://f-droid.org/repo/de.sudoq_65.apk) — судоку, включая Samurai и 16×16. Android 5+.
 - [Minesweeper 1.9 — APK, 0.9 МиБ](https://f-droid.org/repo/io.github.johnathan.minesweeper_10.apk) — сапёр, Material 3, без рекламы и трекеров. Android 5+, ARM32/ARM64.
 - [Block'Buster 1.5 — APK, 189 КиБ](https://f-droid.org/repo/org.asafonov.blockbuster_11.apk) — арканоид. Android 5+.
@@ -28,16 +29,23 @@
 - [DialogMusicPlayer 2.1.4 — APK, 2.1 МиБ](https://f-droid.org/repo/phone.vishnu.dialogmusicplayer_13.apk) — минималистичный плеер, открывается через «Открыть с помощью» или «Поделиться». Android 5+.
 - [Tūī 2026.13 — APK, 1.2 МиБ](https://f-droid.org/repo/com.rama.tui_13.apk) — локальный медиаплеер без доступа к интернету и трекеров. Android 5+.
 
+## Браузер
+
+- [Lightning Browser 5.1.0 — APK, 3.3 МиБ](https://f-droid.org/repo/acr.browser.lightning_101.apk) — лёгкий браузер с блокировкой рекламы. Android 4.4+, ARM32/ARM64. Важно: сборка 2019 года, поэтому не используй его для входа в важные аккаунты и не рассчитывай на совместимость со всеми современными сайтами. Старый браузер — только запасной вариант.
+
+## Полезные приложения и Material-интерфейс
+
+- [OpenCalc 3.2.0 — APK, 2.2 МиБ](https://f-droid.org/repo/com.darkempire78.opencalculator_53.apk) — калькулятор с научным режимом, историей, тёмной и Material You-темами. Android 5+.
+- [Simple Material Notes 2.1 — APK, 2.3 МиБ](https://f-droid.org/repo/com.rafapps.simplenotes_7.apk) — заметки и списки с автосохранением, поиском и настройкой цветов. Android 5+.
+- [Digital Calculator 1.2.1 — APK, 17 МиБ](https://f-droid.org/repo/com.adeeteya.digital_calculator_8.apk) — калькулятор с тёмной темой, поддержкой внешней клавиатуры и альбомной ориентации. Android 5+, ARM32/ARM64.
+- [Amaze File Manager 3.11.3 — APK, 11 МиБ](https://f-droid.org/repo/com.amaze.filemanager_125.apk) — файловый менеджер с Material Design, ZIP/RAR и менеджером APK. Android 5+, ARM32/ARM64.
+- [VLC 3.7.2 — APK ARM32, 45 МиБ](https://f-droid.org/repo/org.videolan.vlc_13070205.apk) — аудио- и видеоплеер. Android 4.2+.
+- [VLC 3.7.2 — APK ARM64, 47 МиБ](https://f-droid.org/repo/org.videolan.vlc_13070206.apk) — ставь только если установленная Android-система 64-битная.
+
 ## Эмуляторы
 
 - [RetroArch 1.22.2 — APK, 29 МиБ](https://f-droid.org/repo/com.retroarch_1597175267.apk) — эмулятор множества старых игровых систем. Android 4.1+, ARM32/ARM64.
 - [PPSSPP 1.19.3 — APK, 39 МиБ](https://f-droid.org/repo/org.ppsspp.ppsspp_119030000.apk) — эмулятор PSP. Android 2.3+, ARM32/ARM64. Игры не включены; используй собственные образы или бесплатные homebrew-игры.
-
-## Приложения и интерфейс
-
-- [Amaze File Manager 3.11.3 — APK, 11 МиБ](https://f-droid.org/repo/com.amaze.filemanager_125.apk) — файловый менеджер с Material Design, ZIP/RAR и менеджером APK. Android 5+, ARM32/ARM64.
-- [VLC 3.7.2 — APK ARM32, 45 МиБ](https://f-droid.org/repo/org.videolan.vlc_13070205.apk) — аудио- и видеоплеер. Android 4.2+.
-- [VLC 3.7.2 — APK ARM64, 47 МиБ](https://f-droid.org/repo/org.videolan.vlc_13070206.apk) — ставь только если установленная Android-система 64-битная.
 
 ## Магазин и каталог старых совместимых приложений
 
