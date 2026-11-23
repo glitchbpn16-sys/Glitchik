@@ -184,7 +184,7 @@ export default {
       if (path === "/api/soundcloud/disconnect" && request.method === "POST") {
         const userToken = getUserToken(request);
         if (!userToken) return json({ error: "A user access token is required." }, 401);
-        await soundCloudRequest("/sign-out", userToken, { method: "POST" });
+        await soundCloudRequest("/disconnect", userToken, { method: "POST" });
         return json({ disconnected: true });
       }
 
@@ -258,7 +258,8 @@ export default {
         const token = userToken || await getClientAccessToken(env);
         const params = new URLSearchParams({
           limit: String(Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 20)))),
-          access: "playable"
+          access: "playable",
+          linked_partitioning: "true"
         });
         const result = await soundCloudRequest(
           "/tracks/" + encodeURIComponent(trackUrn) + "/related?" + params.toString(),
