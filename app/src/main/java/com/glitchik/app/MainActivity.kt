@@ -2868,7 +2868,7 @@ private fun SettingsScreen(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "Это не включает воспроизведение защищённых Spotify-потоков внутри Глитчика.",
+                "Глитчик отправляет команду Spotify Connect; аудио остаётся в Spotify и не передаётся Media3.",
                 color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
             )
         }
