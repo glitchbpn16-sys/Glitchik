@@ -357,7 +357,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
-                            enabled = !providerBusy && !agentBusy && !busy && providerUrl.isNotBlank(),
+                            enabled = !providerBusy && !agentBusy && !busy && providerUrl.isNotBlank() && providerProtocol.lowercase() != "cohere",
                             onClick = {
                                 providerBusy = true
                                 scope.launch {
