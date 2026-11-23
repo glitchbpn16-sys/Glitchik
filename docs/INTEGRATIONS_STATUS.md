@@ -10,11 +10,12 @@
 
 ## SoundCloud
 
-- Публичный поиск и stream resolution: NewPipe Extractor.
-- При заполненном HTTPS gateway используется официальный SoundCloud API: поиск доступных playable tracks и получение HLS URL непосредственно перед воспроизведением.
-- Воспроизведение доступного потока передаётся Media3 внутри приложения.
-- Gateway использует server-side Client Credentials, не пользовательский OAuth: личная библиотека, приватные треки, лайки и персональные рекомендации не реализованы.
-- Не реализовано: сохранение извлечённых потоков как MP3/других файлов.
+- OAuth 2.1 + PKCE через HTTPS gateway; Client Secret находится только в Cloudflare secrets, access/refresh tokens и PKCE verifier шифруются Android Keystore.
+- После подключения загружается профиль `/me` и постранично импортируются личные лайки `/me/likes/tracks`.
+- Пользовательские лайки с доступным потоком воспроизводятся в Media3 через официальный HLS URL; запрос выполняется с user token.
+- Скачивание разрешено только когда официальный API возвращает `downloadable=true` и `download_url`; Worker проверяет оба поля повторно и пересылает provider-issued file.
+- Публичный поиск использует NewPipe Extractor или gateway Client Credentials.
+- Для OAuth нужны действительные `SC_CLIENT_ID`, `SC_CLIENT_SECRET` и зарегистрированный `SC_REDIRECT_URI`; без них личный вход не активируется.
 
 ## Spotify
 
@@ -26,7 +27,7 @@
 
 ## DownloadManager
 
-Принимаются прямые HTTPS URL отдельных аудио/видеофайлов с известным расширением. Ссылки на страницы Spotify/YouTube/SoundCloud не принимаются. Extractor-returned playback URL не считается разрешением на скачивание.
+DownloadManager принимает прямые HTTPS URL отдельных аудио/видеофайлов. Дополнительно SoundCloud gateway позволяет скачать только треки с официальным `downloadable=true` и `download_url`. YouTube extractor playback URL и Spotify content не используются как download endpoints.
 
 ## Дизайн / лицензии
 
