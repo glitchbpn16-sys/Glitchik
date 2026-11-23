@@ -85,6 +85,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedButton
@@ -535,17 +536,22 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, "Настройки онлайн-источников сохранены", Toast.LENGTH_SHORT).show()
     }
 
-    private fun searchOnline(query: String) {
+    private fun searchOnline(query: String, selectedSources: Set<CatalogSource>) {
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) {
             Toast.makeText(this, "Введи название трека или исполнителя", Toast.LENGTH_SHORT).show()
             return
         }
+        if (selectedSources.isEmpty()) {
+            Toast.makeText(this, "Выбери хотя бы один музыкальный источник", Toast.LENGTH_SHORT).show()
+            return
+        }
 
+        val sourceNames = selectedSources.joinToString(" + ") { it.label }
         onlineSearchState.value = OnlineSearchState(
             query = normalizedQuery,
             loading = true,
-            message = "Ищу Spotify, YouTube Music и SoundCloud…" 
+            message = "Ищу: $sourceNames…"
         )
 
         onlineScope.launch {
@@ -554,32 +560,39 @@ class MainActivity : ComponentActivity() {
             var youtubeMessage: String? = null
             var soundCloudMessage: String? = null
 
-            runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
-                .onSuccess { results.addAll(it) }
-                .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
+            if (CatalogSource.SPOTIFY in selectedSources) {
+                runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
+                    .onSuccess { results.addAll(it) }
+                    .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
+            }
 
-            runCatching {
-                val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
-                val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
-                tracks + videos
-            }.onSuccess { results.addAll(it) }
-                .onFailure { youtubeMessage = it.message ?: "YouTube Music extractor недоступен." }
+            if (CatalogSource.YOUTUBE in selectedSources) {
+                runCatching {
+                    val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
+                    val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
+                    tracks + videos
+                }.onSuccess { results.addAll(it) }
+                    .onFailure { youtubeMessage = it.message ?: "YouTube Music extractor недоступен." }
+            }
 
-            runCatching { NewPipeExtractorClient.searchSoundCloud(normalizedQuery) }
-                .onSuccess { results.addAll(it) }
-                .onFailure { soundCloudMessage = it.message ?: "SoundCloud extractor недоступен." }
+            if (CatalogSource.SOUNDCLOUD in selectedSources) {
+                runCatching { NewPipeExtractorClient.searchSoundCloud(normalizedQuery) }
+                    .onSuccess { results.addAll(it) }
+                    .onFailure { soundCloudMessage = it.message ?: "SoundCloud extractor недоступен." }
+            }
 
             onlineSearchState.value = OnlineSearchState(
                 query = normalizedQuery,
                 items = results.distinctBy { it.source.name + ":" + it.permalinkUrl },
                 loading = false,
-                message = if (results.isEmpty()) "По этому запросу пока нет результатов." else "Получено результатов: ${results.size}",
+                message = if (results.isEmpty()) "По выбранным источникам результатов нет." else "Получено результатов: ${results.size}",
                 spotifyMessage = spotifyMessage,
                 youtubeMessage = youtubeMessage,
                 soundCloudMessage = soundCloudMessage
             )
         }
     }
+
     private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
             CatalogSource.SPOTIFY -> {
@@ -1134,7 +1147,7 @@ private fun GlitchikApp(
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     onSaveOnlineSettings: (String, String) -> Unit,
-    onSearchOnline: (String) -> Unit,
+    onSearchOnline: (String, Set<CatalogSource>) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit,
     onPickAudio: () -> Unit,
@@ -2481,11 +2494,12 @@ private fun SearchScreen(
     colors: GlitchPalette,
     preset: VisualPreset,
     state: OnlineSearchState,
-    onSearch: (String) -> Unit,
+    onSearch: (String, Set<CatalogSource>) -> Unit,
     onOpenSpotify: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit
 ) {
+    var selectedSources by remember { mutableStateOf(CatalogSource.entries.toSet()) }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Поиск", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Поиск Spotify, YouTube Music и SoundCloud внутри Глитчика", color = colors.muted, fontSize = 12.sp)
@@ -2508,16 +2522,37 @@ private fun SearchScreen(
                 unfocusedLeadingIconColor = colors.muted
             )
         )
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(10.dp))
+        Text("Искать в источниках", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CatalogSource.entries.forEach { source ->
+                FilterChip(
+                    selected = source in selectedSources,
+                    onClick = {
+                        selectedSources = if (source in selectedSources) {
+                            selectedSources - source
+                        } else {
+                            selectedSources + source
+                        }
+                    },
+                    label = { Text(source.label, fontSize = 10.sp) }
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
         Button(
-            onClick = { onSearch(query) },
-            enabled = query.isNotBlank() && !state.loading,
+            onClick = { onSearch(query, selectedSources) },
+            enabled = query.isNotBlank() && selectedSources.isNotEmpty() && !state.loading,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp)
         ) {
             Icon(Icons.Filled.Search, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(if (state.loading) "Ищу в источниках…" else "Искать везде")
+            Text(if (state.loading) "Ищу…" else if (selectedSources.size == CatalogSource.entries.size) "Искать везде" else "Искать выбранные")
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
