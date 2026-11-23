@@ -121,7 +121,7 @@ class ProviderPresetCatalogTest {
                 ]}}"""
             )
         )
-        assertEquals("Cohere reply\\nsecond line", parsed)
+        assertEquals("Cohere reply\nsecond line", parsed)
     }
 
     @Test
