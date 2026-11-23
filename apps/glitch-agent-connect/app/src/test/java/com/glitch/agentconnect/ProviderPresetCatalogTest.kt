@@ -27,7 +27,7 @@ class ProviderPresetCatalogTest {
 
     @Test
     fun everyPresetUsesAProviderProtocolSupportedByTheClient() {
-        val supported = setOf("openai-responses", "openai-compatible", "anthropic", "gemini")
+        val supported = setOf("openai-responses", "openai-compatible", "anthropic", "cohere", "gemini")
         ProviderPresetCatalog.presets.forEach { assertTrue(it.protocol in supported) }
     }
 
@@ -109,4 +109,34 @@ class ProviderPresetCatalogTest {
             )
         }
     }
+
+    @Test
+    fun cohereV2TextContentIsExtracted() {
+        val parsed = ProviderClient().extractCohereText(
+            org.json.JSONObject(
+                """{"message":{"content":[
+                    {"type":"text","text":"Cohere reply"},
+                    {"type":"tool_call","name":"unused","parameters":{}},
+                    {"type":"text","text":"second line"}
+                ]}}"""
+            )
+        )
+        assertEquals("Cohere reply\\nsecond line", parsed)
+    }
+
+    @Test
+    fun nvidiaNimPresetUsesOpenAiCompatibleChatEndpoint() {
+        val preset = ProviderPresetCatalog.find("nvidia-nim")
+        assertEquals("openai-compatible", preset?.protocol)
+        assertEquals("https://integrate.api.nvidia.com/v1", preset?.baseUrl)
+    }
+
+    @Test
+    fun coherePresetIsMarkedTextOnlyAndUsesOfficialV2BaseUrl() {
+        val preset = ProviderPresetCatalog.find("cohere")
+        assertEquals("cohere", preset?.protocol)
+        assertEquals("https://api.cohere.com", preset?.baseUrl)
+        assertTrue(preset?.note?.contains("MCP tool calling") == true)
+    }
+
 }
