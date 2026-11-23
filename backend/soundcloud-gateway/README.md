@@ -19,6 +19,8 @@ credentials or later obtain access through SoundCloud.
 
    `npx wrangler secret put SC_CLIENT_SECRET`
 
+   Register the redirect URI `com.glitchik.app://soundcloud/callback` in the SoundCloud developer app. If your app uses another URI, set `SC_REDIRECT_URI` in the Worker to the exact registered value.
+
 3. Deploy:
 
    `npx wrangler deploy`
@@ -31,10 +33,14 @@ GitHub, screenshots, or chat messages.
 
 ## Endpoints
 
-- `GET /api/soundcloud/search?q=...` — returns normalized, playable public tracks.
-- `GET /api/soundcloud/tracks/{id}/stream` — resolves the official API's
-  authorized HLS stream URL just before playback.
+- `GET /api/soundcloud/oauth/config` — returns the public Client ID and exact redirect URI.
+- `POST /api/soundcloud/oauth/token` and `/oauth/refresh` — exchanges PKCE authorization codes and single-use refresh tokens; the Client Secret stays in Worker secrets.
+- `GET /api/soundcloud/me` and `/me/likes/tracks` — proxies the signed-in user's profile and paginated liked tracks.
+- `GET /api/soundcloud/search?q=...` — searches playable tracks using a public app token or the user's token.
+- `GET /api/soundcloud/tracks/{urn}/stream` — resolves an official HLS stream URL for in-app playback.
+- `GET /api/soundcloud/tracks/{urn}/download` — checks the official track resource for both `downloadable=true` and a valid SoundCloud `download_url`, then passes through the provider-issued download response.
+- `POST /api/soundcloud/disconnect` — revokes the app's token through SoundCloud's `/disconnect` endpoint.
 
-The Worker does not download, save, rehost, or modify audio. Glitchik must keep
-SoundCloud and uploader attribution visible and link to the original track.
-Only tracks returned by the official API as playable are shown as playable.
+SoundCloud's current developer documentation says registering a new API application may require Artist Pro. Do not buy a plan just for Glitchik; deploy the account routes only if you already have valid API credentials. Configure `SC_CLIENT_ID`, `SC_CLIENT_SECRET`, and the registered redirect URI. The Android app encrypts user tokens with Android Keystore. Keep this Worker HTTPS.
+
+Glitchik must keep SoundCloud and uploader attribution visible and link to the original track. Only tracks returned by the official API as playable are shown as playable. The download route refuses tracks unless SoundCloud itself reports `downloadable=true` and supplies `download_url`; it never converts a playback URL into a download.
