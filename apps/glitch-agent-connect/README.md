@@ -69,7 +69,7 @@ The manifest uses an intent-scoped `<queries>` declaration for launcher activiti
 
 ## AI provider profiles and model catalogue
 
-Built-in connection templates are available for Google Gemini, OpenRouter, Groq, Cloudflare Workers AI, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible servers, and a custom OpenAI-compatible endpoint.
+Built-in connection templates are available for Google Gemini, OpenRouter, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible servers, and custom OpenAI-compatible endpoints.
 
 - Each provider profile stores its own URL, protocol, model ID and API key. Values are encrypted with Android Keystore AES-GCM. Selecting another provider no longer overwrites the previous provider's saved credentials.
 - The model catalogue action uses the provider's standard model-list endpoint when available: OpenAI-compatible `/models`, Anthropic `/v1/models`, and Gemini `/v1beta/models`. Some gateways and local servers do not expose model discovery; set the exact Model ID manually in that case.
@@ -79,6 +79,13 @@ Built-in connection templates are available for Google Gemini, OpenRouter, Groq,
 - Google AI Studio offers free access to selected Gemini models, but Google's free-tier terms state that submitted content may be used to improve products. Do not send private source code, credentials, personal data or unreleased confidential material through that tier.
 - Cloudflare Workers AI documents 10,000 Neurons/day on the Workers Free plan. Consumption depends on model and workload; some models require paid billing. The template URL requires replacing `REPLACE_WITH_ACCOUNT_ID` with the account ID.
 - Groq, OpenAI, Anthropic and xAI availability, quotas and charges depend on the provider account and selected model. Check the live provider dashboard before sending requests. OpenAI API billing is separate from a ChatGPT subscription.
+- DeepSeek API is token-billed; the current model ID is `deepseek-flash` (V4.1-Flash-1017). Do not use legacy `deepseek-v4-flash` identifiers for new setups.
+- Mistral Free mode does not include API access. API keys and requests require billing activation; this app labels Mistral as billable.
+- Hugging Face free-credit information differs between documentation versions, so the preset does not promise free usage. Check the live account billing screen first.
+- NVIDIA NIM hosted APIs offer free developer prototyping access for eligible NVIDIA Developer Program accounts; model availability and rate limits are endpoint-specific.
+- Cohere trial Chat keys have a bounded evaluation allowance (1,000 calls/month and 20 requests/minute per model); the mobile adapter currently supports text only, not MCP tools.
+- Novita AI is an OpenAI-compatible endpoint. Referral credits and occasional $0 models are not a permanent free tier; inspect the current model catalog and per-model price before sending requests.
+
 - The app does not contain provider keys, create provider accounts, add billing methods, enable paid fallbacks or bypass provider quotas. Never paste keys into Git, issues or chat. Use only accounts you are permitted to use and follow each provider's current age and account terms.
 
 Official references:
@@ -90,3 +97,8 @@ Official references:
 - Cloudflare OpenAI-compatible API and pricing: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/ and https://developers.cloudflare.com/workers-ai/platform/pricing/
 - Anthropic Messages API: https://docs.anthropic.com/en/api/messages
 - xAI API documentation: https://docs.x.ai/
+- DeepSeek API models/pricing: https://api-docs.deepseek.com/quick_start/pricing/
+- Mistral API billing and limits: https://docs.mistral.ai/admin/billing-usage/usage-limits
+- NVIDIA NIM hosted APIs: https://docs.api.nvidia.com/nim/reference/llm-apis
+- Cohere Chat v2/rate limits: https://docs.cohere.com/v2/reference/chat and https://docs.cohere.com/v2/docs/rate-limits
+- Novita API endpoint: https://api.novita.ai/openai/v1
