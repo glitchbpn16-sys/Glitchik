@@ -493,6 +493,23 @@ class ProviderClient {
      * This is discovery only: it does not assume that a listed model is free,
      * enabled for the account, or capable of tool calling.
      */
+
+    internal fun extractCohereText(json: JSONObject): String {
+        val blocks = json.optJSONObject("message")?.optJSONArray("content") ?: JSONArray()
+        return buildString {
+            for (index in 0 until blocks.length()) {
+                val block = blocks.optJSONObject(index) ?: continue
+                if (block.optString("type") == "text") {
+                    val value = block.optString("text")
+                    if (value.isNotBlank()) {
+                        if (isNotEmpty()) append('\n')
+                        append(value)
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun listModels(
         protocol: String,
         baseUrl: String,
@@ -734,21 +751,7 @@ class ProviderClient {
                         }
                     }
                 }
-                "cohere" -> {
-                    val blocks = json.optJSONObject("message")?.optJSONArray("content") ?: JSONArray()
-                    buildString {
-                        for (index in 0 until blocks.length()) {
-                            val block = blocks.optJSONObject(index) ?: continue
-                            if (block.optString("type") == "text") {
-                                val value = block.optString("text")
-                                if (value.isNotBlank()) {
-                                    if (isNotEmpty()) append('\n')
-                                    append(value)
-                                }
-                            }
-                        }
-                    }
-                }
+                "cohere" -> extractCohereText(json)
                 "anthropic" -> {
                     val blocks = json.optJSONArray("content") ?: JSONArray()
                     buildString {
