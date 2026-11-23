@@ -1526,12 +1526,41 @@ private fun GlitchPanel(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     content: @Composable () -> Unit
 ) {
+    val style = preset.designPreset.surfaceStyle
+    val panelShape = when (style) {
+        DesignSurfaceStyle.BRUTAL -> RoundedCornerShape(6.dp)
+        DesignSurfaceStyle.PIXEL -> RoundedCornerShape(3.dp)
+        DesignSurfaceStyle.INDUSTRIAL -> RoundedCornerShape(8.dp)
+        DesignSurfaceStyle.OUTLINE -> RoundedCornerShape(12.dp)
+        DesignSurfaceStyle.EXPRESSIVE -> shape
+        else -> RoundedCornerShape(preset.cornerRadiusDp.dp)
+    }
+    val panelColor = when (style) {
+        DesignSurfaceStyle.GLASS, DesignSurfaceStyle.AURORA,
+        DesignSurfaceStyle.HOLOGRAPHIC -> colors.surface
+        else -> colors.surfaceStrong
+    }
+    val borderWidth = when (style) {
+        DesignSurfaceStyle.FLAT, DesignSurfaceStyle.NEUMORPHIC -> 0.dp
+        DesignSurfaceStyle.BRUTAL, DesignSurfaceStyle.PIXEL,
+        DesignSurfaceStyle.OUTLINE -> 2.dp
+        DesignSurfaceStyle.NEON, DesignSurfaceStyle.HOLOGRAPHIC -> 1.5.dp
+        else -> 1.dp
+    }
+    val shadow = when (style) {
+        DesignSurfaceStyle.NEUMORPHIC -> 5.dp
+        DesignSurfaceStyle.NEON, DesignSurfaceStyle.HOLOGRAPHIC -> 4.dp
+        DesignSurfaceStyle.GRADIENT, DesignSurfaceStyle.AURORA -> 2.dp
+        else -> 0.dp
+    }
+    val border = if (borderWidth == 0.dp) null else BorderStroke(borderWidth, colors.border)
     Surface(
         modifier = modifier,
-        shape = shape,
-        color = colors.surfaceStrong,
-        border = BorderStroke(1.dp, colors.border),
-        tonalElevation = 1.dp
+        shape = panelShape,
+        color = panelColor,
+        border = border,
+        shadowElevation = shadow,
+        tonalElevation = if (style == DesignSurfaceStyle.EXPRESSIVE) 2.dp else 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -2305,7 +2334,7 @@ private fun MiniPlayerBar(
     onOpen: () -> Unit,
     onTogglePlay: () -> Unit
 ) {
-    val shape = if (preset.expressive) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
+    val shape = if (preset.expressive) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(preset.cornerRadiusDp.dp)
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = shape,
@@ -2460,7 +2489,7 @@ private fun SearchScreen(
             singleLine = true,
             placeholder = { Text("Название трека, исполнителя или видео") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            shape = RoundedCornerShape(if (preset.expressive) 22.dp else 18.dp),
+            shape = RoundedCornerShape(preset.cornerRadiusDp.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = colors.text,
                 unfocusedTextColor = colors.text,
