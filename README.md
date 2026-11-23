@@ -34,6 +34,7 @@ Native Android music player, package `com.glitchik.app`.
 Glitchik распространяется под GPL-3.0. В проект включены:
 - NewPipe Extractor v0.27.1 — GPL-3.0-or-later, поиск и извлечение публичных метаданных/потоков YouTube и SoundCloud.
 - Цветовые токены и Material 3 color schemes из PGAxis/MusicPlayer (Music.axs) — GPL-3.0.
+- Паттерны Material 3 app bar и grouped cards из Metrolist — GPL-3.0.
 
 Подробности, источники и перечень адаптированных файлов: [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
 

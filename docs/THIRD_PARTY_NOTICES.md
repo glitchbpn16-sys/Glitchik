@@ -9,6 +9,17 @@
 - Android adapter: `app/src/main/java/com/glitchik/app/NewPipeExtractorClient.kt`
 - The dependency is not modified in this project.
 
+## Metrolist
+
+- Project: https://github.com/MetrolistGroup/Metrolist
+- License: GNU General Public License v3.0 (GPL-3.0)
+- Adapted source files:
+  - `androidApp/src/main/kotlin/com/metrolist/android/ui/component/FloatingTopAppBar.kt`
+  - `androidApp/src/main/kotlin/com/metrolist/android/ui/component/Material3CardsGroup.kt`
+- Glitchik adaptation: `app/src/main/java/com/glitchik/app/ui/design/MetrolistMaterialComponents.kt`
+- Reused material: floating Material 3 title/action bar, tonal icon buttons, grouped cards with connected rounded-corner geometry and Material 3 typography.
+- No Metrolist logos, trademarks or artwork are included.
+
 ## Music.axs (PGAxis MusicPlayer)
 
 - Project: https://github.com/PGAxis/MusicPlayer
