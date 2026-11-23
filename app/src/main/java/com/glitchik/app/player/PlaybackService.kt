@@ -293,6 +293,8 @@ class PlaybackService : MediaSessionService() {
                     val entry = json.optJSONObject(index) ?: continue
                     val uriText = entry.optString(FIELD_URI).takeIf { it.isNotBlank() } ?: continue
                     val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: continue
+                    // Discard temporary remote stream URLs left by older versions.
+                    if (uri.scheme != "content" && uri.scheme != "file") continue
                     val title = entry.optString(FIELD_TITLE).ifBlank { uri.lastPathSegment ?: "Аудиофайл" }
                     val artist = entry.optString(FIELD_ARTIST).ifBlank { "Локальный файл" }
                     val album = entry.optString(FIELD_ALBUM).takeIf { it.isNotBlank() }
@@ -342,9 +344,10 @@ class PlaybackService : MediaSessionService() {
      */
     private fun persistPlaybackPosition() {
         val activePlayer = player ?: return
+        val currentIsPersistable = activePlayer.currentMediaItem?.let(::isPersistableQueueItem) == true
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, persistedIndexFor(activePlayer))
+            .putLong(KEY_POSITION_MS, if (currentIsPersistable) activePlayer.currentPosition.coerceAtLeast(0L) else 0L)
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
             .apply()
@@ -357,9 +360,8 @@ class PlaybackService : MediaSessionService() {
 
         for (index in 0 until activePlayer.mediaItemCount) {
             val item = activePlayer.getMediaItemAt(index)
-            // SoundCloud stream URLs are short-lived. Never persist them as a
-            // local/offline queue; the catalog item can be searched again later.
-            if (item.mediaId.startsWith("soundcloud:")) continue
+            // Provider streams expire; only durable local URIs belong in saved state.
+            if (!isPersistableQueueItem(item)) continue
             val uri = item.localConfiguration?.uri ?: continue
             queue.put(
                 JSONObject()
@@ -371,10 +373,11 @@ class PlaybackService : MediaSessionService() {
             )
         }
 
+        val currentIsPersistable = activePlayer.currentMediaItem?.let(::isPersistableQueueItem) == true
         val editor = preferences.edit()
             .putString(KEY_QUEUE, queue.toString())
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, persistedIndexFor(activePlayer))
+            .putLong(KEY_POSITION_MS, if (currentIsPersistable) activePlayer.currentPosition.coerceAtLeast(0L) else 0L)
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
 
@@ -382,6 +385,33 @@ class PlaybackService : MediaSessionService() {
             editor.putInt(KEY_CURRENT_INDEX, 0).putLong(KEY_POSITION_MS, 0L)
         }
         editor.apply()
+    }
+
+    private fun isPersistableQueueItem(item: MediaItem): Boolean {
+        if (item.mediaId.startsWith("extractor:") || item.mediaId.startsWith("soundcloud:")) return false
+        val uri = item.localConfiguration?.uri ?: return false
+        return uri.scheme == "content" || uri.scheme == "file"
+    }
+
+    /** Map the live mixed queue index to the filtered local-only queue. */
+    private fun persistedIndexFor(activePlayer: ExoPlayer): Int {
+        val currentIndex = activePlayer.currentMediaItemIndex.coerceAtLeast(0)
+        var retainedBefore = 0
+        var firstRetainedAfter: Int? = null
+
+        for (index in 0 until activePlayer.mediaItemCount) {
+            if (!isPersistableQueueItem(activePlayer.getMediaItemAt(index))) continue
+            if (index < currentIndex) retainedBefore++
+            else if (index > currentIndex && firstRetainedAfter == null) {
+                firstRetainedAfter = retainedBefore
+            }
+        }
+
+        return if (activePlayer.currentMediaItem?.let(::isPersistableQueueItem) == true) {
+            retainedBefore
+        } else {
+            firstRetainedAfter ?: (retainedBefore - 1).coerceAtLeast(0)
+        }
     }
 
     private companion object {
