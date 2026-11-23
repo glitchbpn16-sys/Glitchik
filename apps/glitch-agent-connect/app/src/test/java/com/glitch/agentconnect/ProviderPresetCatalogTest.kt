@@ -53,18 +53,29 @@ class ProviderPresetCatalogTest {
     fun parsesOpenAiResponsesFunctionCallIntoApprovalProposal() {
         val result = providerClient.parseOpenAiResponsesProposal(
             """{
-              "output": [{
-                "type": "function_call",
-                "call_id": "call_test_1",
-                "name": "list_launchable_apps",
-                "arguments": "{}"
-              }]
+              "output": [
+                {
+                  "type": "reasoning",
+                  "id": "rs_test_1",
+                  "summary": []
+                },
+                {
+                  "type": "function_call",
+                  "call_id": "call_test_1",
+                  "name": "list_launchable_apps",
+                  "arguments": "{}"
+                }
+              ]
             }""",
             mcpTools
         )
         assertEquals("list_launchable_apps", result.proposal?.toolName)
         assertEquals("call_test_1", result.proposal?.toolCallId)
         assertEquals("{}", result.proposal?.argumentsJson)
+        val preserved = org.json.JSONObject(result.proposal?.assistantMessageJson)
+            .optJSONArray("output")
+        assertEquals(2, preserved?.length())
+        assertEquals("reasoning", preserved?.optJSONObject(0)?.optString("type"))
     }
 
     @Test
