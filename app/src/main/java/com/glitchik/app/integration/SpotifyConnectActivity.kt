@@ -3,6 +3,7 @@ package com.glitchik.app.integration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -136,6 +137,32 @@ class SpotifyConnectActivity : ComponentActivity() {
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("previous") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Назад") }
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("pause") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Пауза") }
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("resume") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Play") }
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("next") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Далее") }
+                            }
                         }
 
                         Spacer(Modifier.height(12.dp))
@@ -191,7 +218,9 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ) {
                             items(savedTracks, key = { it.id }) { track ->
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                                        playSavedTrack(track)
+                                    },
                                     shape = RoundedCornerShape(15.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
@@ -266,6 +295,46 @@ class SpotifyConnectActivity : ComponentActivity() {
                     status = error.message?.takeIf { it.isNotBlank() }
                         ?: "Не удалось подключить Spotify. Попробуй ещё раз."
                 }
+            busy = false
+        }
+    }
+
+    private fun playSavedTrack(track: SpotifySavedTrack) {
+        screenScope.launch {
+            busy = true
+            status = "Запускаю «${track.title}» на активном Spotify Connect-устройстве…"
+            runCatching { oauthClient.playTrack("spotify:track:${track.id}") }
+                .onSuccess {
+                    status = "Команда отправлена: ${track.title} · ${track.artists}"
+                }
+                .onFailure { error ->
+                    status = error.message ?: "Не удалось запустить композицию Spotify."
+                }
+            busy = false
+        }
+    }
+
+    private fun runPlaybackCommand(action: String) {
+        screenScope.launch {
+            busy = true
+            status = when (action) {
+                "previous" -> "Переключаю на предыдущую композицию…"
+                "pause" -> "Ставлю Spotify на паузу…"
+                "resume" -> "Возобновляю Spotify…"
+                else -> "Переключаю на следующую композицию…"
+            }
+            runCatching {
+                when (action) {
+                    "previous" -> oauthClient.skipToPrevious()
+                    "pause" -> oauthClient.pausePlayback()
+                    "resume" -> oauthClient.resumePlayback()
+                    else -> oauthClient.skipToNext()
+                }
+            }.onSuccess {
+                status = "Команда Spotify выполнена."
+            }.onFailure { error ->
+                status = error.message ?: "Не удалось выполнить команду Spotify."
+            }
             busy = false
         }
     }
