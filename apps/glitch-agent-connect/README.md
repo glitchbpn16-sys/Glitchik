@@ -65,3 +65,28 @@ The manifest uses an intent-scoped `<queries>` declaration for launcher activiti
 - The local MCP server can propose opening Display, Battery, Network, Wi-Fi, Bluetooth, Storage, or this app's details in Android Settings. Each proposal is shown in the app and requires a separate confirmation.
 - Android still controls restricted toggles. This app opens the relevant settings page; it does not silently turn radios or system features on/off.
 - There is no always-listening hotword, microphone background service, or continuous audio capture.
+
+
+## AI provider profiles and model catalogue
+
+Built-in connection templates are available for Google Gemini, OpenRouter, Groq, Cloudflare Workers AI, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible servers, and a custom OpenAI-compatible endpoint.
+
+- Each provider profile stores its own URL, protocol, model ID and API key. Values are encrypted with Android Keystore AES-GCM. Selecting another provider no longer overwrites the previous provider's saved credentials.
+- The model catalogue action uses the provider's standard model-list endpoint when available: OpenAI-compatible `/models`, Anthropic `/v1/models`, and Gemini `/v1beta/models`. Some gateways and local servers do not expose model discovery; set the exact Model ID manually in that case.
+- OpenAI Responses, OpenAI Chat Completions-compatible, Anthropic Messages and Gemini generateContent can propose one MCP tool call. The app validates that the proposed name exists in the connected server, displays its exact schema and arguments, and requires a separate approval. The result is sent for one final answer; there is no autonomous multi-step loop.
+- Tool calling is model-dependent. A model may be listed by a provider but not support function calling, JSON schema or every tool parameter. A provider's model catalogue is not a promise that the model is free or enabled for the user's account.
+- OpenRouter's `openrouter/free` dynamically routes to a currently available free model. OpenRouter currently documents 20 requests/minute and 50 requests/day for free model variants; availability and limits can change. Failed attempts count toward the daily cap.
+- Google AI Studio offers free access to selected Gemini models, but Google's free-tier terms state that submitted content may be used to improve products. Do not send private source code, credentials, personal data or unreleased confidential material through that tier.
+- Cloudflare Workers AI documents 10,000 Neurons/day on the Workers Free plan. Consumption depends on model and workload; some models require paid billing. The template URL requires replacing `REPLACE_WITH_ACCOUNT_ID` with the account ID.
+- Groq, OpenAI, Anthropic and xAI availability, quotas and charges depend on the provider account and selected model. Check the live provider dashboard before sending requests. OpenAI API billing is separate from a ChatGPT subscription.
+- The app does not contain provider keys, create provider accounts, add billing methods, enable paid fallbacks or bypass provider quotas. Never paste keys into Git, issues or chat. Use only accounts you are permitted to use and follow each provider's current age and account terms.
+
+Official references:
+- OpenAI Responses and function tools: https://platform.openai.com/docs/guides/function-calling
+- OpenAI API pricing: https://platform.openai.com/pricing/
+- Gemini API models and pricing: https://ai.google.dev/gemini-api/docs/models and https://ai.google.dev/gemini-api/docs/pricing
+- Groq models and OpenAI compatibility: https://console.groq.com/docs/models and https://console.groq.com/docs/openai
+- OpenRouter free models and limits: https://openrouter.ai/collections/free-models
+- Cloudflare OpenAI-compatible API and pricing: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/ and https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Anthropic Messages API: https://docs.anthropic.com/en/api/messages
+- xAI API documentation: https://docs.x.ai/
