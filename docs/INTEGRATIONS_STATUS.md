@@ -11,7 +11,7 @@
 ## SoundCloud
 
 - OAuth 2.1 + PKCE через HTTPS gateway; Client Secret находится только в Cloudflare secrets, access/refresh tokens и PKCE verifier шифруются Android Keystore.
-- После подключения загружается профиль `/me` и постранично импортируются личные лайки `/me/likes/tracks`.
+- После подключения загружается профиль `/me`, постранично импортируются личные лайки `/me/likes/tracks`, а endpoint `/tracks/{urn}/related` используется для персонализированных в контексте выбранного трека рекомендаций.
 - Пользовательские лайки с доступным потоком воспроизводятся в Media3 через официальный HLS URL; запрос выполняется с user token.
 - Скачивание разрешено только когда официальный API возвращает `downloadable=true` и `download_url`; Worker проверяет оба поля повторно и пересылает provider-issued file.
 - Публичный поиск использует NewPipe Extractor или gateway Client Credentials.
