@@ -178,3 +178,10 @@ The Android client includes an extensible AI connection layer:
 - Local Ollama and LM Studio endpoints are supported on loopback. Cleartext networking is restricted to localhost and 127.0.0.1; remote endpoints must use HTTPS.
 
 This is an API integration, not a login to the user's consumer subscription account. Providers that do not expose one of the supported protocols require a dedicated adapter and must be integrated from trusted source code. It does not download or execute arbitrary repositories as plugins.
+
+
+## Project index and verification
+
+- [Master project index](docs/MASTER_PROJECT_INDEX.md) — repositories, open PRs, AI/API catalogue, PC/Android remote access, editor options, ROM research, study/work status and remaining verification.
+- [Remote access options](docs/REMOTE_ACCESS.md)
+- [Video editing automation](docs/VIDEO_EDITING_AUTOMATION.md)
