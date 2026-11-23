@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -127,6 +129,9 @@ class MainActivity : ComponentActivity() {
         var providerPrompt by remember { mutableStateOf("Привет. Кратко представься.") }
         var providerResult by remember { mutableStateOf("") }
         var providerBusy by remember { mutableStateOf(false) }
+        var providerProfileId by remember { mutableStateOf("openrouter-free") }
+        var providerMenuExpanded by remember { mutableStateOf(false) }
+        var availableModels by remember { mutableStateOf<List<String>>(emptyList()) }
         var pendingAgentProposal by remember { mutableStateOf<ProviderToolProposal?>(null) }
         var agentToolApproved by remember { mutableStateOf(false) }
         var agentAnswer by remember { mutableStateOf("") }
@@ -224,12 +229,57 @@ class MainActivity : ComponentActivity() {
         }
 
 
+        fun profileAlias(id: String, field: String): String = "ai_${id}_${field}"
+
+        fun loadProviderProfile(id: String, preset: ProviderPreset? = ProviderPresetCatalog.find(id)) {
+            val safeId = id.takeIf { it.matches(Regex("[a-zA-Z0-9_.-]{1,32}")) } ?: "custom"
+            providerProfileId = safeId
+            providerName = secrets.read(profileAlias(safeId, "name")) ?: preset?.name ?: "Custom endpoint"
+            providerProtocol = secrets.read(profileAlias(safeId, "protocol")) ?: preset?.protocol ?: "openai-compatible"
+            providerUrl = secrets.read(profileAlias(safeId, "url")) ?: preset?.baseUrl ?: "https://"
+            model = secrets.read(profileAlias(safeId, "model")) ?: preset?.model.orEmpty()
+            apiKey = secrets.read(profileAlias(safeId, "key")) ?: ""
+            availableModels = emptyList()
+            clearAgentProposal()
+        }
+
+        fun saveProviderProfile() {
+            val safeId = providerProfileId.takeIf { it.matches(Regex("[a-zA-Z0-9_.-]{1,32}")) } ?: "custom"
+            providerProfileId = safeId
+            secrets.save(profileAlias(safeId, "name"), providerName.take(64))
+            secrets.save(profileAlias(safeId, "protocol"), providerProtocol.trim().lowercase().take(40))
+            secrets.save(profileAlias(safeId, "url"), providerUrl.trim().take(512))
+            secrets.save(profileAlias(safeId, "model"), model.trim().take(160))
+            secrets.save(profileAlias(safeId, "key"), apiKey)
+            secrets.save("active_ai_profile_id", safeId)
+
+            // Keep legacy fields current for downgrade compatibility.
+            secrets.save("provider_name", providerName.take(64))
+            secrets.save("provider_protocol", providerProtocol.trim().lowercase().take(40))
+            secrets.save("provider_url", providerUrl.trim().take(512))
+            secrets.save("provider_model", model.trim().take(160))
+            secrets.save("provider_key", apiKey)
+        }
+
         LaunchedEffect(Unit) {
-            providerProtocol = secrets.read("provider_protocol") ?: providerProtocol
-            providerUrl = secrets.read("provider_url") ?: providerUrl
-            model = secrets.read("provider_model") ?: model
-            apiKey = secrets.read("provider_key") ?: ""
-            providerName = secrets.read("provider_name") ?: providerName
+            val activeProfile = secrets.read("active_ai_profile_id")
+            if (!activeProfile.isNullOrBlank()) {
+                loadProviderProfile(activeProfile)
+            } else {
+                // Migrate the original single-provider settings without deleting them.
+                val legacyProtocol = secrets.read("provider_protocol")
+                if (legacyProtocol != null) {
+                    providerProfileId = "custom"
+                    providerName = secrets.read("provider_name") ?: "Migrated provider"
+                    providerProtocol = legacyProtocol
+                    providerUrl = secrets.read("provider_url") ?: ""
+                    model = secrets.read("provider_model") ?: ""
+                    apiKey = secrets.read("provider_key") ?: ""
+                    saveProviderProfile()
+                } else {
+                    loadProviderProfile("openrouter-free")
+                }
+            }
             token = secrets.read("mcp_token") ?: ""
             openCodeUrl = secrets.read("opencode_url") ?: ""
             openCodeUsername = secrets.read("opencode_username") ?: "opencode"
@@ -251,6 +301,29 @@ class MainActivity : ComponentActivity() {
                     item {
                         HorizontalDivider()
                         Text("AI provider profile", style = MaterialTheme.typography.titleLarge)
+                        Button(
+                            enabled = !agentBusy && !busy && !providerBusy,
+                            onClick = { providerMenuExpanded = true }
+                        ) { Text("Выбрать провайдера / профиль") }
+                        DropdownMenu(
+                            expanded = providerMenuExpanded,
+                            onDismissRequest = { providerMenuExpanded = false }
+                        ) {
+                            ProviderPresetCatalog.presets.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.name) },
+                                    onClick = {
+                                        runCatching { saveProviderProfile() }
+                                        loadProviderProfile(preset.id, preset)
+                                        providerMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                        Text(
+                            ProviderPresetCatalog.find(providerProfileId)?.note
+                                ?: "Пользовательский профиль. Проверь URL и Model ID у провайдера."
+                        )
                         OutlinedTextField(
                             value = providerName,
                             onValueChange = { providerName = it },
@@ -278,6 +351,42 @@ class MainActivity : ComponentActivity() {
                             label = { Text("Model ID") },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Button(
+                            enabled = !providerBusy && !agentBusy && !busy && providerUrl.isNotBlank(),
+                            onClick = {
+                                providerBusy = true
+                                scope.launch {
+                                    try {
+                                        availableModels = ProviderClient().listModels(
+                                            providerProtocol, providerUrl, apiKey
+                                        )
+                                        providerResult = "Моделей загружено: " + availableModels.size
+                                    } catch (error: Throwable) {
+                                        availableModels = emptyList()
+                                        providerResult = "Не удалось загрузить модели: " +
+                                            (error.message ?: "ошибка API")
+                                    } finally {
+                                        providerBusy = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (providerBusy) "Загрузка…" else "Загрузить список моделей") }
+                        if (availableModels.isNotEmpty()) {
+                            Text("Нажми на модель, чтобы выбрать её:")
+                            availableModels.take(40).forEach { modelId ->
+                                Text(
+                                    text = modelId,
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clickable {
+                                            model = modelId
+                                            availableModels = emptyList()
+                                            clearAgentProposal()
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
                         OutlinedTextField(
                             value = apiKey,
                             enabled = !agentBusy && !busy && !providerBusy,
@@ -293,12 +402,8 @@ class MainActivity : ComponentActivity() {
                                         providerUrl.startsWith("http://127.0.0.1") ||
                                         providerUrl.startsWith("http://localhost")
                                 ) { "Удалённые API должны использовать HTTPS." }
-                                secrets.save("provider_name", providerName.take(64))
-                                secrets.save("provider_protocol", providerProtocol)
-                                secrets.save("provider_url", providerUrl)
-                                secrets.save("provider_model", model)
-                                secrets.save("provider_key", apiKey)
-                                resultText = "Профиль зашифрован и сохранён в Android Keystore."
+                                saveProviderProfile()
+                                resultText = "Профиль «" + providerName + "» сохранён отдельно и зашифрован Android Keystore."
                             }.onFailure {
                                 resultText = it.message ?: "Ошибка сохранения профиля."
                             }
@@ -319,11 +424,7 @@ class MainActivity : ComponentActivity() {
                             providerBusy = true
                             scope.launch {
                                 try {
-                                    secrets.save("provider_name", providerName.take(64))
-                                    secrets.save("provider_protocol", providerProtocol)
-                                    secrets.save("provider_url", providerUrl)
-                                    secrets.save("provider_model", model)
-                                    secrets.save("provider_key", apiKey)
+                                    saveProviderProfile()
                                     providerResult = ProviderClient().complete(
                                         providerProtocol, providerUrl, model, apiKey, providerPrompt
                                     )
