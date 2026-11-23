@@ -1,4 +1,4 @@
-# Статус источников Glitchik 0.21.0
+# Статус источников Glitchik 0.22.0
 
 ## YouTube Music / YouTube
 
@@ -11,8 +11,9 @@
 ## SoundCloud
 
 - Публичный поиск и stream resolution: NewPipe Extractor.
-- Воспроизведение: доступный поток передаётся Media3 внутри приложения.
-- Не реализовано: авторизация аккаунта, импорт личной библиотеки/лайков и рекомендации.
+- При заполненном HTTPS gateway используется официальный SoundCloud API: поиск доступных playable tracks и получение HLS URL непосредственно перед воспроизведением.
+- Воспроизведение доступного потока передаётся Media3 внутри приложения.
+- Gateway использует server-side Client Credentials, не пользовательский OAuth: личная библиотека, приватные треки, лайки и персональные рекомендации не реализованы.
 - Не реализовано: сохранение извлечённых потоков как MP3/других файлов.
 
 ## Spotify
@@ -21,7 +22,7 @@
 - Получение профиля и Liked Songs metadata через Spotify Web API.
 - Локальное воспроизведение возможно при совпадении метаданных с файлом из локальной медиатеки.
 - Не реализовано: передача raw Spotify audio stream в Media3. Spotify API не предоставляет такой endpoint.
-- Spotify playback control в этой версии остаётся на стороне официального приложения Spotify.
+- Внутренний экран Spotify Connect отправляет команды выбора трека, pause, resume, previous и next через официальный Web API; звук воспроизводит Spotify, не Media3.
 
 ## DownloadManager
 
@@ -29,8 +30,8 @@
 
 ## Дизайн / лицензии
 
-- Material 3 Expressive / системная динамическая палитра.
-- Девять схем Material 3 из GPL-3.0 проекта PGAxis/MusicPlayer (Music.axs).
-- Самодельный mascot artwork/TTS удалён.
+- Встроены 22 пресета из `DesignPresets22.kt`, включая Material 3 Expressive, Liquid Glass, высококонтрастный, бумажный, неоновый и другие варианты.
+- Радиусы компонентов назначаются из токенов выбранной темы.
+- Самодельный mascot artwork/TTS удалён; портативные токены находятся в `design-system/tokens.json`.
 - Портрет: bottom navigation; альбомная ориентация: NavigationRail.
 - Подробности в `docs/THIRD_PARTY_NOTICES.md`.
