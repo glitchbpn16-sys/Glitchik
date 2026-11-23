@@ -39,7 +39,7 @@ GitHub, screenshots, or chat messages.
 - `GET /api/soundcloud/search?q=...` — searches playable tracks using a public app token or the user's token.
 - `GET /api/soundcloud/tracks/{urn}/stream` — resolves an official HLS stream URL for in-app playback.
 - `GET /api/soundcloud/tracks/{urn}/related` — returns playable related tracks for the selected item.
-- `POST /api/soundcloud/disconnect` — calls SoundCloud's documented `/sign-out` endpoint to invalidate the current token.
+- `POST /api/soundcloud/disconnect` — calls SoundCloud's documented `POST /disconnect` endpoint to revoke this app's OAuth token without signing the user out of their browser session.
 - `GET /api/soundcloud/tracks/{urn}/download` — checks the official track resource for both `downloadable=true` and a valid SoundCloud `download_url`, then passes through the provider-issued download response.
 
 SoundCloud's current developer documentation says registering a new API application may require Artist Pro. Do not buy a plan just for Glitchik; deploy the account routes only if you already have valid API credentials. Configure `SC_CLIENT_ID`, `SC_CLIENT_SECRET`, and the registered redirect URI. The Android app encrypts user tokens with Android Keystore. Keep this Worker HTTPS.
