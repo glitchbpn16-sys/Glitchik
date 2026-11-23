@@ -38,7 +38,7 @@ function requireCredentials(env) {
 
 function getUserToken(request) {
   const header = request.headers.get("authorization") || "";
-  const match = header.match(/^Bearer\\s+(.+)$/i);
+  const match = header.match(/^Bearer\s+(.+)$/i);
   return match?.[1]?.trim() || null;
 }
 
@@ -273,7 +273,7 @@ export default {
           return json({ error: "SoundCloud download is unavailable (HTTP " + upstream.status + ")." }, upstream.status || 502);
         }
         const safeTitle = String(track.title || "SoundCloud track")
-          .replace(/[\\\\/:*?"<>|\\x00-\\x1f]/g, "_").slice(0, 100);
+          .replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 100);
         const contentType = upstream.headers.get("content-type") || "application/octet-stream";
         const extension = contentType.includes("mpeg") ? ".mp3" :
           contentType.includes("wav") ? ".wav" :
