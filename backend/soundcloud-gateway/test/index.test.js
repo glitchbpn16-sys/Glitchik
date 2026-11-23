@@ -120,6 +120,22 @@ test("related-track endpoint returns only playable SoundCloud results", async ()
   });
 });
 
+test("disconnect revokes the app token without signing out the browser session", async () => {
+  await withFetch(async (url, options) => {
+    assert.equal(String(url), "https://api.soundcloud.com/disconnect");
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers.authorization, "OAuth user-token");
+    return new Response(null, { status: 204 });
+  }, async () => {
+    const response = await worker.fetch(
+      request("/api/soundcloud/disconnect", { method: "POST", token: "user-token", body: {} }),
+      env
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).disconnected, true);
+  });
+});
+
 test("download endpoint refuses tracks unless the provider explicitly enables downloads", async () => {
   let requests = 0;
   await withFetch(async (url, options) => {
