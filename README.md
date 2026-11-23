@@ -13,7 +13,8 @@ Native Android music player, package `com.glitchik.app`.
 - Поиск публичных каталогов YouTube Music, YouTube и SoundCloud через NewPipe Extractor v0.27.1. Метаданные результатов отображаются в приложении.
 - Публичные аудиопотоки, которые extractor смог разрешить, передаются в Media3 и воспроизводятся внутри Глитчика. URL потоков временные и не сохраняются как локальные файлы.
 - Spotify OAuth Authorization Code + PKCE, профиль, Liked Songs metadata, запуск выбранной композиции и команды «назад / пауза / play / далее» через официальный Web API на активном Spotify Connect-устройстве. Аудио остаётся в Spotify.
-- Загрузка прямых HTTPS-ссылок на аудио- и видеофайлы через Android DownloadManager, с режимом «Только Wi-Fi».
+- SoundCloud OAuth 2.1 + PKCE через собственный HTTPS gateway, зашифрованное хранение токенов Android Keystore, постраничная загрузка личных лайков, воспроизведение доступных треков в Media3.
+- Загрузка прямых HTTPS-ссылок на аудио- и видеофайлы через Android DownloadManager. Для SoundCloud отдельный OAuth-маршрут скачивает только треки, у которых официальный API возвращает `downloadable=true` и `download_url`; имя файла берётся из ответа сервиса.
 - Поддержка портретной и альбомной ориентации: нижняя навигация в портретном режиме, NavigationRail в альбомном. Мини-плеер можно размещать сверху, снизу или сбоку.
 - 22 встроенных пресета оформления из `DesignPresets22.kt`: Liquid Glass, Material 3 Expressive, Neo Brutalism, Soft Minimal, Cyberpunk, Y2K, Neumorphism, Aurora, Oceanic, Sunset, Forest, Monochrome, Paper, Glassmorphism, Flat Design, Retro Arcade, Industrial, Pastel, High Contrast, Scandinavian, Holographic и Dashboard Pro. У каждого пресета собственная палитра и радиусы компонентов; маскот не включён.
 
@@ -21,11 +22,11 @@ Native Android music player, package `com.glitchik.app`.
 
 **YouTube / YouTube Music.** NewPipe Extractor используется для публичного поиска, метаданных и разрешения потоков для воспроизведения. Это не вход в Google-аккаунт и не синхронизация личной истории, подписок или рекомендаций. Обычные YouTube-видео открываются в официальном приложении или браузере.
 
-**SoundCloud.** По умолчанию используются публичные каталоги NewPipe. Если в настройках задан HTTPS SoundCloud gateway с действительными серверными API credentials, поиск и разрешение разрешённого HLS-потока идут через официальный SoundCloud API. Это публичное приложение Client Credentials, а не вход в личный аккаунт; приватная библиотека и лайки не импортируются.
+**SoundCloud.** Вход в личный аккаунт использует официальный OAuth 2.1 + PKCE через Cloudflare Worker. После подключения приложение загружает `/me` и постраничный `/me/likes/tracks`, воспроизводит доступные композиции в Media3 и включает скачивание только при `downloadable=true` и наличии `download_url` в ответе API. Публичный поиск без входа остаётся на NewPipe Extractor или использует gateway. Для работы нужны серверные `SC_CLIENT_ID` и `SC_CLIENT_SECRET`, а также зарегистрированный redirect URI; текущая регистрация новых API приложений SoundCloud может требовать Artist Pro. Не покупай подписку ради проекта: gateway можно использовать, если API credentials уже законно выданы.
 
 **Spotify.** Вход, профиль, Liked Songs, выбор треков и кнопки управления отправляют официальные Web API-команды на активное Spotify Connect-устройство. Для этого нужны Premium/активное устройство и scope `user-modify-playback-state`. Spotify остаётся аудиодвижком: Web API не предоставляет стороннему приложению raw-аудио для Media3.
 
-**Загрузки.** Extractor-потоки YouTube/SoundCloud и защищённые Spotify-потоки не сохраняются как файлы. Встроенный DownloadManager принимает прямые HTTPS-ссылки на отдельные файлы, которые пользователь вправе сохранить. Ссылки на страницы стриминговых сервисов не принимаются.
+**Загрузки.** YouTube Extractor-потоки и Spotify content не сохраняются. SoundCloud download доступен только для треков, которые сам официальный API помечает `downloadable=true` и выдаёт им `download_url`; gateway дополнительно проверяет это условие перед выдачей файла. Прямая ссылка на произвольную страницу стримингового сервиса не принимается.
 
 Таким образом, текущая версия не заявляет единую авторизацию сразу для всех трёх сервисов, облачную синхронизацию личных библиотек или загрузку защищённого контента. Эти возможности требуют официальной авторизации и разрешённых API конкретного провайдера.
 
@@ -33,7 +34,7 @@ Native Android music player, package `com.glitchik.app`.
 
 Glitchik распространяется под GPL-3.0. В проект включены:
 - NewPipe Extractor v0.27.1 — GPL-3.0-or-later, поиск и извлечение публичных метаданных/потоков YouTube и SoundCloud.
-- Цветовые токены и Material 3 color schemes из PGAxis/MusicPlayer (Music.axs) — GPL-3.0.
+- `DesignPresets22.kt` и `design-system/tokens.json` — собственные токены и темы Glitchik; код не переносит чужие логотипы и изображения.
 - Паттерны Material 3 app bar и grouped cards из Metrolist — GPL-3.0.
 
 Подробности, источники и перечень адаптированных файлов: [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
@@ -55,6 +56,9 @@ GitHub Actions собирает debug APK при push в ветки `integration
 - `app/src/main/java/com/glitchik/app/MainActivity.kt` — UI, поиск, маршрутизация источников и локальная медиатека.
 - `app/src/main/java/com/glitchik/app/NewPipeExtractorClient.kt` — NewPipe Extractor адаптер и HTTP downloader.
 - `app/src/main/java/com/glitchik/app/integration/SpotifyOAuthClient.kt` — официальный Spotify OAuth/Web API.
+- `app/src/main/java/com/glitchik/app/integration/SoundCloudOAuthClient.kt` — OAuth 2.1 + PKCE, Keystore token storage, лайки и streams.
+- `app/src/main/java/com/glitchik/app/integration/SoundCloudConnectActivity.kt` — экран SoundCloud, Media3 playback, creator-authorized DownloadManager downloads.
+- `backend/soundcloud-gateway/src/index.js` — server-side token exchange and SoundCloud API proxy.
 - `app/src/main/java/com/glitchik/app/player/PlaybackService.kt` — Media3, MediaSession, audio offload и состояние очереди.
 - `app/src/main/java/com/glitchik/app/DesignPresets22.kt` — 22 встроенных пресета палитры и геометрии.
 - `design-system/tokens.json` — переносимые токены оформления для Android и дизайн-инструментов.
