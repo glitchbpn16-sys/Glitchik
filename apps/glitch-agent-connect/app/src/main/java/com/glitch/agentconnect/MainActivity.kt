@@ -313,9 +313,14 @@ class MainActivity : ComponentActivity() {
                                 DropdownMenuItem(
                                     text = { Text(preset.name) },
                                     onClick = {
-                                        runCatching { saveProviderProfile() }
-                                        loadProviderProfile(preset.id, preset)
-                                        providerMenuExpanded = false
+                                        val saveResult = runCatching { saveProviderProfile() }
+                                        if (saveResult.isSuccess) {
+                                            loadProviderProfile(preset.id, preset)
+                                            providerMenuExpanded = false
+                                        } else {
+                                            resultText = "Не удалось сохранить текущий профиль: " +
+                                                (saveResult.exceptionOrNull()?.message ?: "ошибка Android Keystore")
+                                        }
                                     }
                                 )
                             }
