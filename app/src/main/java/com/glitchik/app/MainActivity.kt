@@ -208,23 +208,6 @@ private enum class MiniPlayerPlacement(val title: String, val description: Strin
     RIGHT("Справа", "Узкая боковая панель")
 }
 
-private fun paletteFromScheme(scheme: androidx.compose.material3.ColorScheme) = GlitchPalette(
-    backgroundTop = scheme.surfaceVariant,
-    backgroundBottom = scheme.background,
-    surface = scheme.surfaceVariant.copy(alpha = 0.74f),
-    surfaceStrong = scheme.surface,
-    primary = scheme.primary,
-    onPrimary = scheme.onPrimary,
-    secondary = scheme.secondary,
-    text = scheme.onSurface,
-    muted = scheme.onSurfaceVariant,
-    border = scheme.outline,
-    coverStart = scheme.primaryContainer,
-    coverMiddle = scheme.secondaryContainer,
-    coverEnd = scheme.tertiaryContainer,
-    nav = scheme.surface
-)
-
 private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     LIQUID_GLASS(DesignVisualPreset.LIQUID_GLASS),
     MATERIAL3_EXPRESSIVE(DesignVisualPreset.MATERIAL3_EXPRESSIVE),
@@ -252,6 +235,8 @@ private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     val title: String get() = designPreset.title
     val description: String get() = designPreset.description
     val expressive: Boolean get() = designPreset.isExpressive
+    val cornerRadiusDp: Int get() = designPreset.radiusDp
+    val palette: GlitchPalette get() = paletteFor(this)
 }
 
 private fun paletteFor(preset: VisualPreset): GlitchPalette {
@@ -1251,7 +1236,11 @@ private fun GlitchikApp(
         }
     }
 
-    GlitchikTheme(colors = colors, expressive = visualPreset.expressive) {
+    GlitchikTheme(
+        colors = colors,
+        expressive = visualPreset.expressive,
+        cornerRadiusDp = visualPreset.cornerRadiusDp
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1492,8 +1481,17 @@ private fun GlitchikApp(
 private fun GlitchikTheme(
     colors: GlitchPalette,
     expressive: Boolean,
+    cornerRadiusDp: Int,
     content: @Composable () -> Unit
 ) {
+    val radius = cornerRadiusDp.dp
+    val componentShapes = Shapes(
+        extraSmall = RoundedCornerShape(radius * 0.35f),
+        small = RoundedCornerShape(radius * 0.55f),
+        medium = RoundedCornerShape(radius),
+        large = RoundedCornerShape(radius * 1.15f),
+        extraLarge = RoundedCornerShape(radius * 1.3f)
+    )
     val scheme = darkColorScheme(
         primary = colors.primary,
         onPrimary = colors.onPrimary,
@@ -1507,19 +1505,13 @@ private fun GlitchikTheme(
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
-            shapes = Shapes(
-                extraSmall = RoundedCornerShape(8.dp),
-                small = RoundedCornerShape(14.dp),
-                medium = RoundedCornerShape(20.dp),
-                large = RoundedCornerShape(28.dp),
-                extraLarge = RoundedCornerShape(36.dp)
-            ),
+            shapes = componentShapes,
             content = content
         )
     } else {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = Shapes(),
+            shapes = componentShapes,
             content = content
         )
     }
