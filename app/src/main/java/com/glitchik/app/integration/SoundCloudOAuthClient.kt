@@ -163,12 +163,14 @@ class SoundCloudOAuthClient(context: Context, gatewayUrl: String) {
 
     suspend fun disconnect() = withContext(Dispatchers.IO) {
         val token = tokenStore.loadToken()
-        if (token != null) {
-            runCatching {
+        try {
+            if (token != null) {
                 postJson("$baseUrl/api/soundcloud/disconnect", JSONObject(), token.accessToken)
             }
+        } finally {
+            // Remove local credentials even if SoundCloud's revoke endpoint is temporarily unavailable.
+            tokenStore.clearAll()
         }
-        tokenStore.clearAll()
     }
 
     private fun fetchAccount(): SoundCloudAccount {
