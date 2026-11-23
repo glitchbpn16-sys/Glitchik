@@ -162,4 +162,18 @@ class ProviderPresetCatalogTest {
     }
 
 
+    @Test
+    fun mistralPresetDoesNotClaimFreeApiAccess() {
+        val preset = ProviderPresetCatalog.find("mistral")
+        assertTrue(preset?.note?.contains("не Developer API") == true)
+        assertTrue(preset?.note?.contains("оплачиваются по токенам") == true)
+    }
+
+    @Test
+    fun huggingFacePresetDoesNotPromiseFreeCredits() {
+        val preset = ProviderPresetCatalog.find("huggingface")
+        assertTrue(preset?.note?.contains("не рассчитывай на бесплатный баланс") == true)
+    }
+
+
 }
