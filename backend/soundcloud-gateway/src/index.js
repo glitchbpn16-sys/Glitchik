@@ -184,7 +184,7 @@ export default {
       if (path === "/api/soundcloud/disconnect" && request.method === "POST") {
         const userToken = getUserToken(request);
         if (!userToken) return json({ error: "A user access token is required." }, 401);
-        await soundCloudRequest("/disconnect", userToken, { method: "POST" });
+        await soundCloudRequest("/sign-out", userToken, { method: "POST" });
         return json({ disconnected: true });
       }
 
@@ -248,6 +248,27 @@ export default {
         const collection = Array.isArray(result.collection) ? result.collection : [];
         const items = collection.map(normalizeTrack).filter(track => track.id && track.title && track.playable);
         return json({ items });
+      }
+
+      const relatedMatch = path.match(/^\\/api\\/soundcloud\\/tracks\\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\\/related$/i);
+      if (request.method === "GET" && relatedMatch) {
+        const trackUrn = decodeURIComponent(relatedMatch[1]);
+        if (!isValidTrackUrn(trackUrn)) return json({ error: "Invalid track URN." }, 400);
+        const userToken = getUserToken(request);
+        const token = userToken || await getClientAccessToken(env);
+        const params = new URLSearchParams({
+          limit: String(Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 20)))),
+          access: "playable"
+        });
+        const result = await soundCloudRequest(
+          "/tracks/" + encodeURIComponent(trackUrn) + "/related?" + params.toString(),
+          token
+        );
+        const collection = Array.isArray(result.collection) ? result.collection : [];
+        return json({
+          items: collection.map(normalizeTrack)
+            .filter(track => track.id && track.title && track.playable)
+        });
       }
 
       const downloadMatch = path.match(/^\\/api\\/soundcloud\\/tracks\\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\\/download$/i);
