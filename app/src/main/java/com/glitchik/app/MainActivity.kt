@@ -225,66 +225,54 @@ private fun paletteFromScheme(scheme: androidx.compose.material3.ColorScheme) = 
     nav = scheme.surface
 )
 
-private enum class VisualPreset(
-    val title: String,
-    val description: String,
-    val palette: GlitchPalette,
-    val expressive: Boolean = false
-) {
-    MATERIAL3_EXPRESSIVE(
-        "Material 3 Expressive",
-        "Material You с динамической системной палитрой",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsCyanScheme),
-        expressive = true
-    ),
-    MUSIC_AXS_GRAYSCALE(
-        "Music.axs · Grayscale",
-        "Монохромная палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsGrayscaleScheme)
-    ),
-    MUSIC_AXS_CYAN(
-        "Music.axs · Cyan",
-        "Холодная сине-бирюзовая палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsCyanScheme)
-    ),
-    MUSIC_AXS_EMBER(
-        "Music.axs · Ember",
-        "Тёплая янтарная палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsEmberScheme)
-    ),
-    MUSIC_AXS_AETHER(
-        "Music.axs · Aether",
-        "Фиолетовая палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsAetherScheme)
-    ),
-    MUSIC_AXS_PHOSPHOR(
-        "Music.axs · Phosphor",
-        "Зелёная палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsPhosphorScheme)
-    ),
-    MUSIC_AXS_CHALK(
-        "Music.axs · Chalk",
-        "Светлая нейтральная палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsChalkScheme)
-    ),
-    MUSIC_AXS_SOLEIL(
-        "Music.axs · Soleil",
-        "Светлая солнечная палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsSoleilScheme)
-    ),
-    MUSIC_AXS_BORDO(
-        "Music.axs · Bordo",
-        "Бордовая палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsBordoScheme)
-    ),
-    MUSIC_AXS_VOID(
-        "Music.axs · Void",
-        "Тёмная бирюзово-чёрная палитра проекта Music.axs",
-        paletteFromScheme(com.glitchik.app.theme.MusicAxsVoidScheme)
-    )
+private enum class VisualPreset(val designPreset: DesignVisualPreset) {
+    LIQUID_GLASS(DesignVisualPreset.LIQUID_GLASS),
+    MATERIAL3_EXPRESSIVE(DesignVisualPreset.MATERIAL3_EXPRESSIVE),
+    NEO_BRUTALISM(DesignVisualPreset.NEO_BRUTALISM),
+    SOFT_MINIMAL(DesignVisualPreset.SOFT_MINIMAL),
+    CYBERPUNK(DesignVisualPreset.CYBERPUNK),
+    Y2K(DesignVisualPreset.Y2K),
+    NEUMORPHISM(DesignVisualPreset.NEUMORPHISM),
+    AURORA(DesignVisualPreset.AURORA),
+    OCEANIC(DesignVisualPreset.OCEANIC),
+    SUNSET(DesignVisualPreset.SUNSET),
+    FOREST(DesignVisualPreset.FOREST),
+    MONOCHROME(DesignVisualPreset.MONOCHROME),
+    PAPER(DesignVisualPreset.PAPER),
+    GLASSMORPHISM(DesignVisualPreset.GLASSMORPHISM),
+    FLAT_DESIGN(DesignVisualPreset.FLAT_DESIGN),
+    RETRO_ARCADE(DesignVisualPreset.RETRO_ARCADE),
+    INDUSTRIAL(DesignVisualPreset.INDUSTRIAL),
+    PASTEL(DesignVisualPreset.PASTEL),
+    HIGH_CONTRAST(DesignVisualPreset.HIGH_CONTRAST),
+    SCANDI(DesignVisualPreset.SCANDI),
+    HOLOGRAPHIC(DesignVisualPreset.HOLOGRAPHIC),
+    DASHBOARD_PRO(DesignVisualPreset.DASHBOARD_PRO);
+
+    val title: String get() = designPreset.title
+    val description: String get() = designPreset.description
+    val expressive: Boolean get() = designPreset.isExpressive
 }
 
-private fun paletteFor(preset: VisualPreset): GlitchPalette = preset.palette
+private fun paletteFor(preset: VisualPreset): GlitchPalette {
+    val source = designPaletteFor(preset.designPreset)
+    return GlitchPalette(
+        backgroundTop = source.backgroundTop,
+        backgroundBottom = source.backgroundBottom,
+        surface = source.surface,
+        surfaceStrong = source.surfaceStrong,
+        primary = source.primary,
+        onPrimary = source.onPrimary,
+        secondary = source.secondary,
+        text = source.text,
+        muted = source.muted,
+        border = source.border,
+        coverStart = source.primary,
+        coverMiddle = source.secondary,
+        coverEnd = source.surfaceStrong,
+        nav = source.backgroundBottom.copy(alpha = 0.96f)
+    )
+}
 
 private enum class AppTab(val title: String) {
     HOME("Главная"),
@@ -350,7 +338,19 @@ class MainActivity : ComponentActivity() {
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
-        visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
+        val migratedPreset = when (savedPreset) {
+            "MUSIC_AXS_GRAYSCALE" -> VisualPreset.MONOCHROME.name
+            "MUSIC_AXS_CYAN" -> VisualPreset.OCEANIC.name
+            "MUSIC_AXS_EMBER" -> VisualPreset.SUNSET.name
+            "MUSIC_AXS_AETHER" -> VisualPreset.AURORA.name
+            "MUSIC_AXS_PHOSPHOR" -> VisualPreset.FOREST.name
+            "MUSIC_AXS_CHALK" -> VisualPreset.SOFT_MINIMAL.name
+            "MUSIC_AXS_SOLEIL" -> VisualPreset.Y2K.name
+            "MUSIC_AXS_BORDO" -> VisualPreset.NEO_BRUTALISM.name
+            "MUSIC_AXS_VOID" -> VisualPreset.CYBERPUNK.name
+            else -> savedPreset
+        }
+        visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == migratedPreset }
             ?: VisualPreset.MATERIAL3_EXPRESSIVE
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
         youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
