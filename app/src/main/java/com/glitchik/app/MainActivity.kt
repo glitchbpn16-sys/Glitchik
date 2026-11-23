@@ -83,6 +83,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedButton
@@ -1153,6 +1155,8 @@ private fun GlitchikApp(
     onOpenYoutubeSearch: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
         if (visualPreset.expressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1261,7 +1265,7 @@ private fun GlitchikApp(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    Column {
+                    if (!isLandscape) Column {
                         if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
                             artist = trackArtist,
@@ -1312,6 +1316,35 @@ private fun GlitchikApp(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (isLandscape) {
+                        NavigationRail(
+                            containerColor = colors.nav,
+                            contentColor = colors.text
+                        ) {
+                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
+                                NavigationRailItem(
+                                    selected = selectedTab == tab ||
+                                        (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
+                                        (selectedTab == AppTab.QUEUE && tab == AppTab.LIBRARY) ||
+                                        (selectedTab == AppTab.EQUALIZER && tab == AppTab.HOME),
+                                    onClick = { selectedTab = tab },
+                                    icon = {
+                                        Icon(
+                                            when (tab) {
+                                                AppTab.HOME -> Icons.Filled.MusicNote
+                                                AppTab.SEARCH -> Icons.Filled.Search
+                                                AppTab.LIBRARY -> Icons.Filled.LibraryMusic
+                                                else -> Icons.Filled.MusicNote
+                                            },
+                                            contentDescription = tab.title
+                                        )
+                                    },
+                                    label = { Text(tab.title) },
+                                    alwaysShowLabel = true
+                                )
+                            }
+                        }
+                    }
                     if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.LEFT) {
                         MiniPlayerRail(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
@@ -1428,6 +1461,22 @@ private fun GlitchikApp(
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
                             onDownloadUrl = onDownloadUrl
+                        )
+                    }
+                    if (isLandscape && hasTrack && selectedTab != AppTab.NOW_PLAYING &&
+                        miniPlayerPlacement == MiniPlayerPlacement.BOTTOM
+                    ) {
+                        MiniPlayerBar(
+                            title = trackTitle,
+                            artist = trackArtist,
+                            isPlaying = isPlaying,
+                            hasTrack = hasTrack,
+                            progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
+                            colors = colors,
+                            preset = visualPreset,
+                            artworkUri = artworkUri,
+                            onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onTogglePlay = { if (isPlaying) player?.pause() else player?.play() }
                         )
                     }
                     }
