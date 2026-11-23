@@ -4,6 +4,7 @@ import android.net.Uri
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -247,6 +248,96 @@ class ProviderClient {
                 ?.optJSONObject("message") ?: error("Провайдер не вернул итоговый ответ.")
             message.optString("content").takeIf { it.isNotBlank() }
                 ?: "Инструмент выполнен; модель не вернула дополнительный текст."
+        } finally {
+            client.close()
+        }
+    }
+
+
+    /**
+     * Loads model identifiers from standard provider catalogue endpoints.
+     * This is discovery only: it does not assume that a listed model is free,
+     * enabled for the account, or capable of tool calling.
+     */
+    suspend fun listModels(
+        protocol: String,
+        baseUrl: String,
+        apiKey: String
+    ): List<String> = withContext(Dispatchers.IO) {
+        val normalized = baseUrl.trim().trimEnd('/')
+        require(normalized.isNotBlank()) { "Сначала укажи Base URL провайдера." }
+        val uri = Uri.parse(normalized)
+        val host = uri.host?.lowercase().orEmpty()
+        val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
+        require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
+            "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
+        }
+        require(uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "Base URL не должен содержать логин, пароль, query или fragment."
+        }
+
+        val protocolId = protocol.lowercase()
+        val endpoint = when (protocolId) {
+            "gemini" -> normalized.removeSuffix("/v1beta") + "/v1beta/models"
+            "anthropic" -> normalized + "/v1/models"
+            "openai-responses", "openai-compatible" -> normalized + "/models"
+            else -> error("Для этого протокола загрузка моделей не реализована.")
+        }
+
+        val client = HttpClient(CIO) {
+            followRedirects = false
+            install(HttpTimeout) {
+                connectTimeoutMillis = 8_000
+                requestTimeoutMillis = 25_000
+                socketTimeoutMillis = 25_000
+            }
+        }
+        try {
+            val response = client.get(endpoint) {
+                when (protocolId) {
+                    "gemini" -> {
+                        require(apiKey.isNotBlank()) { "Для списка моделей Gemini нужен API key." }
+                        header("x-goog-api-key", apiKey)
+                    }
+                    "anthropic" -> {
+                        require(apiKey.isNotBlank()) { "Для списка моделей Anthropic нужен API key." }
+                        header("x-api-key", apiKey)
+                        header("anthropic-version", "2023-06-01")
+                    }
+                    else -> {
+                        if (apiKey.isNotBlank()) {
+                            header(HttpHeaders.Authorization, "Bearer " + apiKey)
+                        }
+                    }
+                }
+            }
+            val body = response.bodyAsText()
+            if (response.status.value !in 200..299) {
+                error("Список моделей вернул HTTP " + response.status.value + ". Проверь endpoint, ключ и разрешения API.")
+            }
+            val json = JSONObject(body)
+            val entries = json.optJSONArray("data") ?: json.optJSONArray("models")
+                ?: error("Провайдер вернул ответ без массива data/models.")
+            val modelIds = linkedSetOf<String>()
+            for (index in 0 until entries.length()) {
+                val item = entries.optJSONObject(index) ?: continue
+                val methods = item.optJSONArray("supportedGenerationMethods")
+                if (protocolId == "gemini" && methods != null) {
+                    var supportsGenerate = false
+                    for (methodIndex in 0 until methods.length()) {
+                        if (methods.optString(methodIndex) == "generateContent") supportsGenerate = true
+                    }
+                    if (!supportsGenerate) continue
+                }
+                val id = (item.optString("id").takeIf { it.isNotBlank() }
+                    ?: item.optString("name").takeIf { it.isNotBlank() })
+                    ?.removePrefix("models/")
+                    ?.take(160)
+                if (!id.isNullOrBlank()) modelIds.add(id)
+            }
+            modelIds.sorted().take(100).also {
+                if (it.isEmpty()) error("Провайдер не вернул доступных моделей для выбранного API.")
+            }
         } finally {
             client.close()
         }
