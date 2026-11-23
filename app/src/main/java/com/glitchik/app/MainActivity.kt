@@ -3108,6 +3108,18 @@ private fun SettingsScreen(
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
     val colors = preset.palette
+    val style = preset.designPreset.surfaceStyle
+    val cardShape = when (style) {
+        DesignSurfaceStyle.BRUTAL -> RoundedCornerShape(6.dp)
+        DesignSurfaceStyle.PIXEL -> RoundedCornerShape(3.dp)
+        DesignSurfaceStyle.INDUSTRIAL -> RoundedCornerShape(8.dp)
+        else -> RoundedCornerShape(preset.cornerRadiusDp.dp)
+    }
+    val swatchShape = when (style) {
+        DesignSurfaceStyle.PIXEL -> RoundedCornerShape(2.dp)
+        DesignSurfaceStyle.BRUTAL -> RoundedCornerShape(4.dp)
+        else -> RoundedCornerShape((preset.cornerRadiusDp / 2).coerceAtLeast(6).dp)
+    }
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.99f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
@@ -3119,10 +3131,17 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clickable(onClick = onClick)
             .animateContentSize(),
-        shape = RoundedCornerShape(18.dp),
+        shape = cardShape,
         color = if (selected) colors.surfaceStrong else colors.surface,
-        border = BorderStroke(1.dp, if (selected) colors.primary else colors.border),
-        tonalElevation = if (selected) 2.dp else 0.dp
+        border = BorderStroke(
+            if (style == DesignSurfaceStyle.BRUTAL || style == DesignSurfaceStyle.OUTLINE) 2.dp else 1.dp,
+            if (selected) colors.primary else colors.border
+        ),
+        shadowElevation = when (style) {
+            DesignSurfaceStyle.NEUMORPHIC, DesignSurfaceStyle.NEON, DesignSurfaceStyle.HOLOGRAPHIC -> 3.dp
+            else -> 0.dp
+        },
+        tonalElevation = if (selected && style == DesignSurfaceStyle.EXPRESSIVE) 2.dp else 0.dp
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -3131,7 +3150,7 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
             Box(
                 modifier = Modifier
                     .size(58.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(swatchShape)
                     .background(Brush.linearGradient(listOf(
                         colors.coverStart,
                         colors.coverMiddle,
