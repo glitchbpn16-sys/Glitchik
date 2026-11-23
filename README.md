@@ -189,3 +189,7 @@ This is an API integration, not a login to the user's consumer subscription acco
 ## AI API catalogue
 
 - [LLM API catalogue](docs/LLM_API_CATALOG.md) — free tiers, trials, paid APIs, BYOP services, directory indexes, provider protocols and cost/privacy guardrails.
+
+## Study and age-appropriate work
+
+- [Learning and work plan](docs/LEARNING_AND_WORK.md) — OGE-2027 sources, 30-minute study rotation, legal self-employment boundaries and first portfolio ideas.
