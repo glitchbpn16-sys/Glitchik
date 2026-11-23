@@ -176,4 +176,28 @@ class ProviderPresetCatalogTest {
     }
 
 
+    @Test
+    fun senseNovaPresetUsesCurrentOpenAiCompatibleEndpointAndModel() {
+        val preset = ProviderPresetCatalog.find("sensenova")
+        assertEquals("openai-compatible", preset?.protocol)
+        assertEquals("https://token.sensenova.ai/v1", preset?.baseUrl)
+        assertEquals("sensenova-6.8-flash-lite", preset?.model)
+        assertTrue(preset?.note?.contains("1 500") == true)
+    }
+
+    @Test
+    fun openCodeZenPresetWarnsThatBillingDetailsAreRequired() {
+        val preset = ProviderPresetCatalog.find("opencode-zen")
+        assertEquals("https://opencode.ai/zen/v1", preset?.baseUrl)
+        assertTrue(preset?.note?.contains("billing details") == true)
+    }
+
+    @Test
+    fun pollinationsPresetIsMarkedUserBalanceBased() {
+        val preset = ProviderPresetCatalog.find("pollinations")
+        assertEquals("https://gen.pollinations.ai/v1", preset?.baseUrl)
+        assertTrue(preset?.note?.contains("баланс Quest/paid") == true)
+    }
+
+
 }
