@@ -69,7 +69,7 @@ The manifest uses an intent-scoped `<queries>` declaration for launcher activiti
 
 ## AI provider profiles and model catalogue
 
-Built-in connection templates are available for Google Gemini, OpenRouter, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible servers, and custom OpenAI-compatible endpoints.
+Built-in connection templates are available for Google Gemini, OpenRouter, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, SenseNova, OpenCode Zen, Pollinations BYOP, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible servers, and custom OpenAI-compatible endpoints.
 
 - Each provider profile stores its own URL, protocol, model ID and API key. Values are encrypted with Android Keystore AES-GCM. Selecting another provider no longer overwrites the previous provider's saved credentials.
 - The model catalogue action uses the provider's standard model-list endpoint when available: OpenAI-compatible `/models`, Anthropic `/v1/models`, and Gemini `/v1beta/models`. Some gateways and local servers do not expose model discovery; set the exact Model ID manually in that case.
@@ -87,6 +87,11 @@ Built-in connection templates are available for Google Gemini, OpenRouter, Groq,
 - NVIDIA NIM hosted APIs offer free developer prototyping access for eligible NVIDIA Developer Program accounts; model availability and rate limits are endpoint-specific.
 - Cohere trial Chat keys have a bounded evaluation allowance (1,000 calls/month and 20 requests/minute per model); the mobile adapter currently supports text only, not MCP tools.
 - Novita AI is an OpenAI-compatible endpoint. Referral credits and occasional $0 models are not a permanent free tier; inspect the current model catalog and per-model price before sending requests.
+- SenseNova Public Beta currently documents 1,500 calls per model per rolling five-hour window for selected models. The current Flash-Lite model is `sensenova-6.8-flash-lite`; the international endpoint is `https://token.sensenova.ai/v1`, while Mainland China uses `https://token.sensenova.cn/v1`. Use the matching regional key and URL.
+- OpenCode Zen currently lists several zero-priced models, but the offer is time-limited and setup asks for billing details. It is not a no-card guaranteed free tier. Select only models priced at $0 and use a strict workspace budget if the account is eligible.
+- Pollinations is OpenAI-compatible at `https://gen.pollinations.ai/v1`, but generation requests spend the user's Quest or paid balance. Quest credits depend on changing grants/quests; paid-only models need paid balance. Its keys support configurable spending budgets, and mobile/front-end apps should use Pollinations Pay OAuth/PKCE rather than embedding a secret key.
+- Puter.js is a browser/frontend SDK, not an ordinary native Android API endpoint. It uses a User-Pays model: each signed-in user spends their own monthly allowance, and overages may be paid by that user. Glitch Agent Connect does not currently implement Puter's account/SDK flow.
+- FreeInference.dev, Awesome Free LLM APIs and similar GitHub directories are catalogues/trackers, not a universal inference endpoint. Use them to discover providers, then verify the selected route, model and price on the provider's own documentation.
 
 - The app does not contain provider keys, create provider accounts, add billing methods, enable paid fallbacks or bypass provider quotas. Never paste keys into Git, issues or chat. Use only accounts you are permitted to use and follow each provider's current age and account terms.
 
@@ -104,6 +109,11 @@ Official references:
 - NVIDIA NIM hosted APIs: https://docs.api.nvidia.com/nim/reference/llm-apis
 - Cohere Chat v2 and rate limits: https://docs.cohere.com/v2/reference/chat and https://docs.cohere.com/v2/docs/rate-limits
 - Novita OpenAI-compatible API: https://api.novita.ai/openai/v1
+- SenseNova public beta and current model IDs: https://www.sensenova.ai/token-plan and https://github.com/OpenSenseNova/SenseNova-Skills/blob/main/INSTALL.md
+- OpenCode Zen model list, pricing and privacy: https://dev.opencode.ai/docs/zen
+- Pollinations API and user-pays authorization: https://gen.pollinations.ai/docs
+- Puter User-Pays and quota terms: https://docs.puter.com/user-pays-model/ and https://docs.puter.com/rate-limits-and-quotas/
+- Free API catalogues (discovery only): https://freeinference.dev/ ; https://github.com/surendranb/free-inference ; https://github.com/devanasolver/awesome-free-llm-apis
 - DeepSeek API models/pricing: https://api-docs.deepseek.com/quick_start/pricing/
 - Mistral API billing and limits: https://docs.mistral.ai/admin/billing-usage/usage-limits
 - NVIDIA NIM hosted APIs: https://docs.api.nvidia.com/nim/reference/llm-apis
