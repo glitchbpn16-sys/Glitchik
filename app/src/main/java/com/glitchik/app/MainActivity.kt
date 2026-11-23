@@ -141,6 +141,10 @@ import com.glitchik.app.playlists.StoredPlaylistTrack
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
+import com.glitchik.app.ui.design.MetrolistCardItem
+import com.glitchik.app.ui.design.MetrolistCardsGroup
+import com.glitchik.app.ui.design.MetrolistFloatingTopAppBar
+import com.glitchik.app.ui.design.MetrolistTopBarIconButton
 import com.glitchik.app.equalizer.EqualizerUiState
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -1524,70 +1528,71 @@ private fun Header(
     onEqualizerClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            modifier = Modifier.size(42.dp),
-            shape = RoundedCornerShape(15.dp),
-            color = colors.surfaceStrong,
-            border = BorderStroke(1.dp, colors.border)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
+    MetrolistFloatingTopAppBar(
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.GraphicEq,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(21.dp)
+                )
+                Spacer(Modifier.width(9.dp))
+                Column {
+                    Text(
+                        "ГЛИТЧИК",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                    Text(
+                        when {
+                            isSettings -> "Настройки"
+                            isEqualizer -> "Эквалайзер"
+                            else -> "Музыкальный плеер"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-        }
-        Spacer(Modifier.width(11.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text("ГЛИТЧИК", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.25.sp)
-            Text(
-                when {
-                    isSettings -> "НАСТРОЙКИ ПРИЛОЖЕНИЯ"
-                    isEqualizer -> "НАСТРОЙКА ЗВУКА"
-                    else -> "ТВОЯ МУЗЫКА · ТВОИ ПРАВИЛА"
-                },
-                color = colors.muted,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.65.sp
-            )
-        }
-        IconButton(onClick = onQueueClick, modifier = Modifier.size(44.dp)) {
-            Box {
-                Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь воспроизведения", tint = colors.text)
-                if (queueCount > 0) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp),
-                        shape = CircleShape,
-                        color = colors.primary
-                    ) {
-                        Text(
-                            queueCount.coerceAtMost(99).toString(),
-                            color = colors.onPrimary,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                        )
+        },
+        actions = {
+            MetrolistTopBarIconButton(onClick = onQueueClick) {
+                Box {
+                    Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь воспроизведения")
+                    if (queueCount > 0) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                queueCount.coerceAtMost(99).toString(),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
                     }
                 }
             }
+            MetrolistTopBarIconButton(onClick = onEqualizerClick) {
+                Icon(
+                    Icons.Filled.GraphicEq,
+                    contentDescription = "Эквалайзер",
+                    tint = if (isEqualizer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            MetrolistTopBarIconButton(onClick = onSettingsClick) {
+                Icon(
+                    if (isSettings) Icons.Filled.ArrowBack else Icons.Filled.Settings,
+                    contentDescription = if (isSettings) "Назад" else "Настройки"
+                )
+            }
         }
-        IconButton(onClick = onEqualizerClick, modifier = Modifier.size(44.dp)) {
-            Icon(
-                Icons.Filled.GraphicEq,
-                contentDescription = "Эквалайзер",
-                tint = if (isEqualizer) colors.primary else colors.text
-            )
-        }
-        IconButton(onClick = onSettingsClick, modifier = Modifier.size(44.dp)) {
-            Icon(
-                if (isSettings) Icons.Filled.ArrowBack else Icons.Filled.Settings,
-                contentDescription = if (isSettings) "Назад" else "Настройки",
-                tint = colors.primary
-            )
-        }
-    }
+    )
 }
 
 @Composable
@@ -1719,53 +1724,29 @@ private fun HomeScreen(
                 Text("Перейти к поиску")
             }
         }
-        Text("Музыкальные источники", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.surfaceStrong,
-            border = BorderStroke(1.dp, colors.border)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch).padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF242424), modifier = Modifier.size(48.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color(0xFFFF4545), modifier = Modifier.size(29.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("YouTube", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Поиск видео и музыкальных выступлений", color = colors.muted, fontSize = 11.sp)
-                }
-                Icon(Icons.Filled.Search, contentDescription = "Искать на YouTube", tint = colors.primary)
-            }
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.surfaceStrong,
-            border = BorderStroke(1.dp, colors.border)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSpotify).padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF173B2A), modifier = Modifier.size(48.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = Color(0xFF4DE28B), modifier = Modifier.size(28.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Spotify", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Сохранённые треки и управление через Spotify Web Player", color = colors.muted, fontSize = 11.sp)
-                }
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть Spotify", tint = colors.primary)
-            }
-        }
+        MetrolistCardsGroup(
+            title = "Музыкальные источники",
+            items = listOf(
+                MetrolistCardItem(
+                    icon = Icons.Filled.PlayCircle,
+                    title = "YouTube Music",
+                    description = "Публичный каталог и доступные потоки внутри Глитчика",
+                    onClick = onOpenSearch
+                ),
+                MetrolistCardItem(
+                    icon = Icons.Filled.GraphicEq,
+                    title = "Spotify",
+                    description = "Официальный вход и метаданные; воспроизведение через Spotify",
+                    onClick = onOpenSpotify
+                ),
+                MetrolistCardItem(
+                    icon = Icons.Filled.MusicNote,
+                    title = "SoundCloud",
+                    description = "Публичный каталог и доступные потоки внутри Глитчика",
+                    onClick = onOpenSearch
+                )
+            )
+        )
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
