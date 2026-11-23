@@ -78,7 +78,9 @@ Built-in connection templates are available for Google Gemini, OpenRouter, Groq,
 - OpenRouter's `openrouter/free` dynamically routes to a currently available free model. OpenRouter currently documents 20 requests/minute and 50 requests/day for free model variants; availability and limits can change. Failed attempts count toward the daily cap.
 - Google AI Studio offers free access to selected Gemini models, but Google's free-tier terms state that submitted content may be used to improve products. Do not send private source code, credentials, personal data or unreleased confidential material through that tier.
 - Cloudflare Workers AI documents 10,000 Neurons/day on the Workers Free plan. Consumption depends on model and workload; some models require paid billing. The template URL requires replacing `REPLACE_WITH_ACCOUNT_ID` with the account ID.
-- Groq, OpenAI, Anthropic and xAI availability, quotas and charges depend on the provider account and selected model. Check the live provider dashboard before sending requests. OpenAI API billing is separate from a ChatGPT subscription.
+- Mistral Free mode does not include developer API access; API keys require billing activation and usage is billed by tokens. Hugging Face pricing documentation differs between versions, so do not assume a guaranteed free included balance.
+- NVIDIA NIM offers hosted developer-preview access to eligible NVIDIA Developer Program accounts, subject to model-specific limits. Cohere trial Chat keys are limited to 1,000 calls/month and 20 requests/minute per model. Novita referral credits or a $0 model listing are not a permanent free tier.
+- DeepSeek, Mistral API, OpenAI, Anthropic and xAI should be treated as billable unless the account dashboard explicitly shows a free quota or trial. Check each provider dashboard before sending requests. OpenAI API billing is separate from a ChatGPT subscription.
 - DeepSeek API is token-billed; the current model ID is `deepseek-flash` (V4.1-Flash-1017). Do not use legacy `deepseek-v4-flash` identifiers for new setups.
 - Mistral Free mode does not include API access. API keys and requests require billing activation; this app labels Mistral as billable.
 - Hugging Face free-credit information differs between documentation versions, so the preset does not promise free usage. Check the live account billing screen first.
@@ -97,6 +99,11 @@ Official references:
 - Cloudflare OpenAI-compatible API and pricing: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/ and https://developers.cloudflare.com/workers-ai/platform/pricing/
 - Anthropic Messages API: https://docs.anthropic.com/en/api/messages
 - xAI API documentation: https://docs.x.ai/
+- DeepSeek models and pricing: https://api-docs.deepseek.com/quick_start/pricing/
+- Mistral API billing and rate limits: https://docs.mistral.ai/admin/billing-usage/usage-limits
+- NVIDIA NIM hosted APIs: https://docs.api.nvidia.com/nim/reference/llm-apis
+- Cohere Chat v2 and rate limits: https://docs.cohere.com/v2/reference/chat and https://docs.cohere.com/v2/docs/rate-limits
+- Novita OpenAI-compatible API: https://api.novita.ai/openai/v1
 - DeepSeek API models/pricing: https://api-docs.deepseek.com/quick_start/pricing/
 - Mistral API billing and limits: https://docs.mistral.ai/admin/billing-usage/usage-limits
 - NVIDIA NIM hosted APIs: https://docs.api.nvidia.com/nim/reference/llm-apis
