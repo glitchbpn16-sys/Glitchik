@@ -1,0 +1,157 @@
+# Единый индекс проектов, устройств и незавершённых задач
+
+**Состояние на 24 ноября 2026 года.** Это сводка найденных материалов и фактических статусов, а не утверждение, что всё уже собрано или проверено на устройствах. Для каждого пункта отдельно указано: код/документ есть, проверка выполнена, или требуется действие пользователя.
+
+## 1. Репозитории и интеграции
+
+### GitHub
+
+- [Glitchik](https://github.com/glitchbpn16-sys/Glitchik) — приватный основной Android-проект Kotlin/Compose/Material 3/Media3.
+- [Gemini-on-ds](https://github.com/glitchbpn16-sys/Gemini-on-ds) — Discord/Telegram AI bridge, MCP и провайдеры моделей.
+- [OpenCode-Cloud](https://github.com/glitchbpn16-sys/OpenCode-Cloud) — приватное окружение OpenCode/Codespaces с закрытым портом 4096 и Basic Auth.
+
+### GitLab
+
+В подключённом аккаунте обнаружены два приватных проекта с названием `Glitch -project`. Оба пустые; ни зеркала Glitchik, ни истории коммитов там сейчас нет. GitLab не считается синхронизированным с GitHub.
+
+### Открытые PR Glitchik
+
+Все перечисленные ниже PR остаются отдельными ветками. Не объединять их автоматически: некоторые ветки расходятся по базам, а Android-сборка и реальный тест на Redmi не подтверждены.
+
+| PR | Содержимое | Фактический статус |
+|---|---|---|
+| [#2](https://github.com/glitchbpn16-sys/Glitchik/pull/2) | Компонентные движки, 45 Design Studio профилей, DataStore и импорт/экспорт настроек, четыре положения мини-плеера | Открыт. Старый релизный срез 0.9.4; UI-тесты и релизная проверка ещё требуются |
+| [#14](https://github.com/glitchbpn16-sys/Glitchik/pull/14) | Media3 SimpleCache (512 MiB LRU), preload, Audius/Radio Browser adapters, HybridTrack, LRC parser, SponsorBlock controller | Открыт. Не завершена UI-связка кэша и LRC, верификация на устройстве отсутствует |
+| [#20](https://github.com/glitchbpn16-sys/Glitchik/pull/20) | GdShell, UI Builder, AI Hub, playback-only AI remote, LRC экран | Открыт. AI remote ограничен управлением текущим воспроизведением; полноценная Android-сборка не подтверждена |
+| [#21](https://github.com/glitchbpn16-sys/Glitchik/pull/21) | Glitch Agent Connect и Jelly Bridge как отдельные Android-приложения; MCP, OpenCode client, AI provider profiles, trim/export | Открыт. 15 профилей провайдеров; Cohere пока только текстовый. Android build и физическое устройство не проверены |
+| [#22](https://github.com/glitchbpn16-sys/Glitchik/pull/22) | 22 дизайн-пресета, 2D Блобби/Блуп/Нокс, реакции на треки и пассивный PCM-анализ | Открыт. PCM-анализ подключён к Media3; сохраняются только короткоживущие RMS/спектральный центроид. BPM и vocal-presence не вычисляются; нет теста батареи/температуры на телефоне |
+| [#23](https://github.com/glitchbpn16-sys/Glitchik/pull/23) | 22 темы, NewPipe Extractor v0.27.1, Spotify Connect, SoundCloud OAuth 2.1 + PKCE и gateway, официально разрешённые SoundCloud downloads | Открыт. Нужны Worker secrets/развёртывание, Spotify/SoundCloud API доступ, Android build и физическое тестирование |
+
+### Как понимать интеграции
+
+- NewPipe Extractor используется в #23 для публичного каталога/метаданных и provider-returned stream playback. Это не Google account login, не личные подписки/лайки, не загрузка защищённых роликов и не обход DRM.
+- Spotify Connect передаёт команды официальному Spotify player. Raw Spotify audio для Media3 и офлайн-загрузка из Spotify не предоставляются.
+- SoundCloud download разрешается только если официальный ответ API содержит `downloadable=true` и валидный `download_url`; сам playback URL не превращается в файл.
+- Для SoundCloud gateway требуются собственные разрешённые `SC_CLIENT_ID`, `SC_CLIENT_SECRET`, зарегистрированный redirect URI и HTTPS Worker. Секреты в Git не хранятся.
+- GPL-3.0 и GPL-3.0-or-later зависимости требуют сохранения notices и проверки совместимости лицензий перед распространением APK. Сторонние логотипы, скриншоты и закрытые ресурсы не включены без лицензии.
+
+## 2. AI/API каталог
+
+### Подключено в коде Glitch Agent Connect
+
+Профили: OpenRouter Free, Google Gemini, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible, custom OpenAI-compatible.
+
+Протоколы:
+- OpenAI Responses — текст и один MCP function proposal за ход, при поддержке модели.
+- OpenAI Chat Completions-compatible — текст и один MCP function proposal за ход.
+- Anthropic Messages — текст и один tool proposal за ход.
+- Gemini generateContent — текст и один function call proposal за ход.
+- Cohere Chat v2 — обычный текстовый ответ. MCP tool calls в мобильном адаптере пока не подключены.
+
+Отдельные профили хранят URL, protocol, model ID и ключ через Android Keystore AES-GCM. Каталог моделей загружается через provider endpoint там, где он поддерживается. Сам факт присутствия модели в списке не означает бесплатность, доступность аккаунту или поддержку tool calling.
+
+### Free/conditional access
+
+| Сервис | Что реально бесплатно | Ограничение |
+|---|---|---|
+| [OpenRouter](https://openrouter.ai/collections/free-models) | Free variants и `openrouter/free` | 20 запросов/мин и 50/день; 1 000/день только после покупки $10 кредитов — покупать ради этого не предлагается |
+| [Google AI Studio / Gemini](https://ai.google.dev/gemini-api/docs/pricing) | Отдельные Gemini модели | Лимиты зависят от модели/проекта. Контент Free tier может использоваться для улучшения продуктов Google; приватный код/ключи туда не отправлять |
+| [Groq](https://console.groq.com/docs/rate-limits) | Free access для подходящих аккаунтов/моделей | Точные лимиты — в собственном Console; Developer-plan таблицы нельзя считать бесплатной квотой |
+| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10 000 Neurons/день на Workers Free | Один общий бюджет на все модели. Некоторые модели платные. Qwen 3.8 27B имеет function calling/vision, но расходует общий пул |
+| [NVIDIA NIM](https://docs.api.nvidia.com/nim/reference/llm-apis) | Hosted developer-preview доступ для eligible NVIDIA Developer Program accounts | Модель/очередь/лимиты меняются; не production SLA |
+| [Cohere Trial](https://docs.cohere.com/v2/docs/rate-limits) | Trial key для ограниченных запросов | Chat: до 20 RPM и 1 000 calls/month; мобильный адаптер пока только текст |
+| [Mistral](https://docs.mistral.ai/admin/billing-usage/usage-limits) | Free mode для Vibe/Studio/чат-инструментов | Free mode не включает Developer API; API требует billing activation |
+| [Hugging Face](https://huggingface.co/docs/inference-providers/pricing) | Кредиты зависят от версии условий/аккаунта | Официальные страницы расходятся: не считать включённый баланс гарантированным |
+| [Novita AI](https://api.novita.ai/openai/v1) | Встречаются referral credits и отдельные $0 catalog listings | Не постоянный бесплатный тариф; модель и цену нужно проверить до вызова |
+
+### Считать платными, пока dashboard явно не докажет обратное
+
+OpenAI API, Anthropic API, DeepSeek API, Mistral Developer API, xAI/Grok API и большинство Novita/Hugging Face endpoints. API-биллинг OpenAI не включён в подписку ChatGPT. Free web chat не означает бесплатный API.
+
+### Локальные модели
+
+- [Ollama](https://ollama.com/) — локальный OpenAI-compatible server; нет платы за токены, но нужны RAM/CPU/storage.
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) — локальный CPU/GPU inference для GGUF-квантов.
+- [LM Studio](https://lmstudio.ai/) — локальный model server/desktop app; PC с 4 GB RAM сильно ограничен.
+- На Redmi Note 12 8 GB могут работать только небольшие quantized модели с ограниченной скоростью; это не эквивалент облачной coding-модели.
+
+Ни один provider не должен подключаться с чужим ключом или автоматическим paid fallback. Условия возраста и аккаунта проверяются на стороне самого сервиса; ограничения возраста не обходить.
+
+## 3. Удалённый доступ к ПК и Android
+
+Подробная инструкция находится в [REMOTE_ACCESS.md](REMOTE_ACCESS.md).
+
+- ChatGPT Remote/Codex: официальная пара Windows host ↔ Android app через QR, если функция доступна аккаунту.
+- Desktop Commander: подключённый компьютер `DESKTOP-92MK5J4` сейчас **offline**. Он должен быть запущен пользователем на ПК, затем статус проверяется повторно.
+- scrcpy: зеркало и управление Android с Windows через USB/Wi-Fi debugging; root не требуется. Включение USB debugging/security settings требует отдельного подтверждения на телефоне.
+- RustDesk: attended remote support; Android permissions выдаются пользователем на сессию.
+
+Сейчас нет активного соединения ни с физическим Redmi, ни с физическим Windows PC. Удалённый контроль не считается подключённым по факту наличия приложения/инструкции.
+
+## 4. Монтаж и Jelly Bridge
+
+Подробности и ссылки: [VIDEO_EDITING_AUTOMATION.md](VIDEO_EDITING_AUTOMATION.md).
+
+- **Concat** — наиболее перспективный локальный multi-track Android/desktop editor с MCP/CLI, но Android ARM build ещё не подтверждён на реальном телефоне.
+- **MakeMyClip Editor** — локальный FFmpeg редактор для Windows/Linux/macOS с stdio MCP, транскрибацией Whisper и детерминированными операциями; текущий Agent Connect говорит Streamable HTTP, поэтому нужен проверенный stdio↔HTTP bridge.
+- **AbsentMotion** — Android offline editor для Android 13+, ARM64, Vulkan 1.1/OpenGL ES 3.0; проект молодой.
+- **OpenCut** — бесплатный Android multi-track редактор, но не agent-automated.
+- **Jelly Bridge** — сейчас single-clip trim/export через Media3 Transformer, AI только предлагает диапазон, человек подтверждает. Это не полноценный CapCut/Alight Motion replacement.
+
+Нельзя обещать полностью автоматический профессиональный ролик без человеческого просмотра: субтитры, склейки, смысл, музыка, права и приватные данные требуют финальной проверки.
+
+## 5. Телефоны и прошивки
+
+### Основное устройство
+
+Redmi Note 12 4G NFC Topaz 8/256, Android 15 / HyperOS 2. Приоритеты: NFC/MirPay/банкинг, стабильные обновления, батарея, 120 Hz. Устройство не рутовано в подтверждённых материалах. Оптимизация должна начинаться с диагностики и обратимых настроек; сброс, unlock, flash, удаление приложений и изменение системных параметров нельзя выполнять без отдельного согласия.
+
+### Telegram источники
+
+- [Redmi Note 12 Indonesia](https://t.me/RedmiNote12Indonesia_ch)
+- [Redmi Note 12 4G Global Updates](https://t.me/rn124gtapas)
+
+Ранее просмотрены индексируемые публикации и некоторые вложенные ссылки, а не все сообщения, 461 изображение и 447 ссылок канала. Полного аудита каждого файла/скриншота нет.
+
+### Найденные кандидаты (не проверены на Redmi)
+
+- One UI 8 DSU Android 16 — временный DSU image, не постоянная One UI ROM. В публикации был прямой файл [Pixeldrain](https://pixeldrain.com/u/DPj9hpif), но скачивание/прошивка не выполнялись.
+- HyperOS 4.0.5.0.XDQMIXM Global port (публикация 16.11.2026), base Redmi Note 17 Pro/Poco X8; автор заявляет NFC/biometrics fixes. Это порт, а не официальный релиз Xiaomi; тест на Topaz не подтверждён.
+- HyperStock 4.0.5.0 CN (публикация 10.11.2026), с root/decrypted/RW; повышенный риск для банковских приложений и NFC.
+- LineageOS 23.2 unofficial Android 16, AxionOS 2.8 Oneira Android 16, EvolutionX V12.3 Android 17 (без будущей поддержки), MikuNeXs 7.1 Android 17 — разный firmware для Topaz/Tapas.
+- One UI 9 полноценная постоянная ROM не подтверждена; найденная One UI 8 сборка была DSU.
+
+Каждая сборка требует отдельной проверки codename Topaz/Tapas, firmware requirement, recovery, anti-rollback, NFC, banking, integrity, source hash и maintainer support. Ничего не прошивалось.
+
+### ASUS / другие телефоны
+
+- ASUS ZenFone 2 Laser ZE500KL, Android 5.0.2/API 21, Snapdragon 410/Adreno 306, 2 GB RAM/16 GB. В корне Glitchik есть [ASUS-ZE500KL.md](../blob/main/ASUS-ZE500KL.md) с приложениями/играми под API 21; в Library также есть расширенные HTML-пакеты 4–5 GB. Для старой системы нужна ARMv7/armeabi-v7a сборка и проверка подписи/минимального API.
+- Huawei Nova Y61 и Realme C61: есть отдельные заметки о ремонте дисплеев, но ремонт/замена на текущем этапе не подтверждены.
+- Обсуждались Samsung Galaxy A54, S21/S21 FE, A52s; сравнение и прошивки требуют текущей проверки модели/региона/bootloader.
+
+## 6. Учёба и работа
+
+- Официальные материалы ОГЭ-2027: [ФИПИ — демоверсии, спецификации и кодификаторы](https://fipi.ru/oge/demoversii-specifikacii-kodifikatory). Использовать документы 2027 года, а не старые демоверсии.
+- Сохранённый ритм занятий: около 30 минут в день; короткий урок + маленькая проверка. Реальный учебный план должен учитывать адаптированную программу школы и фактические результаты теста.
+- Пользователь 16 лет. Некоторые фриланс-площадки и платёжные сервисы требуют 18+. Не регистрироваться с ложной датой рождения и не обходить проверку возраста. В России регистрация НПД до 18 лет возможна только при законных основаниях (например, письменное согласие законного представителя в предусмотренных законом случаях). Условия проверять по ФНС и конкретной платформе.
+- Реалистичные направления для портфолио: нарезка коротких роликов, субтитры/таймкоды, простые обложки, базовая настройка Android, каталогизация медиа. Для клиентов/оплаты нужен взрослый сопровождающий там, где того требует закон/платформа.
+- Канал YouTube не подключён в vidIQ (список каналов был пуст). Аналитика, аудит роликов и стратегия канала не сделаны; для этого нужен публичный URL канала.
+
+## 7. Что реально проверено и что ещё не выполнено
+
+### Изменения в коде/документации
+
+- В Gemini-on-ds создана отдельная ветка и draft PR #5 с провайдерами Groq, DeepSeek, Mistral, Cloudflare Workers AI, NVIDIA NIM и Cohere, тестами, безопасным выбором провайдера и без автоплатного fallback.
+- В Glitchik PR #21 добавлены отдельные AI provider profiles, загрузка model catalogue, OpenAI Responses tool calling, Cohere text-only adapter, NVIDIA/Novita/Hugging Face presets, а также remote-access и editor-automation документы.
+- В OpenCode-Cloud обновлён free-provider playbook.
+
+### Не выполнено / нет подтверждения
+
+- Нет подтверждённой новой Android Gradle сборки для последних веток Glitchik/Agent Connect/Jelly Bridge; нет проверенного APK для установки.
+- Нет реального теста на Redmi, ASUS или других телефонах; нет измерений температуры/расхода батареи.
+- Нет активной Desktop Commander сессии (ПК offline), нет активной Ramus preview session.
+- Нет развёрнутого SoundCloud HTTPS Worker и реальных разрешённых OAuth credentials; Spotify Connect тоже требует собственного аккаунта/API scopes.
+- Нет фактического видео, которое было бы смонтировано и проверено; нет подтверждённого канала YouTube или найденного клиента на работу.
+- Нет merge ни одного из перечисленных открытых PR; ветки нуждаются в проверке conflicts и повторном CI.
+
+**Критерий готовности:** проект можно назвать завершённым только после успешного CI/build, установки APK, функционального теста на физическом устройстве, проверки лицензий/секретов и подтверждения всех внешних интеграций. Наличие кода или README само по себе не является доказательством работы.
