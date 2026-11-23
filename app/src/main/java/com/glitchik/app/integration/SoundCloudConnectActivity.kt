@@ -98,7 +98,8 @@ private data class SoundCloudScreenState(
     val busy: Boolean = false,
     val status: String = "Подключи SoundCloud, чтобы загрузить собственные лайки и плейлисты.",
     val account: SoundCloudAccount? = null,
-    val tracks: List<SoundCloudSavedTrack> = emptyList()
+    val tracks: List<SoundCloudSavedTrack> = emptyList(),
+    val recommendations: List<SoundCloudSavedTrack> = emptyList()
 )
 
 class SoundCloudConnectActivity : ComponentActivity() {
@@ -133,6 +134,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
                     state = screenState.value,
                     onConnect = ::beginAuthorization,
                     onRefresh = ::loadLikedTracks,
+                    onRelated = ::loadRelatedTracks,
                     onDisconnect = ::disconnectAccount,
                     onPlay = ::playTrack,
                     onDownload = ::downloadTrack,
@@ -310,6 +312,30 @@ class SoundCloudConnectActivity : ComponentActivity() {
         }
     }
 
+    private fun loadRelatedTracks(track: SoundCloudSavedTrack) {
+        if (!::oauthClient.isInitialized) return
+        activityScope.launch {
+            screenState.value = screenState.value.copy(
+                busy = true,
+                status = "Подбираю похожие композиции к «" + track.title + "»…"
+            )
+            runCatching { oauthClient.getRelatedTracks(track.id) }
+                .onSuccess { recommendations ->
+                    screenState.value = screenState.value.copy(
+                        busy = false,
+                        recommendations = recommendations,
+                        status = "SoundCloud предложил " + recommendations.size + " похожих треков."
+                    )
+                }
+                .onFailure { error ->
+                    screenState.value = screenState.value.copy(
+                        busy = false,
+                        status = error.message ?: "Не удалось получить рекомендации SoundCloud."
+                    )
+                }
+        }
+    }
+
     private fun playTrack(track: SoundCloudSavedTrack) {
         val controller = mediaController
         if (controller == null) {
@@ -452,6 +478,7 @@ private fun SoundCloudLibraryScreen(
     onConnect: () -> Unit,
     onRefresh: () -> Unit,
     onDisconnect: () -> Unit,
+    onRelated: (SoundCloudSavedTrack) -> Unit,
     onPlay: (SoundCloudSavedTrack) -> Unit,
     onDownload: (SoundCloudSavedTrack) -> Unit,
     onClose: () -> Unit
@@ -531,12 +558,18 @@ private fun SoundCloudLibraryScreen(
                                     maxLines = 1
                                 )
                             }
-                            if (track.playable) {
-                                Button(onClick = { onPlay(track) }, enabled = !state.busy) {
-                                    Text("Играть")
+                            Column(horizontalAlignment = Alignment.End) {
+                                if (track.playable) {
+                                    Button(onClick = { onPlay(track) }, enabled = !state.busy) {
+                                        Text("Играть")
+                                    }
+                                } else {
+                                    Text("Недоступно", style = MaterialTheme.typography.labelSmall)
                                 }
-                            } else {
-                                Text("Недоступно", style = MaterialTheme.typography.labelSmall)
+                                OutlinedButton(
+                                    onClick = { onRelated(track) },
+                                    enabled = !state.busy
+                                ) { Text("Похожие") }
                             }
                         }
                         if (track.downloadable) {
@@ -546,6 +579,43 @@ private fun SoundCloudLibraryScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text("Скачать · разрешено автором")
+                            }
+                        }
+                    }
+                }
+                if (state.recommendations.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Рекомендации SoundCloud · " + state.recommendations.size,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                    items(state.recommendations, key = { "related:" + it.id }) { track ->
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                    Text(
+                                        track.artist,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                if (track.playable) {
+                                    Button(onClick = { onPlay(track) }, enabled = !state.busy) {
+                                        Text("Играть")
+                                    }
+                                }
                             }
                         }
                     }
