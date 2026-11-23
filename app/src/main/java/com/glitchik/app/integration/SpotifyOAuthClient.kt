@@ -193,6 +193,67 @@ class SpotifyOAuthClient(context: Context) {
         }
     }
 
+    suspend fun pausePlayback() = sendPlaybackCommand("PUT", "/pause")
+
+    suspend fun resumePlayback() = sendPlaybackCommand("PUT", "/play")
+
+    suspend fun skipToNext() = sendPlaybackCommand("POST", "/next")
+
+    suspend fun skipToPrevious() = sendPlaybackCommand("POST", "/previous")
+
+    /**
+     * Controls the official Spotify Connect player. Audio remains in Spotify;
+     * Glitchik sends only documented playback commands.
+     */
+    private suspend fun sendPlaybackCommand(method: String, suffix: String) = withContext(Dispatchers.IO) {
+        var token = tokenStore.load()
+            ?: throw IllegalStateException("Сначала подключи аккаунт Spotify.")
+        if (token.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
+            token = refresh(token)
+            tokenStore.save(token)
+        }
+        if (!token.scope.split(Regex("\\s+")).contains("user-modify-playback-state")) {
+            throw IllegalStateException("Для управления Spotify переподключи аккаунт и разреши управление воспроизведением.")
+        }
+
+        fun request(accessToken: String): Pair<Int, String> {
+            val connection = (URL("https://api.spotify.com/v1/me/player$suffix").openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = NETWORK_TIMEOUT_MS
+                readTimeout = NETWORK_TIMEOUT_MS
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Content-Type", "application/json")
+                if (method == "PUT" && suffix == "/play") doOutput = true
+            }
+            return try {
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                status to (stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty())
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        var response = request(token.accessToken)
+        if (response.first == 401) {
+            token = refresh(token)
+            tokenStore.save(token)
+            response = request(token.accessToken)
+        }
+        when {
+            response.first in 200..299 -> Unit
+            response.first == 404 -> throw IllegalStateException("В Spotify нет активного Connect-устройства. Сначала запусти Spotify.")
+            response.first == 403 -> throw IllegalStateException("Spotify отказал в команде. Проверь Premium и разрешения аккаунта.")
+            else -> {
+                val detail = runCatching {
+                    JSONObject(response.second).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf(String::isNotBlank)
+                throw IllegalStateException(detail ?: "Команда Spotify не выполнена (HTTP " + response.first + ").")
+            }
+        }
+    }
+
     /**
      * Loads the current user's saved tracks through the official Spotify Web API.
      * Results stay in memory at the UI layer; they are not written to a local
