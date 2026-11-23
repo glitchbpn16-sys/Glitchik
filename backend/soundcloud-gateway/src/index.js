@@ -250,7 +250,7 @@ export default {
         return json({ items });
       }
 
-      const relatedMatch = path.match(/^\\/api\\/soundcloud\\/tracks\\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\\/related$/i);
+      const relatedMatch = path.match(/^\/api\/soundcloud\/tracks\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\/related$/i);
       if (request.method === "GET" && relatedMatch) {
         const trackUrn = decodeURIComponent(relatedMatch[1]);
         if (!isValidTrackUrn(trackUrn)) return json({ error: "Invalid track URN." }, 400);
@@ -271,7 +271,7 @@ export default {
         });
       }
 
-      const downloadMatch = path.match(/^\\/api\\/soundcloud\\/tracks\\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\\/download$/i);
+      const downloadMatch = path.match(/^\/api\/soundcloud\/tracks\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\/download$/i);
       if (request.method === "GET" && downloadMatch) {
         const userToken = getUserToken(request);
         if (!userToken) return json({ error: "Connect SoundCloud to check the creator's download permission." }, 401);
@@ -294,7 +294,7 @@ export default {
           return json({ error: "SoundCloud download is unavailable (HTTP " + upstream.status + ")." }, upstream.status || 502);
         }
         const safeTitle = String(track.title || "SoundCloud track")
-          .replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 100);
+          .replace(/[\\:*?"<>|\x00-\x1f]/g, "_").replaceAll("/", "_").slice(0, 100);
         const contentType = upstream.headers.get("content-type") || "application/octet-stream";
         const extension = contentType.includes("mpeg") ? ".mp3" :
           contentType.includes("wav") ? ".wav" :
@@ -317,7 +317,7 @@ export default {
         return new Response(upstream.body, { status: 200, headers });
       }
 
-      const streamMatch = path.match(/^\\/api\\/soundcloud\\/tracks\\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\\/stream$/i);
+      const streamMatch = path.match(/^\/api\/soundcloud\/tracks\/(soundcloud%3Atracks%3A[0-9]{1,24}|soundcloud:tracks:[0-9]{1,24})\/stream$/i);
       if (request.method === "GET" && streamMatch) {
         const trackUrn = decodeURIComponent(streamMatch[1]);
         if (!isValidTrackUrn(trackUrn)) return json({ error: "Invalid track URN." }, 400);
