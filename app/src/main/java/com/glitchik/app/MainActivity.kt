@@ -3071,44 +3071,46 @@ private fun SettingsScreen(
 
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
-    val isLiquid = false
-    val preview = listOf(preset.palette.coverStart, preset.palette.coverMiddle, preset.palette.coverEnd)
+    val colors = preset.palette
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.985f,
+        targetValue = if (selected) 1f else 0.99f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
         label = "preset-card-motion"
     )
     Surface(
-        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(onClick = onClick).animateContentSize(),
-        shape = if (isLiquid) RoundedCornerShape(25.dp) else RoundedCornerShape(19.dp, 29.dp, 19.dp, 29.dp),
-        color = if (selected) Color(0x263EBAA0) else Color(0x14FFFFFF),
-        border = BorderStroke(1.dp, if (selected) Color(0xFF9CE9DC) else Color(0x30FFFFFF))
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(onClick = onClick)
+            .animateContentSize(),
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) colors.surfaceStrong else colors.surface,
+        border = BorderStroke(1.dp, if (selected) colors.primary else colors.border),
+        tonalElevation = if (selected) 2.dp else 0.dp
     ) {
-        Row(modifier = Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
-                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(if (isLiquid) RoundedCornerShape(21.dp) else RoundedCornerShape(17.dp, 25.dp, 17.dp, 25.dp)).background(Brush.linearGradient(preview)),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    modifier = Modifier.size(33.dp),
-                    shape = if (isLiquid) CircleShape else RoundedCornerShape(12.dp, 19.dp, 12.dp, 19.dp),
-                    color = Color.White.copy(alpha = if (isLiquid) 0.24f else 0.30f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
-                ) { }
-            }
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(listOf(
+                        colors.coverStart,
+                        colors.coverMiddle,
+                        colors.coverEnd
+                    )))
+            )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(preset.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(preset.title, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
-                Text(preset.description, color = Color(0xFFC4BED0), fontSize = 11.sp, lineHeight = 15.sp)
-                if (selected) {
-                    Spacer(Modifier.height(7.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF9CE9DC), modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Выбрано", color = Color(0xFF9CE9DC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                Text(preset.description, color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
+            }
+            if (selected) {
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary, modifier = Modifier.size(19.dp))
             }
         }
     }
