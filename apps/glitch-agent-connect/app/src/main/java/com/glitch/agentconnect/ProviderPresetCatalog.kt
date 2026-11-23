@@ -45,8 +45,8 @@ object ProviderPresetCatalog {
             name = "Cloudflare Workers AI",
             protocol = "openai-compatible",
             baseUrl = "https://api.cloudflare.com/client/v4/accounts/REPLACE_WITH_ACCOUNT_ID/ai/v1",
-            model = "",
-            note = "OpenAI-compatible endpoint. Замени REPLACE_WITH_ACCOUNT_ID на ID аккаунта. Бесплатная квота измеряется в Neurons; часть моделей требует платного плана."
+            model = "@cf/qwen/qwen3.8-27b",
+            note = "OpenAI-compatible endpoint. Замени REPLACE_WITH_ACCOUNT_ID на ID аккаунта. Workers Free включает 10 000 Neurons/день на все модели вместе; Qwen 3.8 27B поддерживает function calling и vision, но расходует общий дневной лимит."
         ),
         ProviderPreset(
             id = "deepseek",
@@ -62,7 +62,7 @@ object ProviderPresetCatalog {
             protocol = "openai-compatible",
             baseUrl = "https://api.mistral.ai/v1",
             model = "",
-            note = "OpenAI-compatible Chat Completions endpoint. Model ID лучше получить кнопкой «Загрузить список моделей». Не считать бесплатным без проверки тарифа."
+            note = "Mistral Free mode покрывает чат/Studio/Vibe, но не API. API key и вызовы требуют включить биллинг и оплачиваются по токенам; не считать бесплатным API."
         ),
         ProviderPreset(
             id = "huggingface",
@@ -70,7 +70,7 @@ object ProviderPresetCatalog {
             protocol = "openai-compatible",
             baseUrl = "https://router.huggingface.co/v1",
             model = "",
-            note = "OpenAI-compatible Chat Completions endpoint для routed open models. Free account имеет небольшое ограниченное ежемесячное количество кредитов; дополнительное использование оплачивается."
+            note = "OpenAI-compatible Chat Completions endpoint. Не считать надёжным бесплатным API: актуальные тарифные страницы не гарантируют бесплатные кредиты; проверь каталог и биллинг до запроса."
         ),
         ProviderPreset(
             id = "nvidia-nim",
@@ -87,6 +87,14 @@ object ProviderPresetCatalog {
             baseUrl = "https://api.cohere.com",
             model = "command-a-plus-05-2026",
             note = "Trial key бесплатный в пределах лимитов; Chat API — до 20 запросов/мин и 1000 вызовов/месяц на trial key. В этой версии доступен обычный текстовый ответ, MCP tool calling для Cohere пока не включён."
+        ),
+        ProviderPreset(
+            id = "novita",
+            name = "Novita AI · OpenAI-compatible",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.novita.ai/openai/v1",
+            model = "",
+            note = "OpenAI-compatible endpoint. Есть реферальные кредиты и модельные предложения, но бесплатный $0 model catalog не гарантирован; верифицируй текущий /models и цену до отправки."
         ),
         ProviderPreset(
             id = "openai",
