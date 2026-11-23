@@ -97,6 +97,30 @@ object ProviderPresetCatalog {
             note = "OpenAI-compatible endpoint. Есть реферальные кредиты и модельные предложения, но бесплатный $0 model catalog не гарантирован; верифицируй текущий /models и цену до отправки."
         ),
         ProviderPreset(
+            id = "sensenova",
+            name = "SenseNova · Public Beta",
+            protocol = "openai-compatible",
+            baseUrl = "https://token.sensenova.ai/v1",
+            model = "sensenova-6.8-flash-lite",
+            note = "Открытая бета: 1 500 вызовов на модель за скользящее окно 5 часов для SenseNova 6.8 Flash-Lite и U1 Fast; U1 Fast не является обычной chat-моделью. Сверяй регион: Mainland China использует token.sensenova.cn, international — token.sensenova.ai."
+        ),
+        ProviderPreset(
+            id = "opencode-zen",
+            name = "OpenCode Zen · zero-priced models",
+            protocol = "openai-compatible",
+            baseUrl = "https://opencode.ai/zen/v1",
+            model = "",
+            note = "Есть модели с ценой $0 (Big Pickle, DeepSeek V4 Flash Free, Nemotron и др.), но это ограниченная по времени бесплатность. Для Zen требуется войти и добавить billing details; другие модели платные. Не использовать без согласованного ограничения расходов."
+        ),
+        ProviderPreset(
+            id = "pollinations",
+            name = "Pollinations · BYOP",
+            protocol = "openai-compatible",
+            baseUrl = "https://gen.pollinations.ai/v1",
+            model = "",
+            note = "OpenAI-compatible Chat Completions. Нужен пользовательский secret key (sk_) либо Pollinations Pay OAuth/PKCE. Запросы списывают баланс Quest/paid; квестовый баланс и гранты не гарантированы, paid-only модели тратят платный баланс. Установи key budget перед использованием."
+        ),
+        ProviderPreset(
             id = "openai",
             name = "OpenAI · Responses API",
             protocol = "openai-responses",
