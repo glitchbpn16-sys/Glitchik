@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                     providerPrompt = recognized.take(8_000)
                     clearAgentProposal()
                     if (
-                        providerProtocol.lowercase() in setOf("openai-compatible", "anthropic", "gemini") &&
+                        providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini") &&
                         tools.isNotEmpty() &&
                         mcpConnection.isConnected &&
                         !agentBusy &&
@@ -439,9 +439,9 @@ class MainActivity : ComponentActivity() {
 
                         HorizontalDivider()
                         Text("ИИ + подключённые MCP-инструменты", style = MaterialTheme.typography.titleLarge)
-                        Text("Режим MCP-инструментов поддерживает OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
+                        Text("Режим MCP-инструментов поддерживает OpenAI Responses, OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
                         Button(
-                            enabled = !agentBusy && !busy && providerProtocol.lowercase() in setOf("openai-compatible", "anthropic", "gemini") &&
+                            enabled = !agentBusy && !busy && providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini") &&
                                 providerPrompt.isNotBlank() && tools.isNotEmpty() && mcpConnection.isConnected,
                             onClick = {
                                 pendingAgentProposal = null
