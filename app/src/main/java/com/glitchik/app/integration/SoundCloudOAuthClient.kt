@@ -135,6 +135,29 @@ class SoundCloudOAuthClient(context: Context, gatewayUrl: String) {
         tracks.values.toList()
     }
 
+    suspend fun getRelatedTracks(trackUrn: String, limit: Int = 20): List<SoundCloudSavedTrack> =
+        withContext(Dispatchers.IO) {
+            requireValidTrackUrn(trackUrn)
+            var token = requireFreshToken()
+            val url = "$baseUrl/api/soundcloud/tracks/" + Uri.encode(trackUrn) +
+                "/related?limit=" + limit.coerceIn(1, 50)
+            val response = try {
+                getJson(url, token.accessToken)
+            } catch (error: SoundCloudHttpException) {
+                if (error.statusCode != 401) throw error
+                token = refreshToken(token)
+                getJson(url, token.accessToken)
+            }
+            val collection = response.optJSONArray("items") ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until collection.length()) {
+                    val item = collection.optJSONObject(index) ?: continue
+                    val track = parseTrack(item) ?: continue
+                    if (track.playable && track.id != trackUrn) add(track)
+                }
+            }
+        }
+
     suspend fun resolveStream(trackUrn: String): SoundCloudResolvedStream = withContext(Dispatchers.IO) {
         requireValidTrackUrn(trackUrn)
         var token = requireFreshToken()
