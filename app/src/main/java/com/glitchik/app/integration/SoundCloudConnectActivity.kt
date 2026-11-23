@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,8 +28,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,8 +43,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.io.File
-import java.util.Locale
 
 private data class SoundCloudScreenState(
     val busy: Boolean = false,
@@ -315,13 +310,11 @@ class SoundCloudConnectActivity : ComponentActivity() {
             runCatching { oauthClient.downloadEndpoint(track.id) }
                 .onSuccess { (url, accessToken) ->
                     runCatching {
-                        val safeName = sanitizeFileName(track.artist + " - " + track.title) + ".audio"
                         val request = DownloadManager.Request(Uri.parse(url))
                             .addRequestHeader("Authorization", "Bearer " + accessToken)
                             .setTitle(track.title)
                             .setDescription("SoundCloud · " + track.artist)
                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                            .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, safeName)
                         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                         manager.enqueue(request)
                     }.onSuccess {
@@ -354,12 +347,6 @@ class SoundCloudConnectActivity : ComponentActivity() {
             )
         }
     }
-
-    private fun sanitizeFileName(value: String): String =
-        value.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_")
-            .trim()
-            .take(100)
-            .ifBlank { "soundcloud-track" }
 
     companion object {
         const val EXTRA_GATEWAY_URL = "com.glitchik.app.extra.SOUNDCLOUD_GATEWAY_URL"
