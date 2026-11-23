@@ -197,6 +197,13 @@ private data class GlitchPalette(
     val nav: Color
 )
 
+private enum class MiniPlayerPlacement(val title: String, val description: String) {
+    TOP("Сверху", "Под шапкой приложения"),
+    BOTTOM("Снизу", "Над нижней навигацией"),
+    LEFT("Слева", "Узкая боковая панель"),
+    RIGHT("Справа", "Узкая боковая панель")
+}
+
 private fun paletteFromScheme(scheme: androidx.compose.material3.ColorScheme) = GlitchPalette(
     backgroundTop = scheme.surfaceVariant,
     backgroundBottom = scheme.background,
@@ -275,39 +282,6 @@ private enum class VisualPreset(
 
 private fun paletteFor(preset: VisualPreset): GlitchPalette = preset.palette
 
-private fun applyDesignTokens(
-    base: GlitchPalette,
-    accent: AccentChoice,
-    surfaceTreatment: SurfaceTreatment
-): GlitchPalette {
-    val surfaces = when (surfaceTreatment) {
-        SurfaceTreatment.GLASS -> Triple(
-            Color.White.copy(alpha = 0.075f),
-            Color.White.copy(alpha = 0.15f),
-            Color.White.copy(alpha = 0.23f)
-        )
-        SurfaceTreatment.SOFT -> Triple(
-            base.surfaceStrong.copy(alpha = 0.62f),
-            base.surfaceStrong.copy(alpha = 0.84f),
-            base.border.copy(alpha = 0.65f)
-        )
-        SurfaceTreatment.SOLID -> Triple(
-            base.surfaceStrong.copy(alpha = 0.96f),
-            base.surfaceStrong,
-            base.border.copy(alpha = 0.95f)
-        )
-    }
-    return base.copy(
-        primary = accent.primary,
-        secondary = accent.secondary,
-        surface = surfaces.first,
-        surfaceStrong = surfaces.second,
-        border = surfaces.third,
-        coverStart = accent.primary.copy(alpha = 0.82f),
-        coverMiddle = accent.secondary.copy(alpha = 0.72f)
-    )
-}
-
 private enum class AppTab(val title: String) {
     HOME("Главная"),
     NOW_PLAYING("Сейчас играет"),
@@ -341,8 +315,6 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { refreshEqualizerUiState() }
     }
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
-    private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
-    private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
@@ -379,12 +351,6 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
         youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
-        accentChoiceState.value = AccentChoice.entries.firstOrNull {
-            it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
-        } ?: AccentChoice.ROSE
-        surfaceTreatmentState.value = SurfaceTreatment.entries.firstOrNull {
-            it.name == prefs.getString("surface_treatment", SurfaceTreatment.SOFT.name)
-        } ?: SurfaceTreatment.SOFT
         miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
             it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
         } ?: MiniPlayerPlacement.BOTTOM
@@ -400,12 +366,8 @@ class MainActivity : ComponentActivity() {
                 youtubeApiKey = youtubeApiKeyState.value,
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
                 visualPreset = visualPresetState.value,
-                accentChoice = accentChoiceState.value,
-                surfaceTreatment = surfaceTreatmentState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
                 onVisualPresetChange = ::saveVisualPreset,
-                onAccentChoiceChange = ::saveAccentChoice,
-                onSurfaceTreatmentChange = ::saveSurfaceTreatment,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onSaveOnlineSettings = ::saveOnlineSettings,
@@ -491,18 +453,6 @@ class MainActivity : ComponentActivity() {
             .edit()
             .putString("visual_preset", preset.name)
             .apply()
-    }
-
-    private fun saveAccentChoice(choice: AccentChoice) {
-        accentChoiceState.value = choice
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit().putString("accent_choice", choice.name).apply()
-    }
-
-    private fun saveSurfaceTreatment(treatment: SurfaceTreatment) {
-        surfaceTreatmentState.value = treatment
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-            .edit().putString("surface_treatment", treatment.name).apply()
     }
 
     private fun saveMiniPlayerPlacement(placement: MiniPlayerPlacement) {
@@ -1138,12 +1088,8 @@ private fun GlitchikApp(
     soundCloudGatewayUrl: String,
     equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
-    accentChoice: AccentChoice,
-    surfaceTreatment: SurfaceTreatment,
     miniPlayerPlacement: MiniPlayerPlacement,
     onVisualPresetChange: (VisualPreset) -> Unit,
-    onAccentChoiceChange: (AccentChoice) -> Unit,
-    onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     onSaveOnlineSettings: (String, String) -> Unit,
@@ -1188,9 +1134,7 @@ private fun GlitchikApp(
             )
         } else base
     }
-    val colors = remember(baseColors, accentChoice, surfaceTreatment) {
-        applyDesignTokens(baseColors, accentChoice, surfaceTreatment)
-    }
+    val colors = baseColors
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     val launchSpotifyLibrary: () -> Unit = {
@@ -1465,8 +1409,6 @@ private fun GlitchikApp(
                         AppTab.SETTINGS -> SettingsScreen(
                             modifier = Modifier.weight(1f), colors = colors,
                             selectedPreset = visualPreset, onPresetSelected = onVisualPresetChange,
-                            accentChoice = accentChoice, onAccentChoiceSelected = onAccentChoiceChange,
-                            surfaceTreatment = surfaceTreatment, onSurfaceTreatmentSelected = onSurfaceTreatmentChange,
                             miniPlayerPlacement = miniPlayerPlacement,
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             youtubeApiKey = youtubeApiKey,
@@ -2902,10 +2844,6 @@ private fun SettingsScreen(
     colors: GlitchPalette,
     selectedPreset: VisualPreset,
     onPresetSelected: (VisualPreset) -> Unit,
-    accentChoice: AccentChoice,
-    onAccentChoiceSelected: (AccentChoice) -> Unit,
-    surfaceTreatment: SurfaceTreatment,
-    onSurfaceTreatmentSelected: (SurfaceTreatment) -> Unit,
     miniPlayerPlacement: MiniPlayerPlacement,
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
     youtubeApiKey: String,
@@ -2922,7 +2860,7 @@ private fun SettingsScreen(
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
-        Text("Собирай собственный стиль из независимых элементов", color = colors.muted, fontSize = 12.sp)
+        Text("Готовые Material 3 цветовые схемы из GPL-3.0 проектов", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
 
         GlitchPanel(
@@ -3035,38 +2973,6 @@ private fun SettingsScreen(
         }
 
         Spacer(Modifier.height(10.dp))
-        Text("Акцентный цвет", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(9.dp))
-        AccentChoice.entries.forEach { choice ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .clickable { onAccentChoiceSelected(choice) }
-                    .padding(vertical = 9.dp, horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(25.dp).clip(CircleShape).background(Brush.linearGradient(listOf(choice.primary, choice.secondary))))
-                Spacer(Modifier.width(11.dp))
-                Text(choice.title, color = colors.text, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                if (choice == accentChoice) Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Text("Материал поверхностей", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        SurfaceTreatment.entries.forEach { treatment ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                    .clickable { onSurfaceTreatmentSelected(treatment) }
-                    .padding(vertical = 10.dp, horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(treatment.title, color = colors.text, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                if (treatment == surfaceTreatment) Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
         Text("Положение мини-плеера", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text("Выбери, где панель управления будет находиться на главных экранах.", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(8.dp))
