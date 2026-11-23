@@ -1,3 +1,11 @@
+## 0.22.0
+- Integrated 22 theme presets and per-theme component corner radii; no mascot renderer is included.
+- Added the 22-theme design tokens as a portable JSON file.
+- Wired configured SoundCloud API gateway into public catalogue search and playable HLS stream resolution.
+- Added Spotify Connect pause, resume, previous, next and tap-to-play saved tracks.
+- Kept expiring provider streams out of the persisted local queue, listening library and local playlists.
+- Updated integration and third-party license documentation.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.
