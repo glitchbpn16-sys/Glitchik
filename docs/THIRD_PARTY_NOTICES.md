@@ -27,4 +27,4 @@
 
 Glitchik is distributed under GPL-3.0. Keep this notice and upstream license notices when redistributing builds. NewPipe Extractor is used for public catalogue lookup and provider-issued streams; it is not a login adapter.
 
-Provider restrictions remain in force: Spotify's official API does not expose raw audio files; YouTube and SoundCloud stream URLs are used only for in-app playback here, not offline downloading. The existing direct-file downloader remains available for HTTPS files the user is authorized to save.
+Provider restrictions remain in force: Spotify's official API does not expose raw audio files; YouTube extractor streams are playback-only. SoundCloud downloads are routed only through the official API when the track is explicitly marked `downloadable=true` and supplies a `download_url`. The direct-file downloader remains available for other HTTPS files the user is authorized to save.
