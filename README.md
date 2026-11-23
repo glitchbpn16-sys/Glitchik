@@ -185,3 +185,7 @@ This is an API integration, not a login to the user's consumer subscription acco
 - [Master project index](docs/MASTER_PROJECT_INDEX.md) — repositories, open PRs, AI/API catalogue, PC/Android remote access, editor options, ROM research, study/work status and remaining verification.
 - [Remote access options](docs/REMOTE_ACCESS.md)
 - [Video editing automation](docs/VIDEO_EDITING_AUTOMATION.md)
+
+## AI API catalogue
+
+- [LLM API catalogue](docs/LLM_API_CATALOG.md) — free tiers, trials, paid APIs, BYOP services, directory indexes, provider protocols and cost/privacy guardrails.
