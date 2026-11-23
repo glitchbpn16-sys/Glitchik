@@ -152,17 +152,15 @@ class ProviderClient {
             "Аргументы инструмента пустые или превышают 16 КБ."
         }
         JSONObject(arguments)
-        val preservedCall = JSONObject()
-            .put("type", "function_call")
-            .put("call_id", callId)
-            .put("name", name)
-            .put("arguments", arguments)
+        // Preserve the complete Responses output, including reasoning items
+        // that some reasoning models require when replaying a function call.
+        val preservedOutput = JSONObject().put("output", output).toString()
         ProviderAgentResult(
             proposal = ProviderToolProposal(
                 toolName = name,
                 argumentsJson = arguments,
                 toolCallId = callId,
-                assistantMessageJson = preservedCall.toString(),
+                assistantMessageJson = preservedOutput,
                 description = selected.description,
                 inputSchema = selected.inputSchema
             )
@@ -190,19 +188,30 @@ class ProviderClient {
         require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
             "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
         }
-        val functionCall = JSONObject(proposal.assistantMessageJson)
-        require(functionCall.optString("type") == "function_call")
-        require(functionCall.optString("call_id") == proposal.toolCallId)
-
+        val preservedOutput = JSONObject(proposal.assistantMessageJson)
+            .optJSONArray("output")
+            ?: error("Не удалось восстановить полный ответ OpenAI Responses.")
+        var matchingCall = false
         val input = JSONArray()
             .put(JSONObject().put("role", "user").put("content", prompt))
-            .put(functionCall)
-            .put(
-                JSONObject()
-                    .put("type", "function_call_output")
-                    .put("call_id", proposal.toolCallId)
-                    .put("output", toolOutput)
-            )
+        for (index in 0 until preservedOutput.length()) {
+            val item = preservedOutput.optJSONObject(index) ?: continue
+            if (
+                item.optString("type") == "function_call" &&
+                item.optString("call_id") == proposal.toolCallId &&
+                item.optString("name") == proposal.toolName
+            ) {
+                matchingCall = true
+            }
+            input.put(item)
+        }
+        require(matchingCall) { "В сохранённом ответе отсутствует ожидаемый function_call." }
+        input.put(
+            JSONObject()
+                .put("type", "function_call_output")
+                .put("call_id", proposal.toolCallId)
+                .put("output", toolOutput)
+        )
         val payload = JSONObject()
             .put("model", model)
             .put(
