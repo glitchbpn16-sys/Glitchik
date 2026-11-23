@@ -1,4 +1,13 @@
 ## 0.22.0
+- Integrated 22 design presets and per-theme component corner radii; removed the old mascot renderer.
+- Added portable 22-theme design tokens in JSON.
+- Routed configured SoundCloud gateway for public search and official HLS stream resolution.
+- Added SoundCloud OAuth 2.1 + PKCE, encrypted Android Keystore tokens, paginated personal liked tracks and custom-scheme callback.
+- Added in-app SoundCloud Media3 playback and official creator-authorized downloads checked by `downloadable=true` and `download_url`.
+- Added Spotify Connect pause, resume, previous, next and tap-to-play saved tracks.
+- Kept expiring provider streams out of local playback queue, library and playlists.
+- Updated integration and third-party licensing documentation.
+
 - Integrated 22 theme presets and per-theme component corner radii; no mascot renderer is included.
 - Added the 22-theme design tokens as a portable JSON file.
 - Wired configured SoundCloud API gateway into public catalogue search and playable HLS stream resolution.
