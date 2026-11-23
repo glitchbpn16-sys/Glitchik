@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * NewPipe Extractor adapter for public catalogue metadata and provider-returned audio streams.
  *
  * This is a third-party extractor, not an authorization client. Spotify remains on its
- * official OAuth/Web API + App Remote path. Provider stream URLs are short-lived and are
+ * official OAuth/Web API + Spotify Connect path. Provider stream URLs are short-lived and are
  * never persisted. Saving a service stream as a file is intentionally not inferred from
  * streamability; only sources that explicitly expose a download permission may be saved.
  */
