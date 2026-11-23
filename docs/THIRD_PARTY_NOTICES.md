@@ -20,16 +20,11 @@
 - Reused material: floating Material 3 title/action bar, tonal icon buttons, grouped cards with connected rounded-corner geometry and Material 3 typography.
 - No Metrolist logos, trademarks or artwork are included.
 
-## Music.axs (PGAxis MusicPlayer)
+## Project design system
 
-- Project: https://github.com/PGAxis/MusicPlayer
-- License: GNU General Public License v3.0 (GPL-3.0)
-- Adapted source files:
-  - `app/src/main/java/com/glitchik/app/theme/MusicAxsColors.kt`
-  - `app/src/main/java/com/glitchik/app/theme/MusicAxsColorSchemes.kt`
-- Reused material: source color tokens and Material 3 color schemes (Cyan, Grayscale, Ember, Aether, Phosphor, Chalk, Soleil, Bordo, Void).
-- No Music.axs logo or proprietary assets are included.
+- `DesignPresets22.kt` and `design-system/tokens.json` are project-owned theme presets and tokens, not copied third-party artwork.
+- 22 palettes, surface families and per-theme component corner-radius tokens are shipped in the app.
 
-Glitchik is distributed under GPL-3.0. Keep this notice and the upstream license notices when redistributing builds. NewPipe Extractor is used for public catalogue lookup and provider-issued streams; it is not a login adapter.
+Glitchik is distributed under GPL-3.0. Keep this notice and upstream license notices when redistributing builds. NewPipe Extractor is used for public catalogue lookup and provider-issued streams; it is not a login adapter.
 
 Provider restrictions remain in force: Spotify's official API does not expose raw audio files; YouTube and SoundCloud stream URLs are used only for in-app playback here, not offline downloading. The existing direct-file downloader remains available for HTTPS files the user is authorized to save.
