@@ -41,7 +41,7 @@
 
 ### Подключено в коде Glitch Agent Connect
 
-Профили: OpenRouter Free, Google Gemini, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible, custom OpenAI-compatible.
+Профили: OpenRouter Free, Google Gemini, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, SenseNova Public Beta, OpenCode Zen, Pollinations BYOP, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible, custom OpenAI-compatible. Puter.js описан в каталоге, но не подключён к native Android-клиенту.
 
 Протоколы:
 - OpenAI Responses — текст и один MCP function proposal за ход, при поддержке модели.
@@ -65,6 +65,10 @@
 | [Mistral](https://docs.mistral.ai/admin/billing-usage/usage-limits) | Free mode для Vibe/Studio/чат-инструментов | Free mode не включает Developer API; API требует billing activation |
 | [Hugging Face](https://huggingface.co/docs/inference-providers/pricing) | Кредиты зависят от версии условий/аккаунта | Официальные страницы расходятся: не считать включённый баланс гарантированным |
 | [Novita AI](https://api.novita.ai/openai/v1) | Встречаются referral credits и отдельные $0 catalog listings | Не постоянный бесплатный тариф; модель и цену нужно проверить до вызова |
+| [SenseNova Public Beta](https://www.sensenova.ai/token-plan) | 1 500 calls per model / rolling 5-hour window for selected beta models | Regional key/endpoint must match; beta quota may change |
+| [OpenCode Zen](https://dev.opencode.ai/docs/zen) | Some temporary $0 models | Setup asks for billing details; other models are billable |
+| [Pollinations](https://gen.pollinations.ai/docs) | Quest credits may be available through tasks/grants | Calls consume user Quest/paid balance; no guaranteed free quota |
+| [Puter.js](https://docs.puter.com/user-pays-model/) | Per-user monthly allowance | User-Pays JS SDK, not native REST API; overages may be paid |
 
 ### Считать платными, пока dashboard явно не докажет обратное
 
@@ -139,6 +143,8 @@ Redmi Note 12 4G NFC Topaz 8/256, Android 15 / HyperOS 2. Приоритеты: 
 - Обсуждались Samsung Galaxy A54, S21/S21 FE, A52s; сравнение и прошивки требуют текущей проверки модели/региона/bootloader.
 
 ## 6. Учёба и работа
+
+Подробный ежедневный учебный план, FIPI ссылки, безопасные услуги и юридические ограничения: [LEARNING_AND_WORK.md](LEARNING_AND_WORK.md).
 
 - Официальные материалы ОГЭ-2027: [ФИПИ — демоверсии, спецификации и кодификаторы](https://fipi.ru/oge/demoversii-specifikacii-kodifikatory). Использовать документы 2027 года, а не старые демоверсии.
 - Сохранённый ритм занятий: около 30 минут в день; короткий урок + маленькая проверка. Ротация: пн — математика; вт — русский; ср — естествознание; чт — история/география/обществознание; пт — математика/информатика; сб — профессии. Английский начинается с нуля; математика частично освоена. Реальный учебный план должен учитывать адаптированную программу школы и фактические результаты теста.
