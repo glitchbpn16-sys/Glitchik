@@ -1165,6 +1165,15 @@ private fun GlitchikApp(
             Intent(context, com.glitchik.app.integration.SpotifyConnectActivity::class.java)
         )
     }
+    val launchSoundCloudLibrary: () -> Unit = {
+        context.startActivity(
+            Intent(context, com.glitchik.app.integration.SoundCloudConnectActivity::class.java)
+                .putExtra(
+                    com.glitchik.app.integration.SoundCloudConnectActivity.EXTRA_GATEWAY_URL,
+                    soundCloudGatewayUrl
+                )
+        )
+    }
 
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
     var isShuffle by remember(player) { mutableStateOf(player?.shuffleModeEnabled == true) }
@@ -1442,6 +1451,7 @@ private fun GlitchikApp(
                             soundCloudGatewayUrl = soundCloudGatewayUrl,
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
+                            onOpenSoundCloud = launchSoundCloudLibrary,
                             onDownloadUrl = onDownloadUrl
                         )
                     }
@@ -2886,6 +2896,7 @@ private fun SettingsScreen(
     soundCloudGatewayUrl: String,
     onSaveOnlineSettings: (String, String) -> Unit,
     onOpenSpotify: () -> Unit,
+    onOpenSoundCloud: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
@@ -2896,7 +2907,7 @@ private fun SettingsScreen(
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
-        Text("Готовые Material 3 цветовые схемы из GPL-3.0 проектов", color = colors.muted, fontSize = 12.sp)
+        Text("22 встроенные темы и подключение музыкальных источников", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
 
         GlitchPanel(
@@ -2926,6 +2937,31 @@ private fun SettingsScreen(
             Spacer(Modifier.height(4.dp))
             Text(
                 "Глитчик отправляет команду Spotify Connect; аудио остаётся в Spotify и не передаётся Media3.",
+                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
+        }
+
+        Spacer(Modifier.height(15.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = selectedPreset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Text("Подключение SoundCloud", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Официальный вход OAuth 2.1 + PKCE, личные лайки и разрешённые автором потоки. Client Secret остаётся на HTTPS gateway.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(11.dp))
+            OutlinedButton(onClick = onOpenSoundCloud, modifier = Modifier.fillMaxWidth()) {
+                Text("Подключить SoundCloud и открыть лайки")
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Для входа нужны собственные SoundCloud API credentials на сервере и зарегистрированный Redirect URI.",
                 color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
             )
         }
