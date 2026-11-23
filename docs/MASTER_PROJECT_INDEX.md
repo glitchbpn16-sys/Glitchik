@@ -115,13 +115,20 @@ Redmi Note 12 4G NFC Topaz 8/256, Android 15 / HyperOS 2. Приоритеты: 
 
 ### Найденные кандидаты (не проверены на Redmi)
 
-- One UI 8 DSU Android 16 — временный DSU image, не постоянная One UI ROM. В публикации был прямой файл [Pixeldrain](https://pixeldrain.com/u/DPj9hpif), но скачивание/прошивка не выполнялись.
-- HyperOS 4.0.5.0.XDQMIXM Global port (публикация 16.11.2026), base Redmi Note 17 Pro/Poco X8; автор заявляет NFC/biometrics fixes. Это порт, а не официальный релиз Xiaomi; тест на Topaz не подтверждён.
-- HyperStock 4.0.5.0 CN (публикация 10.11.2026), с root/decrypted/RW; повышенный риск для банковских приложений и NFC.
-- LineageOS 23.2 unofficial Android 16, AxionOS 2.8 Oneira Android 16, EvolutionX V12.3 Android 17 (без будущей поддержки), MikuNeXs 7.1 Android 17 — разный firmware для Topaz/Tapas.
-- One UI 9 полноценная постоянная ROM не подтверждена; найденная One UI 8 сборка была DSU.
+- **One UI 8 DSU / Android 16** — временный Dynamic System Update image, не постоянная One UI ROM. В публикации указан прямой [Pixeldrain-файл](https://pixeldrain.com/u/DPj9hpif), [скриншоты](https://t.me/ram1nss/203?single=) и [инструкция](https://t.me/ram1nprjkt/66218?single=). Скачивание и установка не выполнялись.
+- **HyperOS 4.0.5.0.XDQMIXM Global port** — публикация 16.11.2026, base Redmi Note 17 Pro/Poco X8; автор заявляет NFC/biometrics fixes. Гибридный порт, 64-bit only, prerooted, decrypted, RW system/product. Это не официальный релиз Xiaomi; root/RW особенно рискованны для NFC, банков и целостности системы. [Посты канала](https://t.me/s/RedmiNote12Indonesia_ch?q=%23tapas).
+- **HyperStock 4.0.5.0 CN** — публикация 10.11.2026; prerooted, decrypted, RW system/product, нужен дополнительный ZIP после основного ROM. Повышенный риск для банковских приложений и NFC. [Посты канала](https://t.me/s/RedmiNote12Indonesia_ch?q=%23port).
+- **HyperOS 4.0.5.0.XPCCNXM** — помечен каналом как Stable, релиз 25.10.2026, base Xiaomi 17; hybrid port. В публикации отдельно сказано, что после прошивки нужен recovery ZIP для Face Unlock. Метка Stable принадлежит публикации, а не официальной сертификации Xiaomi. [Канал](https://t.me/s/RedmiNote12Indonesia_ch).
+- **HyperOS 4.0.23.0 GL** — пост от 10.10.2026, помечен каналом Stable, base Xiaomi 18 Pro Max; сторонний порт, а не официальный OTA Xiaomi. [Посты HyperOS](https://t.me/s/RedmiNote12Indonesia_ch?q=%23HyperOS).
+- **HyperOS 4.0.0.10.XPACNXM Beta** — публикация 15.08.2026, base Xiaomi 17 Ultra; порт/бета, не стабильный официальный firmware. [Канал](https://t.me/s/RedmiNote12Indonesia_ch).
+- **LineageOS 23.2 unofficial / Android 16** — публикации 27.09 и 13.10.2026; подписанная сборка. Firmware: x.206 для Topaz и x.207 для Tapas; KProfiles требуют kernel с соответствующей реализацией. [LineageOS-tag публикации](https://t.me/s/RedmiNote12Indonesia_ch?q=%23QPR2).
+- **AxionOS 2.8 Oneira unofficial / Android 16** — публикация 12.08.2026; отдельно указан firmware для Topaz/Tapas. Не считать сертифицированной или физически проверенной сборкой.
+- **EvolutionX V12.3 / Android 17** — найденная сборка 16.10.2026 обозначена maintainer как последняя; дальнейшая поддержка не планируется.
+- **MikuNeXs 7.1 / Android 17** — публикация 16.11.2026 помечена проектом как Official (это статус проекта/сборки, не официальный Xiaomi ROM). Firmware: 2.0.204.0.VMGMIXM для Topaz и 2.0.205.0.VMTMIXM для Tapas; в Tapas firmware включён в ZIP. [Канал с релизами](https://t.me/rn124gtapas).
+- **One UI 9** — полноценная постоянная ROM не подтверждена. Найденная One UI 8 сборка была DSU.
+- **PixelOS 17 / Pixel 18** — ранее найденный вариант PixelOS был без NFC; он не подходит под приоритет NFC/банкинга. Pixel 18 остаётся идеей, а не проверенной сборкой.
 
-Каждая сборка требует отдельной проверки codename Topaz/Tapas, firmware requirement, recovery, anti-rollback, NFC, banking, integrity, source hash и maintainer support. Ничего не прошивалось.
+Каждая сборка требует отдельной проверки точного codename Topaz/Tapas, firmware requirement, recovery, anti-rollback, NFC, банков, Play Integrity, source hash и maintainer support. Нельзя ориентироваться только на слово Stable или Official в названии Telegram-поста. Ничего не скачивалось и не прошивалось.
 
 ### ASUS / другие телефоны
 
