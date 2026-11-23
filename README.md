@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.21.0
+# Глитчик (Glitchik) — 0.22.0
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -12,18 +12,18 @@ Native Android music player, package `com.glitchik.app`.
 - Запрос аппаратного audio offload в Media3. Android использует его только для совместимых устройств и аудиоформатов; это не гарантирует одинаковую экономию батареи на всех телефонах.
 - Поиск публичных каталогов YouTube Music, YouTube и SoundCloud через NewPipe Extractor v0.27.1. Метаданные результатов отображаются в приложении.
 - Публичные аудиопотоки, которые extractor смог разрешить, передаются в Media3 и воспроизводятся внутри Глитчика. URL потоков временные и не сохраняются как локальные файлы.
-- Spotify OAuth Authorization Code + PKCE, профиль, Liked Songs metadata и команда запуска Spotify track URI на активном Spotify Connect-устройстве через официальный Web API. После добавления playback scope пользователю нужно повторно согласиться на разрешение управления воспроизведением.
+- Spotify OAuth Authorization Code + PKCE, профиль, Liked Songs metadata, запуск выбранной композиции и команды «назад / пауза / play / далее» через официальный Web API на активном Spotify Connect-устройстве. Аудио остаётся в Spotify.
 - Загрузка прямых HTTPS-ссылок на аудио- и видеофайлы через Android DownloadManager, с режимом «Только Wi-Fi».
 - Поддержка портретной и альбомной ориентации: нижняя навигация в портретном режиме, NavigationRail в альбомном. Мини-плеер можно размещать сверху, снизу или сбоку.
-- Темы Material 3: Material 3 Expressive с системной динамической палитрой и девять цветовых схем, адаптированных из GPL-3.0 Music.axs (Cyan, Grayscale, Ember, Aether, Phosphor, Chalk, Soleil, Bordo, Void).
+- 22 встроенных пресета оформления из `DesignPresets22.kt`: Liquid Glass, Material 3 Expressive, Neo Brutalism, Soft Minimal, Cyberpunk, Y2K, Neumorphism, Aurora, Oceanic, Sunset, Forest, Monochrome, Paper, Glassmorphism, Flat Design, Retro Arcade, Industrial, Pastel, High Contrast, Scandinavian, Holographic и Dashboard Pro. У каждого пресета собственная палитра и радиусы компонентов; маскот не включён.
 
 ## Реальные границы интеграций
 
 **YouTube / YouTube Music.** NewPipe Extractor используется для публичного поиска, метаданных и разрешения потоков для воспроизведения. Это не вход в Google-аккаунт и не синхронизация личной истории, подписок или рекомендаций. Обычные YouTube-видео открываются в официальном приложении или браузере.
 
-**SoundCloud.** Текущая интеграция NewPipe использует публичные каталоги и доступные потоки. Вход в личный SoundCloud-аккаунт и импорт приватной библиотеки пока не реализованы.
+**SoundCloud.** По умолчанию используются публичные каталоги NewPipe. Если в настройках задан HTTPS SoundCloud gateway с действительными серверными API credentials, поиск и разрешение разрешённого HLS-потока идут через официальный SoundCloud API. Это публичное приложение Client Credentials, а не вход в личный аккаунт; приватная библиотека и лайки не импортируются.
 
-**Spotify.** Вход, метаданные и запуск трека на активном Spotify Connect-устройстве выполняются через официальный OAuth/Web API. Для запуска требуется scope `user-modify-playback-state`, повторное согласие пользователя и активное устройство Spotify. Аудио, кэширование и системные медиасобытия остаются на стороне Spotify; Spotify Web API не выдаёт стороннему Android-плееру обычный аудиофайл или поток для Media3. Отдельные in-app кнопки паузы/перемотки/следующего трека и список Connect-устройств пока не реализованы. Для полноценного in-app control требуется отдельная реализация официального App Remote/remote playback и активное устройство Spotify.
+**Spotify.** Вход, профиль, Liked Songs, выбор треков и кнопки управления отправляют официальные Web API-команды на активное Spotify Connect-устройство. Для этого нужны Premium/активное устройство и scope `user-modify-playback-state`. Spotify остаётся аудиодвижком: Web API не предоставляет стороннему приложению raw-аудио для Media3.
 
 **Загрузки.** Extractor-потоки YouTube/SoundCloud и защищённые Spotify-потоки не сохраняются как файлы. Встроенный DownloadManager принимает прямые HTTPS-ссылки на отдельные файлы, которые пользователь вправе сохранить. Ссылки на страницы стриминговых сервисов не принимаются.
 
@@ -56,4 +56,5 @@ GitHub Actions собирает debug APK при push в ветки `integration
 - `app/src/main/java/com/glitchik/app/NewPipeExtractorClient.kt` — NewPipe Extractor адаптер и HTTP downloader.
 - `app/src/main/java/com/glitchik/app/integration/SpotifyOAuthClient.kt` — официальный Spotify OAuth/Web API.
 - `app/src/main/java/com/glitchik/app/player/PlaybackService.kt` — Media3, MediaSession, audio offload и состояние очереди.
-- `app/src/main/java/com/glitchik/app/theme/` — GPL-3.0 палитры Music.axs.
+- `app/src/main/java/com/glitchik/app/DesignPresets22.kt` — 22 встроенных пресета палитры и геометрии.
+- `design-system/tokens.json` — переносимые токены оформления для Android и дизайн-инструментов.
