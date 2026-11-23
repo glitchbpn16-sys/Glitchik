@@ -22,6 +22,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,15 +33,62 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.glitchik.app.DesignVisualPreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+
+@androidx.compose.runtime.Composable
+private fun SpotifyGlitchikTheme(
+    preset: DesignVisualPreset,
+    content: @androidx.compose.runtime.Composable () -> Unit
+) {
+    val colors = preset.colors
+    val background = Color(colors.backgroundTop)
+    val foreground = Color(colors.text)
+    val scheme = if (background.luminance() > 0.5f) {
+        lightColorScheme(
+            primary = Color(colors.primary),
+            onPrimary = Color(colors.onPrimary),
+            secondary = Color(colors.secondary),
+            background = background,
+            surface = Color(colors.surfaceStrong),
+            surfaceVariant = Color(colors.surface),
+            onSurface = foreground,
+            onSurfaceVariant = Color(colors.muted),
+            outline = Color(colors.border)
+        )
+    } else {
+        darkColorScheme(
+            primary = Color(colors.primary),
+            onPrimary = Color(colors.onPrimary),
+            secondary = Color(colors.secondary),
+            background = background,
+            surface = Color(colors.surfaceStrong),
+            surfaceVariant = Color(colors.surface),
+            onSurface = foreground,
+            onSurfaceVariant = Color(colors.muted),
+            outline = Color(colors.border)
+        )
+    }
+    val radius = preset.radiusDp.dp
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(radius * 0.35f),
+        small = RoundedCornerShape(radius * 0.55f),
+        medium = RoundedCornerShape(radius),
+        large = RoundedCornerShape(radius * 1.15f),
+        extraLarge = RoundedCornerShape(radius * 1.3f)
+    )
+    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+}
 
 /**
  * Native Spotify account connection and saved-library metadata screen.
@@ -61,8 +111,12 @@ class SpotifyConnectActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val savedPresetName = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
+        val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
+            ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
         setContent {
-            MaterialTheme {
+            SpotifyGlitchikTheme(selectedPreset) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
