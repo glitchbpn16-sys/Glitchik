@@ -23,6 +23,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,11 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.glitchik.app.DesignVisualPreset
 import com.glitchik.app.player.PlaybackService
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -43,6 +49,50 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+
+@Composable
+private fun SoundCloudGlitchikTheme(
+    preset: DesignVisualPreset,
+    content: @Composable () -> Unit
+) {
+    val colors = preset.colors
+    val background = Color(colors.backgroundTop)
+    val foreground = Color(colors.text)
+    val scheme = if (background.luminance() > 0.5f) {
+        lightColorScheme(
+            primary = Color(colors.primary),
+            onPrimary = Color(colors.onPrimary),
+            secondary = Color(colors.secondary),
+            background = background,
+            surface = Color(colors.surfaceStrong),
+            surfaceVariant = Color(colors.surface),
+            onSurface = foreground,
+            onSurfaceVariant = Color(colors.muted),
+            outline = Color(colors.border)
+        )
+    } else {
+        darkColorScheme(
+            primary = Color(colors.primary),
+            onPrimary = Color(colors.onPrimary),
+            secondary = Color(colors.secondary),
+            background = background,
+            surface = Color(colors.surfaceStrong),
+            surfaceVariant = Color(colors.surface),
+            onSurface = foreground,
+            onSurfaceVariant = Color(colors.muted),
+            outline = Color(colors.border)
+        )
+    }
+    val radius = preset.radiusDp.dp
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(radius * 0.35f),
+        small = RoundedCornerShape(radius * 0.55f),
+        medium = RoundedCornerShape(radius),
+        large = RoundedCornerShape(radius * 1.15f),
+        extraLarge = RoundedCornerShape(radius * 1.3f)
+    )
+    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+}
 
 private data class SoundCloudScreenState(
     val busy: Boolean = false,
@@ -73,8 +123,12 @@ class SoundCloudConnectActivity : ComponentActivity() {
             oauthClient = SoundCloudOAuthClient(applicationContext, gatewayUrl)
         }
 
+        val savedPresetName = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
+        val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
+            ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
         setContent {
-            MaterialTheme {
+            SoundCloudGlitchikTheme(selectedPreset) {
                 SoundCloudLibraryScreen(
                     state = screenState.value,
                     onConnect = ::beginAuthorization,
@@ -120,10 +174,12 @@ class SoundCloudConnectActivity : ComponentActivity() {
         val future = MediaController.Builder(this, token).buildAsync()
         controllerFuture = future
         future.addListener({
-            if (!isFinishing && !isDestroyed) {
-                runCatching { future.get() }
-                    .onSuccess { mediaController = it }
-                    .onFailure { screenState.value = screenState.value.copy(status = "Медиасессия не подключилась: " + (it.message ?: "ошибка")) }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    runCatching { future.get() }
+                        .onSuccess { mediaController = it }
+                        .onFailure { screenState.value = screenState.value.copy(status = "Медиасессия не подключилась: " + (it.message ?: "ошибка")) }
+                }
             }
         }, MoreExecutors.directExecutor())
     }
@@ -342,9 +398,17 @@ class SoundCloudConnectActivity : ComponentActivity() {
         activityScope.launch {
             screenState.value = screenState.value.copy(busy = true, status = "Отключаю SoundCloud…")
             runCatching { oauthClient.disconnect() }
-            screenState.value = SoundCloudScreenState(
-                status = "SoundCloud отключён. Локальные аудиофайлы не затронуты."
-            )
+                .onSuccess {
+                    screenState.value = SoundCloudScreenState(
+                        status = "SoundCloud отключён; локальные токены удалены. Локальные аудиофайлы не затронуты."
+                    )
+                }
+                .onFailure { error ->
+                    screenState.value = SoundCloudScreenState(
+                        status = "Локальные токены удалены, но серверный отзыв доступа не подтверждён: " +
+                            (error.message ?: "ошибка gateway")
+                    )
+                }
         }
     }
 
