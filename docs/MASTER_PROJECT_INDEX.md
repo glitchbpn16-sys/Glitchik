@@ -125,17 +125,44 @@ Redmi Note 12 4G NFC Topaz 8/256, Android 15 / HyperOS 2. Приоритеты: 
 
 ### ASUS / другие телефоны
 
-- ASUS ZenFone 2 Laser ZE500KL, Android 5.0.2/API 21, Snapdragon 410/Adreno 306, 2 GB RAM/16 GB. В корне Glitchik есть [ASUS-ZE500KL.md](../blob/main/ASUS-ZE500KL.md) с приложениями/играми под API 21; в Library также есть расширенные HTML-пакеты 4–5 GB. Для старой системы нужна ARMv7/armeabi-v7a сборка и проверка подписи/минимального API.
+- ASUS ZenFone 2 Laser ZE500KL, Android 5.0.2/API 21, Snapdragon 410/Adreno 306, 2 GB RAM/16 GB. В корне Glitchik есть [ASUS-ZE500KL.md](https://github.com/glitchbpn16-sys/Glitchik/blob/main/ASUS-ZE500KL.md) с приложениями/играми под API 21; в Library также есть расширенные HTML-пакеты 4–5 GB. Для старой системы нужна ARMv7/armeabi-v7a сборка и проверка подписи/минимального API.
 - Huawei Nova Y61 и Realme C61: есть отдельные заметки о ремонте дисплеев, но ремонт/замена на текущем этапе не подтверждены.
 - Обсуждались Samsung Galaxy A54, S21/S21 FE, A52s; сравнение и прошивки требуют текущей проверки модели/региона/bootloader.
 
 ## 6. Учёба и работа
 
 - Официальные материалы ОГЭ-2027: [ФИПИ — демоверсии, спецификации и кодификаторы](https://fipi.ru/oge/demoversii-specifikacii-kodifikatory). Использовать документы 2027 года, а не старые демоверсии.
-- Сохранённый ритм занятий: около 30 минут в день; короткий урок + маленькая проверка. Реальный учебный план должен учитывать адаптированную программу школы и фактические результаты теста.
+- Сохранённый ритм занятий: около 30 минут в день; короткий урок + маленькая проверка. Ротация: пн — математика; вт — русский; ср — естествознание; чт — история/география/обществознание; пт — математика/информатика; сб — профессии. Английский начинается с нуля; математика частично освоена. Реальный учебный план должен учитывать адаптированную программу школы и фактические результаты теста.
 - Пользователь 16 лет. Некоторые фриланс-площадки и платёжные сервисы требуют 18+. Не регистрироваться с ложной датой рождения и не обходить проверку возраста. В России регистрация НПД до 18 лет возможна только при законных основаниях (например, письменное согласие законного представителя в предусмотренных законом случаях). Условия проверять по ФНС и конкретной платформе.
 - Реалистичные направления для портфолио: нарезка коротких роликов, субтитры/таймкоды, простые обложки, базовая настройка Android, каталогизация медиа. Для клиентов/оплаты нужен взрослый сопровождающий там, где того требует закон/платформа.
 - Канал YouTube не подключён в vidIQ (список каналов был пуст). Аналитика, аудит роликов и стратегия канала не сделаны; для этого нужен публичный URL канала.
+
+
+### Дополнительный список ПО, который ожидает отдельной проверки на HyperOS 2/ARM64
+
+Запрошенные приложения: ReVanced Manager, Metrolist, InterTune, InnerTune, Spotify, Resona, SoundCloud, Agora, GPT Mobile, ChatGPT, Gemini, Claude, Aurora Store, Droid-ify, F-Droid, Obtainium, Shizuku, Hail, App Manager и SD Maid SE.
+
+Официальные исходные страницы, где они однозначно определяются:
+- ReVanced Manager: https://github.com/ReVanced/revanced-manager
+- Metrolist: https://github.com/MetrolistGroup/Metrolist
+- InnerTune: https://github.com/z-huang/InnerTune
+- Shizuku: https://github.com/RikkaApps/Shizuku
+- Hail: https://github.com/aistra0528/Hail
+- Obtainium: https://github.com/ImranR98/Obtainium
+- Aurora Store: https://github.com/auroraoss/AuroraStore
+- Droid-ify: https://github.com/Droid-ify/client
+- F-Droid: https://f-droid.org/
+- App Manager: https://github.com/MuntashirAkon/AppManager
+- SD Maid SE: https://github.com/d4rken-org/sdmaid-se
+- ChatGPT: https://play.google.com/store/apps/details?id=com.openai.chatgpt
+- Gemini: https://play.google.com/store/apps/details?id=com.google.android.apps.bard
+- Claude: https://play.google.com/store/apps/details?id=com.anthropic.claude
+
+Для Resona, InterTune и Agora название неоднозначно: не привязывать их к случайному APK без исходной ссылки/разработчика. Ни один из перечисленных APK не устанавливался этим аудитом. Для модификаций сервисов отдельно проверять лицензию, подпись, возрастные условия и безопасность аккаунта.
+
+### PC для разработки и монтажа
+
+Сохранённая конфигурация Windows 11: Intel Pentium G6405, 4 GB DDR4, SSD около 230 GB. Это узкое место для Android Gradle builds, локальных больших LLM, 4K timeline и параллельной транскрибации. Приоритет — облачная сборка APK, один монтажный/export процесс одновременно, proxy/720p workflow и лёгкие редакторы. Облачные модели могут помочь с кодом, но приватные репозитории нельзя отправлять в free-tier API без проверки условий хранения данных.
 
 ## 7. Что реально проверено и что ещё не выполнено
 
