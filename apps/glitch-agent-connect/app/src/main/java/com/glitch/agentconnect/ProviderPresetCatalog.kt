@@ -73,6 +73,22 @@ object ProviderPresetCatalog {
             note = "OpenAI-compatible Chat Completions endpoint для routed open models. Free account имеет небольшое ограниченное ежемесячное количество кредитов; дополнительное использование оплачивается."
         ),
         ProviderPreset(
+            id = "nvidia-nim",
+            name = "NVIDIA NIM API Catalog",
+            protocol = "openai-compatible",
+            baseUrl = "https://integrate.api.nvidia.com/v1",
+            model = "",
+            note = "Free developer-preview endpoints для прототипирования с лимитами и переменной очередью. Chat Completions совместим с OpenAI. Модели и доступность проверяй на build.nvidia.com."
+        ),
+        ProviderPreset(
+            id = "cohere",
+            name = "Cohere Command API",
+            protocol = "cohere",
+            baseUrl = "https://api.cohere.com",
+            model = "command-a-plus-05-2026",
+            note = "Trial key бесплатный в пределах лимитов; Chat API — до 20 запросов/мин и 1000 вызовов/месяц на trial key. В этой версии доступен обычный текстовый ответ, MCP tool calling для Cohere пока не включён."
+        ),
+        ProviderPreset(
             id = "openai",
             name = "OpenAI · Responses API",
             protocol = "openai-responses",
