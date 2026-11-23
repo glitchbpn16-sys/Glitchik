@@ -550,24 +550,22 @@ class MainActivity : ComponentActivity() {
     private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
             CatalogSource.SPOTIFY -> {
-                val expectedTitle = normalizeTrackText(item.title)
-                val artistNames = item.creator.split(",").map(::normalizeTrackText).filter(String::isNotBlank)
-                val matchIndex = libraryState.value.indexOfFirst { local ->
-                    normalizeTrackText(local.title) == expectedTitle &&
-                        artistNames.any { artist ->
-                            val localArtist = normalizeTrackText(local.artist)
-                            localArtist == artist || localArtist.contains(artist) || artist.contains(localArtist)
-                        }
-                }
-                if (matchIndex >= 0) {
-                    playLibraryItem(matchIndex)
-                    Toast.makeText(this, "Найден локальный файл: ${item.title}", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(
-                        this,
-                        "Spotify вернул метаданные. Внутренний аудиопоток Spotify официальным Web API не предоставляется.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                onlineScope.launch {
+                    runCatching {
+                        spotifyOAuthClient.playTrack("spotify:track:${item.id}")
+                    }.onSuccess {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Запущено в Spotify на активном устройстве",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }.onFailure { error ->
+                        Toast.makeText(
+                            this@MainActivity,
+                            error.message ?: "Не удалось запустить трек в Spotify.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
             CatalogSource.YOUTUBE -> {
@@ -2619,7 +2617,7 @@ private fun CatalogResultCard(
                 ) {
                     Text(
                         when (item.source) {
-                            CatalogSource.SPOTIFY -> "Локальный файл"
+                            CatalogSource.SPOTIFY -> "Играть в Spotify"
                             CatalogSource.YOUTUBE -> if (item.kind == CatalogItemKind.TRACK) "Играть" else "Смотреть"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
                         },
