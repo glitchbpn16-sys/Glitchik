@@ -530,9 +530,15 @@ class MainActivity : ComponentActivity() {
             }
 
             if (CatalogSource.SOUNDCLOUD in selectedSources) {
-                runCatching { NewPipeExtractorClient.searchSoundCloud(normalizedQuery) }
-                    .onSuccess { results.addAll(it) }
-                    .onFailure { soundCloudMessage = it.message ?: "SoundCloud extractor недоступен." }
+                val configuredGateway = soundCloudGatewayUrlState.value.trim()
+                runCatching {
+                    if (configuredGateway.isNotBlank()) {
+                        SoundCloudGatewayApi(configuredGateway).searchTracks(normalizedQuery)
+                    } else {
+                        NewPipeExtractorClient.searchSoundCloud(normalizedQuery)
+                    }
+                }.onSuccess { results.addAll(it) }
+                    .onFailure { soundCloudMessage = it.message ?: "SoundCloud search недоступен." }
             }
 
             onlineSearchState.value = OnlineSearchState(
@@ -587,7 +593,23 @@ class MainActivity : ComponentActivity() {
         }
 
         onlineScope.launch {
-            runCatching { NewPipeExtractorClient.resolveAudioStreams(item.permalinkUrl) }
+            runCatching {
+                val configuredGateway = soundCloudGatewayUrlState.value.trim()
+                if (item.source == CatalogSource.SOUNDCLOUD && configuredGateway.isNotBlank()) {
+                    val resolved = SoundCloudGatewayApi(configuredGateway).resolveStream(item.id)
+                    listOf(
+                        ExtractedAudioStream(
+                            url = resolved.url,
+                            mimeType = resolved.mimeType,
+                            format = "HLS",
+                            bitrate = 0,
+                            deliveryMethod = "HLS"
+                        )
+                    )
+                } else {
+                    NewPipeExtractorClient.resolveAudioStreams(item.permalinkUrl)
+                }
+            }
                 .onSuccess { streams ->
                     val selectedStream = streams.firstOrNull()
                     if (selectedStream == null) {
@@ -779,12 +801,17 @@ class MainActivity : ComponentActivity() {
                 artist = artist,
                 album = item.mediaMetadata.albumTitle?.toString(),
                 artworkUri = item.mediaMetadata.artworkUri,
-                sourceId = item.mediaId.takeIf { it.startsWith("soundcloud:") },
+                sourceId = item.mediaId.takeIf {
+                    it.startsWith("soundcloud:") || it.startsWith("extractor:")
+                },
                 playbackMimeType = item.localConfiguration?.mimeType
             )
         }
         queueState.value = restored
-        val restoredLocalTracks = restored.filterNot { it.sourceId?.startsWith("soundcloud:") == true }
+        val restoredLocalTracks = restored.filterNot {
+            it.sourceId?.startsWith("soundcloud:") == true ||
+                it.sourceId?.startsWith("extractor:") == true
+        }
         if (libraryState.value.isEmpty() && restoredLocalTracks.isNotEmpty()) {
             libraryState.value = restoredLocalTracks
         }
@@ -933,7 +960,10 @@ class MainActivity : ComponentActivity() {
     private fun createPlaylistFromQueue(rawName: String) {
         val name = rawName.trim().take(60)
         val tracks = queueState.value
-            .filterNot { it.sourceId?.startsWith("soundcloud:") == true }
+            .filterNot {
+                it.sourceId?.startsWith("soundcloud:") == true ||
+                    it.sourceId?.startsWith("extractor:") == true
+            }
             .distinctBy { it.uri.toString() }
         if (name.isBlank() || tracks.isEmpty()) {
             Toast.makeText(this, "Сначала добавь треки в очередь и укажи название", Toast.LENGTH_SHORT).show()
@@ -985,8 +1015,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addQueueToPlaylist(id: String) {
-        val queue = queueState.value
-        if (queue.isEmpty()) return
+        val queue = queueState.value.filterNot {
+            it.sourceId?.startsWith("soundcloud:") == true ||
+                it.sourceId?.startsWith("extractor:") == true
+        }
+        if (queue.isEmpty()) {
+            Toast.makeText(this, "В очереди нет локальных файлов для сохранения", Toast.LENGTH_SHORT).show()
+            return
+        }
         val playlist = playlistsState.value.firstOrNull { it.id == id } ?: return
         val additions = queue.map { track ->
             StoredPlaylistTrack(
