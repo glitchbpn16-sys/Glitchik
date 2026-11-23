@@ -139,4 +139,27 @@ class ProviderPresetCatalogTest {
         assertTrue(preset?.note?.contains("MCP tool calling") == true)
     }
 
+    @Test
+    fun novitaPresetUsesOpenAiCompatibleEndpoint() {
+        val preset = ProviderPresetCatalog.find("novita")
+        assertEquals("openai-compatible", preset?.protocol)
+        assertEquals("https://api.novita.ai/openai/v1", preset?.baseUrl)
+        assertTrue(preset?.note?.contains("not guaranteed") == true ||
+            preset?.note?.contains("Не считать") == true)
+    }
+
+    @Test
+    fun cloudflarePresetUsesCurrentFreePoolCandidateAndExplainsSharedQuota() {
+        val preset = ProviderPresetCatalog.find("cloudflare-workers-ai")
+        assertEquals("@cf/qwen/qwen3.8-27b", preset?.model)
+        assertTrue(preset?.note?.contains("10 000 Neurons") == true)
+    }
+
+    @Test
+    fun hugfacePresetDoesNotPromiseIncludedFreeCredits() {
+        val preset = ProviderPresetCatalog.find("huggingface")
+        assertTrue(preset?.note?.contains("Не считать надёжным бесплатным API") == true)
+    }
+
+
 }
