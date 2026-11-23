@@ -2115,9 +2115,9 @@ private fun PlayerScreen(
     onPickAudio: () -> Unit,
     onOpenSourceLink: (String) -> Unit,
 ) {
-    val isSoundCloudTrack = player?.currentMediaItem?.mediaId?.startsWith("soundcloud:") == true
+    val isSoundCloudTrack = player?.currentMediaItem?.mediaId?.let { it.startsWith("soundcloud:") || it.startsWith("extractor:SOUNDCLOUD:") } == true
     val soundCloudPermalink = player?.currentMediaItem
-        ?.takeIf { it.mediaId.startsWith("soundcloud:") }
+        ?.takeIf { it.mediaId.startsWith("soundcloud:") || it.mediaId.startsWith("extractor:SOUNDCLOUD:") }
         ?.mediaMetadata?.albumTitle?.toString()
         ?.takeIf { it.startsWith("https://soundcloud.com/") }
     val isExpressive = preset.expressive
@@ -3130,6 +3130,7 @@ private fun SettingsScreen(
 
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
+    val isLiquid = false
     val preview = listOf(preset.palette.coverStart, preset.palette.coverMiddle, preset.palette.coverEnd)
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.985f,

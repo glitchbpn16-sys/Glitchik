@@ -266,6 +266,7 @@ class PlaybackService : MediaSessionService() {
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
+        if (item.mediaId.startsWith("extractor:")) return
         val uri = item.localConfiguration?.uri ?: return
         historyStore.record(
             PlayedTrack(

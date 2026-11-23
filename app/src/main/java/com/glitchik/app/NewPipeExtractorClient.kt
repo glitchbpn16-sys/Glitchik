@@ -134,10 +134,10 @@ object NewPipeExtractorClient {
                         return@mapNotNull null
                     }
                     val format = stream.format
-                    val mimeType = when (stream.deliveryMethod) {
-                        DeliveryMethod.HLS -> MimeTypes.APPLICATION_M3U8
-                        DeliveryMethod.DASH -> "application/dash+xml"
-                        else -> format?.mimeType ?: "audio/*"
+                    val mimeType = if (stream.deliveryMethod == DeliveryMethod.HLS) {
+                        MimeTypes.APPLICATION_M3U8
+                    } else {
+                        format?.mimeType ?: "audio/*"
                     }
                     ExtractedAudioStream(
                         url = stream.content,
