@@ -11,6 +11,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -101,10 +102,19 @@ class PlaybackService : MediaSessionService() {
         equalizerSettings = EqualizerSettingsStore(applicationContext)
         equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
+        val audioOffloadPreferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
+            .setAudioOffloadMode(
+                TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+            )
+            .build()
+
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setAudioOffloadPreferences(audioOffloadPreferences)
+                    .build()
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)

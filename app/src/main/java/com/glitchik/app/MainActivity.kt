@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.widget.Toast
@@ -344,7 +343,6 @@ class MainActivity : ComponentActivity() {
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
-    private var mascotTts: TextToSpeech? = null
     private var libraryScanThread: Thread? = null
 
     private val requestAudioPermission = registerForActivityResult(
@@ -371,11 +369,6 @@ class MainActivity : ComponentActivity() {
         equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
         equalizerUiState.value = equalizerSettingsStore.readUiState()
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
-        mascotTts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                mascotTts?.language = Locale("ru", "RU")
-            }
-        }
         val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
@@ -433,7 +426,6 @@ class MainActivity : ComponentActivity() {
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
-                onMascotSpeak = ::speakMascot
             )
         }
     }
@@ -449,22 +441,8 @@ class MainActivity : ComponentActivity() {
         libraryScanThread?.interrupt()
         libraryScanThread = null
         onlineScope.cancel()
-        mascotTts?.stop()
-        mascotTts?.shutdown()
-        mascotTts = null
         equalizerSettingsStore.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         super.onDestroy()
-    }
-
-    private fun speakMascot() {
-        val tts = mascotTts
-        if (tts == null) {
-            Toast.makeText(this, "Голосовой движок Android ещё запускается", Toast.LENGTH_SHORT).show()
-            return
-        }
-        tts.setPitch(1.58f)
-        tts.setSpeechRate(1.02f)
-        tts.speak("Привет! Я Блобби! Давай включим что-нибудь классное!", TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting")
     }
 
     private fun openYoutubeSearch(query: String) {
@@ -1173,7 +1151,6 @@ private fun GlitchikApp(
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
-    onMascotSpeak: () -> Unit
 ) {
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
@@ -1383,7 +1360,6 @@ private fun GlitchikApp(
                             onOpenSearch = { selectedTab = AppTab.SEARCH },
                             onOpenLibrary = { selectedTab = AppTab.LIBRARY },
                             onOpenSpotify = launchSpotifyLibrary,
-                            onMascotSpeak = onMascotSpeak
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
@@ -1404,7 +1380,6 @@ private fun GlitchikApp(
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
                             onOpenSourceLink = onOpenProviderLink,
-                            onMascotSpeak = onMascotSpeak
                         )
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f),
@@ -1612,62 +1587,6 @@ private fun Header(
 }
 
 @Composable
-private fun BlobbyMascot(
-    size: androidx.compose.ui.unit.Dp,
-    onTap: () -> Unit = {}
-) {
-    val motion = rememberInfiniteTransition(label = "blobby-idle")
-    val bob by motion.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 2.0f,
-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
-        label = "blobby-bob"
-    )
-    val breathe by motion.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
-        label = "blobby-breathe"
-    )
-    Box(
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer { translationY = bob; scaleX = breathe; scaleY = breathe }
-            .clip(CircleShape)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFE6F3), Color(0xFFFFA7D0), Color(0xFFD96BA8), Color(0x887B477E)),
-                    center = Offset(0.31f, 0.22f),
-                    radius = size.value * 1.25f
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.58f), CircleShape)
-            .clickable(onClick = onTap),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            Modifier.align(Alignment.TopStart).padding(start = size * 0.19f, top = size * 0.14f)
-                .size(size * 0.24f).background(Color.White.copy(alpha = 0.62f), CircleShape)
-        )
-        Row(            modifier = Modifier.offset(y = size * 0.035f),
-            horizontalArrangement = Arrangement.spacedBy(size * 0.18f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
-        }
-        Box(
-            Modifier.offset(y = size * 0.17f).size(width = size * 0.16f, height = size * 0.075f)
-                .background(Color(0xFF8B385D), RoundedCornerShape(50))
-        )
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = size * 0.13f, bottom = size * 0.23f)
-                .size(size * 0.12f).background(Color.White.copy(alpha = 0.28f), CircleShape)
-        )
-    }
-}
-
-@Composable
 private fun TrackArtwork(track: TrackEntry, size: androidx.compose.ui.unit.Dp, colors: GlitchPalette) {
     Box(
         modifier = Modifier.size(size).clip(RoundedCornerShape(13.dp))
@@ -1750,14 +1669,22 @@ private fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSpotify: () -> Unit,
-    onMascotSpeak: () -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BlobbyMascot(size = 58.dp, onTap = onMascotSpeak)
+            Surface(
+                modifier = Modifier.size(58.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surfaceStrong,
+                border = BorderStroke(1.dp, colors.border)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.MusicNote, contentDescription = "Глитчик", tint = colors.primary, modifier = Modifier.size(30.dp))
+                }
+            }
             Spacer(Modifier.width(13.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("Главная", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -2138,7 +2065,6 @@ private fun PlayerScreen(
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
     onOpenSourceLink: (String) -> Unit,
-    onMascotSpeak: () -> Unit
 ) {
     val isSoundCloudTrack = player?.currentMediaItem?.mediaId?.startsWith("soundcloud:") == true
     val soundCloudPermalink = player?.currentMediaItem
@@ -2188,7 +2114,7 @@ private fun PlayerScreen(
                         )
                     }
                     if (artworkUri == null) {
-                        BlobbyMascot(size = if (isExpressive) 78.dp else 70.dp, onTap = onMascotSpeak)
+                        Icon(Icons.Filled.MusicNote, contentDescription = "Обложка отсутствует", tint = Color.White, modifier = Modifier.size(70.dp))
                     }
                     Surface(
                         modifier = Modifier.align(if (isExpressive) Alignment.TopStart else Alignment.TopEnd).padding(13.dp),
