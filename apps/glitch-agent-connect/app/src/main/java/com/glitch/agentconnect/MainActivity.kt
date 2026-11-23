@@ -339,7 +339,7 @@ class MainActivity : ComponentActivity() {
                             value = providerProtocol,
                             enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { providerProtocol = it.trim().lowercase().take(40); clearAgentProposal() },
-                            label = { Text("Protocol: openai-responses / openai-compatible / anthropic / gemini") },
+                            label = { Text("Protocol: openai-responses / openai-compatible / anthropic / cohere / gemini") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
@@ -444,7 +444,7 @@ class MainActivity : ComponentActivity() {
 
                         HorizontalDivider()
                         Text("ИИ + подключённые MCP-инструменты", style = MaterialTheme.typography.titleLarge)
-                        Text("Режим MCP-инструментов поддерживает OpenAI Responses, OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
+                        Text("Режим MCP-инструментов поддерживает OpenAI Responses, OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Cohere в этой версии доступен для обычных текстовых запросов без MCP-инструментов. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
                         Button(
                             enabled = !agentBusy && !busy && providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini") &&
                                 providerPrompt.isNotBlank() && tools.isNotEmpty() && mcpConnection.isConnected,
