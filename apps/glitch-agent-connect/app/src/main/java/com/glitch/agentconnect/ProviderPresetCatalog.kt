@@ -46,7 +46,7 @@ object ProviderPresetCatalog {
             protocol = "openai-compatible",
             baseUrl = "https://api.cloudflare.com/client/v4/accounts/REPLACE_WITH_ACCOUNT_ID/ai/v1",
             model = "@cf/qwen/qwen3.8-27b",
-            note = "OpenAI-compatible endpoint. Замени REPLACE_WITH_ACCOUNT_ID на ID аккаунта. Workers Free включает 10 000 Neurons/день на все модели вместе; Qwen 3.8 27B поддерживает function calling и vision, но расходует общий дневной лимит."
+            note = "OpenAI-compatible endpoint. Замени REPLACE_WITH_ACCOUNT_ID на ID аккаунта. Workers Free даёт 10 000 Neurons/день на все модели вместе; Qwen 3.8 27B поддерживает function calling и vision, но расходует общий дневной лимит. Сверяй цену выбранной модели до запроса."
         ),
         ProviderPreset(
             id = "deepseek",
@@ -62,7 +62,7 @@ object ProviderPresetCatalog {
             protocol = "openai-compatible",
             baseUrl = "https://api.mistral.ai/v1",
             model = "",
-            note = "Mistral Free mode покрывает чат/Studio/Vibe, но не API. API key и вызовы требуют включить биллинг и оплачиваются по токенам; не считать бесплатным API."
+            note = "Mistral Free mode покрывает чат/Studio/Vibe, но не Developer API. Официальная документация указывает, что API key и вызовы требуют включить биллинг и оплачиваются по токенам; не считать бесплатным API."
         ),
         ProviderPreset(
             id = "huggingface",
@@ -70,7 +70,7 @@ object ProviderPresetCatalog {
             protocol = "openai-compatible",
             baseUrl = "https://router.huggingface.co/v1",
             model = "",
-            note = "OpenAI-compatible Chat Completions endpoint. Не считать надёжным бесплатным API: актуальные тарифные страницы не гарантируют бесплатные кредиты; проверь каталог и биллинг до запроса."
+            note = "OpenAI-compatible Chat Completions endpoint. Версии официальной страницы тарифов расходятся по включённым кредитам; не рассчитывай на бесплатный баланс. Проверь текущую страницу Billing до вызова."
         ),
         ProviderPreset(
             id = "nvidia-nim",
