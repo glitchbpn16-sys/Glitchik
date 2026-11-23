@@ -50,7 +50,7 @@ MCP is a protocol, not a universal remote-control bypass. An application must ex
 4. Manually select `propose_trim`, review the JSON arguments and approve the tool call.
 5. Return to Jelly Bridge and accept or reject the proposed range. Export remains a manual action and writes to a new destination file.
 
-Glitch Agent Connect can send MCP tool definitions to an OpenAI Chat Completions-compatible provider, display one proposed tool call and require manual approval before execution; its result is then returned for one follow-up answer. Multi-step autonomous loops are not enabled. Anthropic, Gemini and OpenAI Responses currently have text-only calls. A closed third-party editor is not remotely controlled unless it exposes a supported API or intent; Jelly Bridge currently hands completed media to Android Sharesheet.
+Glitch Agent Connect can send MCP tool definitions to an OpenAI Chat Completions-compatible provider, display one proposed tool call and require manual approval before execution; its result is then returned for one follow-up answer. Multi-step autonomous loops are not enabled. OpenAI Responses, OpenAI Chat Completions-compatible, Anthropic and Gemini can each propose one function call, subject to model support and explicit in-app approval. A closed third-party editor is not remotely controlled unless it exposes a supported API or intent; Jelly Bridge currently hands completed media to Android Sharesheet.
 
 ## Energy policy
 
