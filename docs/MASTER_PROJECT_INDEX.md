@@ -37,6 +37,8 @@
 
 ## 2. AI/API каталог
 
+Подробный список free/no-card, beta/trial, paid, BYOP и model-directory ресурсов с официальными ссылками: [LLM_API_CATALOG.md](LLM_API_CATALOG.md). Каталог отдельно помечает OpenCode Zen как временный $0 плюс billing details, Pollinations как расход пользовательского баланса, Puter.js как User-Pays SDK, а FreeInference.dev как каталог моделей, не inference proxy.
+
 ### Подключено в коде Glitch Agent Connect
 
 Профили: OpenRouter Free, Google Gemini, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible, custom OpenAI-compatible.
