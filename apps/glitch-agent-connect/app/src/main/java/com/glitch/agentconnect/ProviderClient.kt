@@ -31,7 +31,7 @@ class ProviderClient {
         "anthropic", "gemini" -> NativeMcpToolClient().request(
             protocol.lowercase(), baseUrl, model, apiKey, prompt, tools
         )
-        else -> error("Вызовы MCP-инструментов поддерживаются для openai-compatible, anthropic и gemini.")
+        else -> error("Вызовы MCP-инструментов поддерживаются для openai-responses, openai-compatible, anthropic и gemini.")
     }
 
 
@@ -51,6 +51,7 @@ class ProviderClient {
         val normalized = baseUrl.trim().trimEnd('/')
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
+        require(host.isNotBlank()) { "Укажи корректный URL API с именем хоста." }
         val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
         require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
             "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
@@ -184,6 +185,7 @@ class ProviderClient {
         val normalized = baseUrl.trim().trimEnd('/')
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
+        require(host.isNotBlank()) { "Укажи корректный URL API с именем хоста." }
         val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
         require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
             "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
@@ -268,6 +270,7 @@ class ProviderClient {
         val normalized = baseUrl.trim().trimEnd('/')
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
+        require(host.isNotBlank()) { "Укажи корректный URL API с именем хоста." }
         val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
         require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
             "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
@@ -416,6 +419,7 @@ class ProviderClient {
         val normalized = baseUrl.trim().trimEnd('/')
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
+        require(host.isNotBlank()) { "Укажи корректный URL API с именем хоста." }
         val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
         require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
             "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
@@ -489,6 +493,7 @@ class ProviderClient {
         require(normalized.isNotBlank()) { "Сначала укажи Base URL провайдера." }
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
+        require(host.isNotBlank()) { "Укажи корректный URL API с именем хоста." }
         val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
         require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
             "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
@@ -579,6 +584,7 @@ class ProviderClient {
         val normalized = baseUrl.trim().trimEnd('/')
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
+        require(host.isNotBlank()) { "Укажи корректный URL API с именем хоста." }
         val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
         require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
             "Для удалённого API нужен HTTPS. HTTP разрешён только для localhost."
