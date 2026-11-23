@@ -616,6 +616,18 @@ class ProviderClient {
             val headers = mutableMapOf<String, String>()
 
             when (protocol.lowercase()) {
+                "cohere" -> {
+                    require(apiKey.isNotBlank()) { "Cohere требует собственный trial или production API key." }
+                    endpoint = normalized + "/v2/chat"
+                    headers[HttpHeaders.Authorization] = "Bearer " + apiKey
+                    headers["X-Client-Name"] = "Glitch Agent Connect"
+                    payload = JSONObject()
+                        .put("model", model)
+                        .put("messages", JSONArray()
+                            .put(JSONObject().put("role", "system").put("content", "Ты — полезный, точный и спокойный помощник. Не выдумывай факты; обозначай неопределённость."))
+                            .put(JSONObject().put("role", "user").put("content", prompt)))
+                        .put("max_tokens", 900)
+                }
                 "anthropic" -> {
                     require(apiKey.isNotBlank()) { "Anthropic требует собственный API key." }
                     endpoint = normalized + "/v1/messages"
@@ -682,7 +694,7 @@ class ProviderClient {
                         .put("max_tokens", 900)
                 }
                 else -> error(
-                                    "Неподдерживаемый протокол. Используй openai-responses, openai-compatible, anthropic или gemini."
+                                    "Неподдерживаемый протокол. Используй openai-responses, openai-compatible, anthropic, cohere или gemini."
                 )
             }
 
@@ -717,6 +729,21 @@ class ProviderClient {
                                         if (isNotEmpty()) append('\n')
                                         append(value)
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+                "cohere" -> {
+                    val blocks = json.optJSONObject("message")?.optJSONArray("content") ?: JSONArray()
+                    buildString {
+                        for (index in 0 until blocks.length()) {
+                            val block = blocks.optJSONObject(index) ?: continue
+                            if (block.optString("type") == "text") {
+                                val value = block.optString("text")
+                                if (value.isNotBlank()) {
+                                    if (isNotEmpty()) append('\n')
+                                    append(value)
                                 }
                             }
                         }
