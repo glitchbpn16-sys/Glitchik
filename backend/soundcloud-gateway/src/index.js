@@ -274,10 +274,20 @@ export default {
         }
         const safeTitle = String(track.title || "SoundCloud track")
           .replace(/[\\\\/:*?"<>|\\x00-\\x1f]/g, "_").slice(0, 100);
+        const contentType = upstream.headers.get("content-type") || "application/octet-stream";
+        const extension = contentType.includes("mpeg") ? ".mp3" :
+          contentType.includes("wav") ? ".wav" :
+          contentType.includes("flac") ? ".flac" :
+          contentType.includes("aac") ? ".aac" :
+          contentType.includes("ogg") ? ".ogg" :
+          contentType.includes("mp4") ? ".m4a" :
+          contentType.includes("webm") ? ".webm" : ".audio";
+        const contentDisposition = upstream.headers.get("content-disposition") ||
+          'attachment; filename="' + safeTitle + extension + '"';
         const headers = new Headers({
           "cache-control": "no-store",
-          "content-type": upstream.headers.get("content-type") || "application/octet-stream",
-          "content-disposition": 'attachment; filename="' + safeTitle + '"',
+          "content-type": contentType,
+          "content-disposition": contentDisposition,
           "x-content-type-options": "nosniff",
           ...corsHeaders()
         });
