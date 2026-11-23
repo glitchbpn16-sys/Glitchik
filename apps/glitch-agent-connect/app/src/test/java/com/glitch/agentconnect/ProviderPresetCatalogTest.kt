@@ -1,0 +1,101 @@
+package com.glitch.agentconnect
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ProviderPresetCatalogTest {
+    @Test
+    fun presetIdsAreUniqueAndUsableAsSecretAliases() {
+        val ids = ProviderPresetCatalog.presets.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        ids.forEach { id ->
+            assertTrue(id.matches(Regex("[a-zA-Z0-9_.-]{1,32}")))
+            assertTrue(("ai_" + id + "_model").length <= 64)
+        }
+    }
+
+    @Test
+    fun remotePresetsUseHttpsAndLocalPresetUsesLoopbackOnly() {
+        ProviderPresetCatalog.presets.filter { it.id != "local-ollama" }.forEach {
+            assertTrue(it.baseUrl.startsWith("https://"))
+        }
+        val local = ProviderPresetCatalog.find("local-ollama")
+        assertEquals("http://127.0.0.1:11434/v1", local?.baseUrl)
+    }
+
+    @Test
+    fun everyPresetUsesAProviderProtocolSupportedByTheClient() {
+        val supported = setOf("openai-responses", "openai-compatible", "anthropic", "gemini")
+        ProviderPresetCatalog.presets.forEach { assertTrue(it.protocol in supported) }
+    }
+
+    @Test
+    fun cloudProviderPresetsDoNotEmbedCredentials() {
+        ProviderPresetCatalog.presets.forEach {
+            assertFalse(it.baseUrl.contains("@"))
+            assertFalse(it.baseUrl.contains("api_key", ignoreCase = true))
+            assertFalse(it.baseUrl.contains("token=", ignoreCase = true))
+        }
+    }
+
+    private val providerClient = ProviderClient()
+    private val mcpTools = listOf(
+        McpToolInfo(
+            name = "list_launchable_apps",
+            description = "List apps that Android exposes in the launcher.",
+            inputSchema = """{"type":"object","properties":{}}"""
+        )
+    )
+
+    @Test
+    fun parsesOpenAiResponsesFunctionCallIntoApprovalProposal() {
+        val result = providerClient.parseOpenAiResponsesProposal(
+            """{
+              "output": [{
+                "type": "function_call",
+                "call_id": "call_test_1",
+                "name": "list_launchable_apps",
+                "arguments": "{}"
+              }]
+            }""",
+            mcpTools
+        )
+        assertEquals("list_launchable_apps", result.proposal?.toolName)
+        assertEquals("call_test_1", result.proposal?.toolCallId)
+        assertEquals("{}", result.proposal?.argumentsJson)
+    }
+
+    @Test
+    fun rejectsMultipleOpenAiResponsesFunctionCalls() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            providerClient.parseOpenAiResponsesProposal(
+                """{
+                  "output": [
+                    {"type":"function_call","call_id":"one","name":"list_launchable_apps","arguments":"{}"},
+                    {"type":"function_call","call_id":"two","name":"list_launchable_apps","arguments":"{}"}
+                  ]
+                }""",
+                mcpTools
+            )
+        }
+    }
+
+    @Test
+    fun rejectsUnknownOpenAiResponsesFunction() {
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            providerClient.parseOpenAiResponsesProposal(
+                """{
+                  "output": [{
+                    "type":"function_call",
+                    "call_id":"bad",
+                    "name":"erase_device",
+                    "arguments":"{}"
+                  }]
+                }""",
+                mcpTools
+            )
+        }
+    }
+}
