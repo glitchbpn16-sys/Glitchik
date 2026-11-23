@@ -1386,6 +1386,7 @@ private fun GlitchikApp(
                             onOpenSearch = { selectedTab = AppTab.SEARCH },
                             onOpenLibrary = { selectedTab = AppTab.LIBRARY },
                             onOpenSpotify = launchSpotifyLibrary,
+                            onOpenSoundCloud = launchSoundCloudLibrary,
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
@@ -1414,6 +1415,7 @@ private fun GlitchikApp(
                             state = onlineSearch,
                             onSearch = onSearchOnline,
                             onOpenSpotify = launchSpotifyLibrary,
+                            onOpenSoundCloud = launchSoundCloudLibrary,
                             onPlayItem = onPlayCatalogItem,
                             onOpenProviderLink = onOpenProviderLink
                         )
@@ -1743,6 +1745,7 @@ private fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSpotify: () -> Unit,
+    onOpenSoundCloud: () -> Unit,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -1807,8 +1810,8 @@ private fun HomeScreen(
                 MetrolistCardItem(
                     icon = Icons.Filled.MusicNote,
                     title = "SoundCloud",
-                    description = "Публичный каталог и доступные потоки внутри Глитчика",
-                    onClick = onOpenSearch
+                    description = "Вход, личные лайки и разрешённые автором загрузки",
+                    onClick = onOpenSoundCloud
                 )
             )
         )
@@ -2484,6 +2487,7 @@ private fun SearchScreen(
     state: OnlineSearchState,
     onSearch: (String, Set<CatalogSource>) -> Unit,
     onOpenSpotify: () -> Unit,
+    onOpenSoundCloud: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit
 ) {
@@ -2548,6 +2552,12 @@ private fun SearchScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(15.dp)
         ) { Text("Подключить или проверить Spotify") }
+
+        OutlinedButton(
+            onClick = onOpenSoundCloud,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(15.dp)
+        ) { Text("Подключить или проверить SoundCloud") }
 
         if (state.loading) {
             Text("Отправляю запросы к API…", color = colors.primary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
