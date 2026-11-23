@@ -29,7 +29,7 @@ object ProviderPresetCatalog {
             name = "Google Gemini API",
             protocol = "gemini",
             baseUrl = "https://generativelanguage.googleapis.com",
-            model = "gemini-3.8-flash",
+            model = "",
             note = "Есть бесплатный уровень для отдельных моделей. Google указывает, что данные бесплатного уровня могут использоваться для улучшения продуктов; не отправляй туда приватный код, секреты или личные данные."
         ),
         ProviderPreset(
@@ -37,7 +37,7 @@ object ProviderPresetCatalog {
             name = "Groq API",
             protocol = "openai-compatible",
             baseUrl = "https://api.groq.com/openai/v1",
-            model = "openai/gpt-oss-20b",
+            model = "",
             note = "OpenAI-compatible endpoint. Модели, квоты и цены различаются; проверь текущий план в Groq Console."
         ),
         ProviderPreset(
@@ -45,8 +45,32 @@ object ProviderPresetCatalog {
             name = "Cloudflare Workers AI",
             protocol = "openai-compatible",
             baseUrl = "https://api.cloudflare.com/client/v4/accounts/REPLACE_WITH_ACCOUNT_ID/ai/v1",
-            model = "@cf/meta/llama-3.1-8b-instruct",
+            model = "",
             note = "OpenAI-compatible endpoint. Замени REPLACE_WITH_ACCOUNT_ID на ID аккаунта. Бесплатная квота измеряется в Neurons; часть моделей требует платного плана."
+        ),
+        ProviderPreset(
+            id = "deepseek",
+            name = "DeepSeek API",
+            protocol = "openai-responses",
+            baseUrl = "https://api.deepseek.com",
+            model = "deepseek-flash",
+            note = "Официальный OpenAI Responses endpoint с function calling и GET /models. API платный по токенам; deepseek-flash сейчас указан в каталоге моделей провайдера."
+        ),
+        ProviderPreset(
+            id = "mistral",
+            name = "Mistral API",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.mistral.ai/v1",
+            model = "",
+            note = "OpenAI-compatible Chat Completions endpoint. Model ID лучше получить кнопкой «Загрузить список моделей». Не считать бесплатным без проверки тарифа."
+        ),
+        ProviderPreset(
+            id = "huggingface",
+            name = "Hugging Face Inference Providers",
+            protocol = "openai-compatible",
+            baseUrl = "https://router.huggingface.co/v1",
+            model = "",
+            note = "OpenAI-compatible Chat Completions endpoint для routed open models. Free account имеет небольшое ограниченное ежемесячное количество кредитов; дополнительное использование оплачивается."
         ),
         ProviderPreset(
             id = "openai",
@@ -69,7 +93,7 @@ object ProviderPresetCatalog {
             name = "xAI · Grok API",
             protocol = "openai-compatible",
             baseUrl = "https://api.x.ai/v1",
-            model = "grok-4.7",
+            model = "",
             note = "OpenAI-compatible Chat Completions endpoint. Проверь доступность модели и стоимость в кабинете xAI; бесплатным API не считается."
         ),
         ProviderPreset(
