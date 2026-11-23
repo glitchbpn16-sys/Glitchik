@@ -95,8 +95,8 @@ private fun SpotifyGlitchikTheme(
  *
  * This Activity deliberately contains no WebView and no fake playback controls.
  * Search results are rendered in Glitchik's native Search tab. Spotify catalog
- * metadata is not an audio stream; native playback is only possible when a
- * matching local file exists.
+ * metadata is not an audio stream. Track selection and transport commands are
+ * sent to an active official Spotify Connect device; Spotify renders the audio.
  */
 class SpotifyConnectActivity : ComponentActivity() {
     private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -250,7 +250,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Spotify Web API возвращает названия, исполнителей, альбомы и обложки, но не аудиофайлы. Поиск Spotify доступен в общей вкладке «Поиск». Глитчик воспроизведёт совпадающий локальный файл, если он есть; защищённый поток Spotify не выдаётся в Media3.",
+                            "Spotify Web API возвращает метаданные, а не аудиофайлы. Выбор композиции и команды паузы/переключения отправляются на активное устройство Spotify Connect; звук воспроизводит Spotify, а не Media3.",
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
