@@ -195,145 +195,80 @@ private data class GlitchPalette(
     val nav: Color
 )
 
+private fun paletteFromScheme(scheme: androidx.compose.material3.ColorScheme) = GlitchPalette(
+    backgroundTop = scheme.surfaceVariant,
+    backgroundBottom = scheme.background,
+    surface = scheme.surfaceVariant.copy(alpha = 0.74f),
+    surfaceStrong = scheme.surface,
+    primary = scheme.primary,
+    onPrimary = scheme.onPrimary,
+    secondary = scheme.secondary,
+    text = scheme.onSurface,
+    muted = scheme.onSurfaceVariant,
+    border = scheme.outline,
+    coverStart = scheme.primaryContainer,
+    coverMiddle = scheme.secondaryContainer,
+    coverEnd = scheme.tertiaryContainer,
+    nav = scheme.surface
+)
+
 private enum class VisualPreset(
     val title: String,
     val description: String,
     val palette: GlitchPalette,
-    val liquid: Boolean = false,
     val expressive: Boolean = false
 ) {
-    LIQUID_GLASS("Liquid Glass", "Полупрозрачные слои и мягкое светопреломление", GlitchPalette(
-        Color(0xFF171A2A), Color(0xFF080A11), Color(0x18FFFFFF), Color(0x25FFFFFF),
-        Color(0xFFFF9BC5), Color(0xFF28131F), Color(0xFF9CE9DC), Color(0xFFF8F5FC),
-        Color(0xFFBEB9CB), Color(0x35FFFFFF), Color(0xFF794C79), Color(0xFF356C78),
-        Color(0xFF292D50), Color(0xD910121B)
-    ), liquid = true),
-    MATERIAL3_EXPRESSIVE("Material 3 Expressive", "Пружинящие переходы и выразительная геометрия", GlitchPalette(
-        Color(0xFF211A34), Color(0xFF100F1B), Color(0xFF29243B), Color(0xFF342C4B),
-        Color(0xFFD0BCFF), Color(0xFF2D1B4B), Color(0xFFB5E7C8), Color(0xFFF7F1FF),
-        Color(0xFFC4B9D8), Color(0xFF514568), Color(0xFF8058B5), Color(0xFF486C9C),
-        Color(0xFF3E8D83), Color(0xFF241F34)
-    ), expressive = true),
-    MATERIAL3_CLASSIC("Material 3 Classic", "Спокойные поверхности и сбалансированные формы", GlitchPalette(
-        Color(0xFF1A2028), Color(0xFF10151B), Color(0xFF252D36), Color(0xFF303A45),
-        Color(0xFFB5C9FF), Color(0xFF172B50), Color(0xFFB8E3D2), Color(0xFFF1F4FA),
-        Color(0xFFB9C3D0), Color(0xFF45515E), Color(0xFF496B9E), Color(0xFF3E8790),
-        Color(0xFF263D5E), Color(0xFF19212A)
-    )),
-    MATERIAL_YOU("Material You", "Динамичные тональные цвета и мягкие контрасты", GlitchPalette(
-        Color(0xFF202633), Color(0xFF121923), Color(0xFF2B3543), Color(0xFF374455),
-        Color(0xFFAFC6FF), Color(0xFF1A3156), Color(0xFF9EE6D0), Color(0xFFF0F5FF),
-        Color(0xFFB7C5D9), Color(0xFF4D6077), Color(0xFF5578B3), Color(0xFF378E9A),
-        Color(0xFF314F79), Color(0xFF202B38)
-    )),
-    AMOLED_NIGHT("AMOLED Night", "Чёрный фон и экономные тёмные поверхности", GlitchPalette(
-        Color(0xFF050505), Color(0xFF000000), Color(0xFF111111), Color(0xFF1A1A1A),
-        Color(0xFFB8F36B), Color(0xFF172300), Color(0xFF73DCC4), Color(0xFFF7F7F7),
-        Color(0xFFAAAAAA), Color(0xFF333333), Color(0xFF354C35), Color(0xFF245D5B),
-        Color(0xFF202A24), Color(0xFF050505)
-    )),
-    DEEP_SPACE("Deep Space", "Глубокий индиго и космические оттенки", GlitchPalette(
-        Color(0xFF17152F), Color(0xFF090A1B), Color(0xFF242343), Color(0xFF302E55),
-        Color(0xFFB8A9FF), Color(0xFF251B50), Color(0xFF80D9E8), Color(0xFFF4F1FF),
-        Color(0xFFBDB8DA), Color(0xFF4D4A79), Color(0xFF594A9A), Color(0xFF326C8A),
-        Color(0xFF352B67), Color(0xFF17162D)
-    )),
-    AURORA("Aurora", "Северное сияние в холодных зелёно-голубых тонах", GlitchPalette(
-        Color(0xFF10252B), Color(0xFF081519), Color(0xFF1A353A), Color(0xFF23454A),
-        Color(0xFF8AE5C7), Color(0xFF10382D), Color(0xFF8ACFE8), Color(0xFFE9FBF6),
-        Color(0xFFA9CFC7), Color(0xFF355D5A), Color(0xFF347C70), Color(0xFF327F9A),
-        Color(0xFF245D63), Color(0xFF10262A)
-    )),
-    NEON_PULSE("Neon Pulse", "Контрастные неоновые акценты на графитовом фоне", GlitchPalette(
-        Color(0xFF181322), Color(0xFF090811), Color(0xFF241B32), Color(0xFF30213F),
-        Color(0xFFFF61C7), Color(0xFF3A0730), Color(0xFF76F6EE), Color(0xFFFFF2FC),
-        Color(0xFFCAB4C9), Color(0xFF583451), Color(0xFF923B82), Color(0xFF176E79),
-        Color(0xFF3D2A64), Color(0xFF17101F)
-    )),
-    SOFT_PASTEL("Soft Pastel", "Светлые мягкие пастельные поверхности", GlitchPalette(
-        Color(0xFF34313A), Color(0xFF211F27), Color(0xFF45404B), Color(0xFF514B58),
-        Color(0xFFF0B9D5), Color(0xFF4A263A), Color(0xFFB6E3D8), Color(0xFFFFF4FA),
-        Color(0xFFD4C7D1), Color(0xFF706474), Color(0xFF94617C), Color(0xFF5C8C87),
-        Color(0xFF6D648A), Color(0xFF302B35)
-    )),
-    ROSE_QUARTZ("Rose Quartz", "Пудровые розовые оттенки и тёплая глубина", GlitchPalette(
-        Color(0xFF2E1B2A), Color(0xFF160E17), Color(0xFF3D2737), Color(0xFF4D3143),
-        Color(0xFFFFA9CB), Color(0xFF4A1B31), Color(0xFFE7B7C9), Color(0xFFFFF1F6),
-        Color(0xFFD5B6C6), Color(0xFF68465B), Color(0xFF9A5679), Color(0xFF87536E),
-        Color(0xFF5A324B), Color(0xFF2A1826)
-    )),
-    OCEANIC("Oceanic", "Морская глубина и бирюзовые акценты", GlitchPalette(
-        Color(0xFF102638), Color(0xFF07131F), Color(0xFF18364B), Color(0xFF20465D),
-        Color(0xFF72D7E8), Color(0xFF063441), Color(0xFF8ABEFF), Color(0xFFEAF8FF),
-        Color(0xFFA8C8D9), Color(0xFF34576B), Color(0xFF236A86), Color(0xFF2E91A2),
-        Color(0xFF264F78), Color(0xFF10283A)
-    )),
-    FOREST("Forest", "Хвойная зелень и спокойные природные оттенки", GlitchPalette(
-        Color(0xFF172820), Color(0xFF09160F), Color(0xFF23382B), Color(0xFF2C4736),
-        Color(0xFFA8D88D), Color(0xFF233C1D), Color(0xFF8DD6B3), Color(0xFFF0F8EE),
-        Color(0xFFB4C9B8), Color(0xFF405E49), Color(0xFF527D4E), Color(0xFF367D6C),
-        Color(0xFF315A40), Color(0xFF17271D)
-    )),
-    SUNSET("Sunset", "Градиент закатного неба и тёплые акценты", GlitchPalette(
-        Color(0xFF30202C), Color(0xFF160F19), Color(0xFF402A36), Color(0xFF503543),
-        Color(0xFFFFAE82), Color(0xFF4A251B), Color(0xFFFFD18A), Color(0xFFFFF4EA),
-        Color(0xFFD7B9B1), Color(0xFF765052), Color(0xFFB65C56), Color(0xFFCC8A54),
-        Color(0xFF70445C), Color(0xFF2E1D28)
-    )),
-    AMBER_GLOW("Amber Glow", "Тёплый янтарь и кофейные оттенки", GlitchPalette(
-        Color(0xFF2C2116), Color(0xFF140E08), Color(0xFF3B2C1D), Color(0xFF4A3723),
-        Color(0xFFFFC36E), Color(0xFF4B2E08), Color(0xFFE7A77B), Color(0xFFFFF5E8),
-        Color(0xFFD0B99A), Color(0xFF6A5132), Color(0xFF95652F), Color(0xFF9D5B35),
-        Color(0xFF614326), Color(0xFF2A1F14)
-    )),
-    MONOCHROME("Monochrome", "Нейтральная чёрно-белая система оформления", GlitchPalette(
-        Color(0xFF202020), Color(0xFF090909), Color(0xFF292929), Color(0xFF383838),
-        Color(0xFFE6E6E6), Color(0xFF202020), Color(0xFFA8A8A8), Color(0xFFF7F7F7),
-        Color(0xFFBDBDBD), Color(0xFF585858), Color(0xFF646464), Color(0xFF898989),
-        Color(0xFF444444), Color(0xFF171717)
-    )),
-    GRAPHITE("Graphite", "Матовый графит и стальные поверхности", GlitchPalette(
-        Color(0xFF22282E), Color(0xFF101519), Color(0xFF303941), Color(0xFF3C4750),
-        Color(0xFFB9D3E2), Color(0xFF20323D), Color(0xFF9ABDB9), Color(0xFFF0F4F6),
-        Color(0xFFBAC5CB), Color(0xFF56636B), Color(0xFF536C7A), Color(0xFF4C8580),
-        Color(0xFF344954), Color(0xFF20272D)
-    )),
-    LAVENDER("Lavender", "Лавандовые оттенки и мягкий фиолетовый контраст", GlitchPalette(
-        Color(0xFF241E32), Color(0xFF110E1B), Color(0xFF312842), Color(0xFF3D3351),
-        Color(0xFFD0B8FF), Color(0xFF392454), Color(0xFFA9D4F1), Color(0xFFF7F1FF),
-        Color(0xFFC8BBDD), Color(0xFF5A4A70), Color(0xFF795BA8), Color(0xFF557EAA),
-        Color(0xFF4A3A70), Color(0xFF211A2E)
-    )),
-    RETRO_PIXEL("Retro Pixel", "Ретро-аркадная палитра с пиксельными акцентами", GlitchPalette(
-        Color(0xFF17202D), Color(0xFF090E17), Color(0xFF202D3B), Color(0xFF2B3A49),
-        Color(0xFFB8F77A), Color(0xFF20350D), Color(0xFF73E2D0), Color(0xFFF1FFE9),
-        Color(0xFFB8CFAE), Color(0xFF526B51), Color(0xFF4F7F45), Color(0xFF31877C),
-        Color(0xFF31566B), Color(0xFF141E28)
-    )),
-    VINYL_ANALOG("Vinyl Analog", "Виниловая теплота и аналоговые оттенки", GlitchPalette(
-        Color(0xFF2B211B), Color(0xFF120E0B), Color(0xFF3B2D25), Color(0xFF4B382E),
-        Color(0xFFE5B77B), Color(0xFF473016), Color(0xFFD28A72), Color(0xFFFFF3E6),
-        Color(0xFFD1BBA7), Color(0xFF6C5142), Color(0xFF8E6243), Color(0xFF985C4C),
-        Color(0xFF5E4635), Color(0xFF2A201A)
-    )),
-    SOFT_CLAY("Soft Clay", "Мягкие округлые формы и глиняные оттенки", GlitchPalette(
-        Color(0xFF2C2522), Color(0xFF161110), Color(0xFF3C312D), Color(0xFF4B3B35),
-        Color(0xFFE8A98E), Color(0xFF4C2D21), Color(0xFFD8C18C), Color(0xFFFFF3EA),
-        Color(0xFFD2BEB2), Color(0xFF71564A), Color(0xFFA66550), Color(0xFF977A51),
-        Color(0xFF60463C), Color(0xFF2A211E)
-    )),
-    FROSTED_METAL("Frosted Metal", "Холодный металл и приглушённые стеклянные слои", GlitchPalette(
-        Color(0xFF1D2935), Color(0xFF0B121A), Color(0xFF293744), Color(0xFF354653),
-        Color(0xFFB9DCEB), Color(0xFF203644), Color(0xFF93C6C9), Color(0xFFF0F7FA),
-        Color(0xFFB7C7D0), Color(0xFF4F6571), Color(0xFF527A91), Color(0xFF48858A),
-        Color(0xFF354F62), Color(0xFF1A2731)
-    )),
-    HIGH_CONTRAST("High Contrast", "Максимальная читаемость и яркие акценты", GlitchPalette(
-        Color(0xFF101010), Color(0xFF000000), Color(0xFF1B1B1B), Color(0xFF292929),
-        Color(0xFFFFFF55), Color(0xFF242400), Color(0xFF65F5E5), Color(0xFFFFFFFF),
-        Color(0xFFD0D0D0), Color(0xFF777777), Color(0xFF6F6F32), Color(0xFF26756E),
-        Color(0xFF454545), Color(0xFF050505)
-    ))
+    MATERIAL3_EXPRESSIVE(
+        "Material 3 Expressive",
+        "Material You с динамической системной палитрой",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsCyanScheme),
+        expressive = true
+    ),
+    MUSIC_AXS_GRAYSCALE(
+        "Music.axs · Grayscale",
+        "Монохромная палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsGrayscaleScheme)
+    ),
+    MUSIC_AXS_CYAN(
+        "Music.axs · Cyan",
+        "Холодная сине-бирюзовая палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsCyanScheme)
+    ),
+    MUSIC_AXS_EMBER(
+        "Music.axs · Ember",
+        "Тёплая янтарная палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsEmberScheme)
+    ),
+    MUSIC_AXS_AETHER(
+        "Music.axs · Aether",
+        "Фиолетовая палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsAetherScheme)
+    ),
+    MUSIC_AXS_PHOSPHOR(
+        "Music.axs · Phosphor",
+        "Зелёная палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsPhosphorScheme)
+    ),
+    MUSIC_AXS_CHALK(
+        "Music.axs · Chalk",
+        "Светлая нейтральная палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsChalkScheme)
+    ),
+    MUSIC_AXS_SOLEIL(
+        "Music.axs · Soleil",
+        "Светлая солнечная палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsSoleilScheme)
+    ),
+    MUSIC_AXS_BORDO(
+        "Music.axs · Bordo",
+        "Бордовая палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsBordoScheme)
+    ),
+    MUSIC_AXS_VOID(
+        "Music.axs · Void",
+        "Тёмная бирюзово-чёрная палитра проекта Music.axs",
+        paletteFromScheme(com.glitchik.app.theme.MusicAxsVoidScheme)
+    )
 }
 
 private fun paletteFor(preset: VisualPreset): GlitchPalette = preset.palette
@@ -1243,7 +1178,7 @@ private fun GlitchikApp(
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (visualPreset.expressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpaper = dynamicDarkColorScheme(context)
             base.copy(
                 backgroundTop = wallpaper.surface,
@@ -1340,28 +1275,12 @@ private fun GlitchikApp(
         }
     }
 
-    GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+    GlitchikTheme(colors = colors, expressive = visualPreset.expressive) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(colors.backgroundTop, colors.backgroundBottom)))
         ) {
-            if (visualPreset == VisualPreset.LIQUID_GLASS) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
-                )
-                Box(
-                    Modifier.align(Alignment.BottomStart).offset(x = (-115).dp, y = 65.dp).size(280.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x4463458F), Color.Transparent)), CircleShape)
-                )
-            } else {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 105.dp, y = (-105).dp).size(260.dp)
-                        .background(Brush.radialGradient(listOf(Color(0x557653B4), Color.Transparent)), CircleShape)
-                )
-            }
-
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
@@ -1598,48 +1517,20 @@ private fun GlitchPanel(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     content: @Composable () -> Unit
 ) {
-    val isLiquid = preset == VisualPreset.LIQUID_GLASS
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(
-                if (isLiquid) {
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.15f),
-                            colors.surface.copy(alpha = 0.78f),
-                            Color(0xFF7C70A8).copy(alpha = 0.10f)
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
-                }
-            )
-            .border(1.dp, colors.border, shape),
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = colors.surfaceStrong,
+        border = BorderStroke(1.dp, colors.border),
+        tonalElevation = 1.dp
     ) {
-        if (isLiquid) {
-            // A restrained specular sheen creates a glass impression without an
-            // always-on blur pass, keeping the player lighter on battery.
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.62f), Color.Transparent)))
-                    .align(Alignment.TopCenter)
-            )
-            Box(
-                Modifier
-                    .fillMaxWidth(0.48f)
-                    .height(72.dp)
-                    .align(Alignment.TopEnd)
-                    .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
-            )
-        }
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(contentPadding)
-        ) { content() }
+        ) {
+            content()
+        }
     }
 }
 
@@ -2254,7 +2145,7 @@ private fun PlayerScreen(
         ?.takeIf { it.mediaId.startsWith("soundcloud:") }
         ?.mediaMetadata?.albumTitle?.toString()
         ?.takeIf { it.startsWith("https://soundcloud.com/") }
-    val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
+    val isExpressive = preset.expressive
     val playMotion = if (isExpressive) {
         MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     } else {
@@ -2477,7 +2368,7 @@ private fun MiniPlayerBar(
     onOpen: () -> Unit,
     onTogglePlay: () -> Unit
 ) {
-    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
+    val shape = if (preset.expressive) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = shape,
@@ -2631,7 +2522,7 @@ private fun SearchScreen(
             singleLine = true,
             placeholder = { Text("Название трека, исполнителя или видео") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            shape = RoundedCornerShape(if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) 22.dp else 18.dp),
+            shape = RoundedCornerShape(if (preset.expressive) 22.dp else 18.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = colors.text,
                 unfocusedTextColor = colors.text,
@@ -3264,7 +3155,6 @@ private fun SettingsScreen(
 
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
-    val isLiquid = preset.liquid
     val preview = listOf(preset.palette.coverStart, preset.palette.coverMiddle, preset.palette.coverEnd)
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.985f,
