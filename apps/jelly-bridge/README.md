@@ -29,7 +29,7 @@ Standalone Android video workflow app and local MCP server.
 6. Return to Jelly Bridge. Review the proposed range and press **Accept range** or **Reject**. Only after acceptance does the proposal clear and the export button become available.
 7. Start export manually and choose a new destination file. The original video is not modified.
 
-Glitch Agent Connect can now pass Jelly Bridge's MCP tool definitions to an OpenAI Chat Completions-compatible model, display one proposed call and require user approval before executing it. The result is returned to the model for one follow-up answer. Multi-step autonomous loops are disabled. Anthropic, Gemini and OpenAI Responses currently use text-only requests.
+Glitch Agent Connect can pass Jelly Bridge's MCP tool definitions to OpenAI Responses, OpenAI Chat Completions-compatible, Anthropic and Gemini models when the selected model supports function calling. The app displays one proposed call and requires user approval before execution; the result is returned for one follow-up answer. Multi-step autonomous loops are disabled.
 
 ## Build
 
