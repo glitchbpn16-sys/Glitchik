@@ -1,3 +1,5 @@
+# CI verification for the standalone Agent Connect and Jelly Bridge Android projects.
+# Trigger CI now that repository Actions are enabled.
 name: Agent Apps Android
 
 on:
@@ -33,11 +35,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - name: Install Android SDK 37
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          sdkmanager --channel=3 "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.7.0'

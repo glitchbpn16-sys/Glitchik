@@ -1,0 +1,3 @@
+<resources>
+    <string name="mcp_service_description">Keeps the user-enabled local MCP endpoint available while switching to an AI client.</string>
+</resources>
