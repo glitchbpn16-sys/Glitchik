@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                     providerPrompt = recognized.take(8_000)
                     clearAgentProposal()
                     if (
-                        providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini") &&
+                        providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini", "yandex-ai-studio") &&
                         tools.isNotEmpty() &&
                         mcpConnection.isConnected &&
                         !agentBusy &&
@@ -353,7 +353,7 @@ class MainActivity : ComponentActivity() {
                             value = model,
                             enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { model = it; clearAgentProposal() },
-                            label = { Text(if (providerProtocol.equals("yandex-ai-studio", true)) "Model URI: gpt://<folder-id>/yandexgpt/latest" else "Model ID") },
+                            label = { Text(if (providerProtocol.equals("yandex-ai-studio", true)) "Model URI: gpt://<folder-id>/yandexgpt-5.1" else "Model ID") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
@@ -445,9 +445,9 @@ class MainActivity : ComponentActivity() {
 
                         HorizontalDivider()
                         Text("ИИ + подключённые MCP-инструменты", style = MaterialTheme.typography.titleLarge)
-                        Text("Режим MCP-инструментов поддерживает OpenAI Responses, OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Cohere и Yandex AI Studio в этой версии доступны для обычных текстовых запросов без MCP-инструментов. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
+                        Text("Режим MCP-инструментов поддерживает OpenAI Responses, OpenAI-совместимые API (включая Yandex AI Studio), Anthropic Messages и Gemini function calling. Cohere в этой версии доступен только для обычных текстовых запросов. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
                         Button(
-                            enabled = !agentBusy && !busy && providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini") &&
+                            enabled = !agentBusy && !busy && providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini", "yandex-ai-studio") &&
                                 providerPrompt.isNotBlank() && tools.isNotEmpty() && mcpConnection.isConnected,
                             onClick = {
                                 pendingAgentProposal = null
