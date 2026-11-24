@@ -19,7 +19,7 @@
 - Документация API: https://yandex.cloud/ru/docs/overview/api
 - Авторизация API-ключом: https://yandex.cloud/ru/docs/iam/concepts/authorization/api-key
 - AI Studio поддерживает REST/gRPC API для генерации текста и embeddings. API key передаётся как `Authorization: Api-Key <key>`.
-- В Glitch Agent Connect PR #21 добавлен отдельный текстовый адаптер `yandex-ai-studio`: POST `https://ai.api.cloud.yandex.net/v1/chat/completions`, заголовок `Authorization: Api-Key <key>`, поле модели — URI вида `gpt://<folder-id>/yandexgpt/latest`. В этом профиле пока нет MCP tool calling и загрузки каталога моделей; пользователь вручную вводит Folder ID и Model URI.
+- В Glitch Agent Connect PR #21 добавлен отдельный адаптер `yandex-ai-studio`: POST `https://ai.api.cloud.yandex.net/v1/chat/completions`, заголовок `Authorization: Api-Key <key>`, Model URI вида `gpt://<folder-id>/yandexgpt-5.1` и автоматически извлекаемый `OpenAI-Project: <folder-id>`. Адаптер использует общий OpenAI-compatible MCP function calling: ИИ предлагает максимум один инструмент, приложение проверяет его наличие и показывает аргументы, а выполнение требует отдельного подтверждения владельца устройства. Каталог моделей пока вводится вручную; CI и реальный запрос из РФ ещё не подтверждены.
 - Для физических лиц Yandex Cloud указывает стартовый грант до 4 000 ₽ на 60 дней, но он начисляется только при привязке банковской карты во время создания платёжного аккаунта. Физлица начинают в режиме платного потребления; после исчерпания гранта или окончания срока возможны расходы по тарифу. Использовать только с контролем расходов и при соблюдении требований к возрасту/представителю. Не считать этот грант безусловным бесплатным API.
 
 ## 2. Дополнительные бесплатные/условно бесплатные источники
