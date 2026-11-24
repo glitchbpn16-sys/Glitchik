@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 class ProviderClient {
     suspend fun requestMcpTool(
@@ -510,6 +511,28 @@ class ProviderClient {
         }
     }
 
+
+    private suspend fun fetchGigaChatAccessToken(
+        client: HttpClient,
+        authorizationKey: String
+    ): String {
+        require(authorizationKey.isNotBlank()) {
+            "Для GigaChat нужен Authorization Key из проекта GigaChat API."
+        }
+        val response = client.post("https://ngw.devices.sberbank.ru:9443/api/v2/oauth") {
+            contentType(ContentType.Application.FormUrlEncoded)
+            header(HttpHeaders.Authorization, "Basic " + authorizationKey.trim())
+            header("RqUID", UUID.randomUUID().toString())
+            setBody("scope=GIGACHAT_API_PERS")
+        }
+        val body = response.bodyAsText()
+        if (response.status.value !in 200..299) {
+            error("GigaChat OAuth вернул HTTP " + response.status.value + ". Проверь Authorization Key и доступ физического лица.")
+        }
+        return JSONObject(body).optString("access_token").takeIf { it.isNotBlank() }
+            ?: error("GigaChat OAuth не вернул access_token.")
+    }
+
     suspend fun listModels(
         protocol: String,
         baseUrl: String,
@@ -531,6 +554,7 @@ class ProviderClient {
         val protocolId = protocol.lowercase()
         val endpoint = when (protocolId) {
             "gemini" -> normalized.removeSuffix("/v1beta") + "/v1beta/models"
+            "gigachat" -> normalized + "/models"
             "anthropic" -> normalized + "/v1/models"
             "openai-responses", "openai-compatible" -> normalized + "/models"
             else -> error("Для этого протокола загрузка моделей не реализована.")
@@ -550,6 +574,10 @@ class ProviderClient {
                     "gemini" -> {
                         require(apiKey.isNotBlank()) { "Для списка моделей Gemini нужен API key." }
                         header("x-goog-api-key", apiKey)
+                    }
+                    "gigachat" -> {
+                        val accessToken = fetchGigaChatAccessToken(client, apiKey)
+                        header(HttpHeaders.Authorization, "Bearer " + accessToken)
                     }
                     "anthropic" -> {
                         require(apiKey.isNotBlank()) { "Для списка моделей Anthropic нужен API key." }
@@ -633,6 +661,22 @@ class ProviderClient {
             val headers = mutableMapOf<String, String>()
 
             when (protocol.lowercase()) {
+                "gigachat" -> {
+                    val accessToken = fetchGigaChatAccessToken(client, apiKey)
+                    endpoint = normalized + "/chat/completions"
+                    headers[HttpHeaders.Authorization] = "Bearer " + accessToken
+                    payload = JSONObject()
+                        .put("model", model)
+                        .put(
+                            "messages",
+                            JSONArray().put(
+                                JSONObject()
+                                    .put("role", "user")
+                                    .put("content", prompt)
+                            )
+                        )
+                        .put("max_tokens", 900)
+                }
                 "cohere" -> {
                     require(apiKey.isNotBlank()) { "Cohere требует собственный trial или production API key." }
                     endpoint = normalized + "/v2/chat"
