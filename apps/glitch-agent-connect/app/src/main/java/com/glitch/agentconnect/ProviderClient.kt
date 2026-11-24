@@ -412,7 +412,7 @@ class ProviderClient {
         "anthropic", "gemini" -> NativeMcpToolClient().completeAfterTool(
             protocol.lowercase(), baseUrl, model, apiKey, prompt, proposal, toolOutput
         )
-        else -> error("Ответ после MCP-инструмента поддерживается для openai-compatible, anthropic и gemini.")
+        else -> error("Ответ после MCP-инструмента поддерживается для openai-responses, openai-compatible, anthropic и gemini.")
     }
 
     private suspend fun completeAfterOpenAiTool(
