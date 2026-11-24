@@ -49,6 +49,19 @@ class ProviderPresetCatalogTest {
     }
 
     @Test
+    fun yandexAiStudioModelUriExtractsFolderId() {
+        val client = ProviderClient()
+        assertEquals("b1g-folder-123", client.yandexFolderIdFromModel("gpt://b1g-folder-123/yandexgpt-5.1"))
+    }
+
+    @Test
+    fun yandexAiStudioModelUriRejectsExtraPathSegments() {
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            ProviderClient().yandexFolderIdFromModel("gpt://b1g-folder-123/yandexgpt/latest")
+        }
+    }
+
+    @Test
     fun cloudProviderPresetsDoNotEmbedCredentials() {
         ProviderPresetCatalog.presets.forEach {
             assertFalse(it.baseUrl.contains("@"))
