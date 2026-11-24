@@ -111,6 +111,16 @@ Jelly Bridge в PR #21 пока умеет импорт, trim диапазона
 - Alibaba MNN Chat: https://github.com/alibaba/MNN/tree/master/apps/Android/MnnLlmChat — локальная мультимодальная система, но авторы предупреждают, что тестировали её в основном на флагманских устройствах; устойчивую работу на Snapdragon 685 обещать нельзя.
 - Бесплатная локальная inference не равна бесплатным вычислениям: расходуются RAM, место, CPU/GPU, батарея и температура.
 
+### 6.1 Международные API — Азия, Европа, США
+
+В Glitch Agent Connect добавлены 11 профилей международных провайдеров. Официальная документация открывается прямо из карточки выбранного профиля:
+
+- **Азия:** Alibaba Cloud Model Studio / Qwen (Singapore, 90-day model quota; включить Free Quota Only), Volcano Engine Ark / Doubao (China, 500 000-token worry-free allowance), Z.AI / GLM, Moonshot AI / Kimi.
+- **Европа:** Scaleway Generative APIs (Paris, France; free during beta), OVHcloud AI Endpoints (France; playground без входа, API требует Public Cloud project и access token).
+- **США / global:** Cerebras ($5 one-time credit with valid payment method, 30 days), DeepInfra, Together AI, Fireworks AI, Perplexity Sonar. Для последних четырёх постоянная бесплатная API-квота не заявлена.
+
+Проверенные официальные страницы и региональные ограничения указаны в [LLM_API_CATALOG.md](LLM_API_CATALOG.md). Профили предзаполняют endpoint и открывают официальные инструкции, но не создают аккаунт, ключ или бесплатную квоту. Для некоторых поставщиков могут потребоваться возрастные/identity checks, конкретный регион и платёжный метод. Не использовать ложную дату рождения, чужую карту, подмену региона или платёжные обходы.
+
 ## 7. Учёба и тесты
 
 ### ОГЭ-2027
