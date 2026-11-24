@@ -1,3 +1,4 @@
+# CI verification for the standalone Agent Connect and Jelly Bridge Android projects.
 name: Agent Apps Android
 
 on:
