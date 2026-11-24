@@ -144,9 +144,10 @@ The `yandex-ai-studio` preset uses the official OpenAI-compatible Chat Completio
 
 - Base URL: `https://ai.api.cloud.yandex.net/v1`
 - Authentication: `Authorization: Api-Key <API key>` (not Bearer).
-- Model field: enter the complete model URI manually, for example `gpt://<folder-id>/yandexgpt/latest`.
-- The Folder ID and API key belong to the user's own Yandex Cloud account. Do not commit either value to source code or send them in bug reports.
-- This profile currently supports text-only Chat Completions. It does not yet support MCP tool calls or model-list discovery.
+- Model field: enter the complete model URI manually, for example `gpt://<folder-id>/yandexgpt-5.1`.
+- The Folder ID and API key belong to the user's own Yandex Cloud account. The adapter extracts the Folder ID from the model URI and sends it in the `OpenAI-Project` header. Do not commit either value to source code or send them in bug reports.
+- The shared OpenAI-compatible MCP adapter supports Yandex function calling. The model may propose one tool call; the app validates it against the connected tool catalog and requires the user to review and explicitly approve it before execution.
+- Model-list discovery is not yet connected for Yandex; enter the Model URI manually.
 - Before sending requests, inspect the Yandex Cloud billing page and grant expiry. A trial grant is not an unlimited free API and may require a payment account/card. Do not enable auto top-up or paid fallback without an explicit spending limit.
 
 This section is documentation only; no live Yandex API call has been made from the repository CI.
