@@ -25,6 +25,14 @@ object ProviderPresetCatalog {
             note = "Нативный OAuth-обмен Authorization Key на временный access token. Введи ключ авторизации проекта физлица; модель выбери по списку. Freemium доступен не каждому новому аккаунту и предназначен только для личного некоммерческого использования; с 01.09.2026 новые клиенты направляются на Cloud.ru для платного доступа. Не использовать как бесплатный API для коммерческих заказов. MCP tool calling пока не подключён."
         ),
         ProviderPreset(
+            id = "yandex-ai-studio",
+            name = "Yandex AI Studio · Россия",
+            protocol = "yandex-ai-studio",
+            baseUrl = "https://ai.api.cloud.yandex.net/v1",
+            model = "",
+            note = "Российский API, OpenAI-совместимый Chat Completions. API key передаётся как Authorization: Api-Key. В поле Model ID укажи URI вида gpt://<folder-id>/yandexgpt/latest; Folder ID берётся из своего Yandex Cloud каталога. В этом мобильном профиле подключён текстовый режим, MCP-инструменты пока не подключены. Для физических лиц Yandex Cloud указывает стартовый грант до 4 000 ₽ на 60 дней, но создание платёжного аккаунта требует привязки карты; после исчерпания гранта начинается платное потребление. Не включать без согласованного контроля расходов и проверки возрастных/платёжных условий."
+        ),
+        ProviderPreset(
             id = "openrouter-free",
             name = "OpenRouter · Free router",
             protocol = "openai-compatible",
