@@ -38,16 +38,18 @@ Workflow `.github/workflows/mirror-to-gitlab.yml` добавлен в default br
 
 ### Однократная настройка владельцем
 
-В каждом из двух GitLab-проектов создай Project Access Token с минимальным scope `write_repository` (срок действия — короткий, который тебе нужен). Не используй Personal Access Token с полными правами, если достаточно project token.
+**Важно по тарифу GitLab.com:** Project Access Tokens на GitLab.com требуют Premium/Ultimate. Для этих Free-проектов используй Personal Access Token (PAT) с единственным scope `write_repository`, коротким сроком действия (например, 30 дней) и без `api`, `read_api`, `sudo` и других scope. GitLab разрешает Git over HTTPS с любым непустым username; workflow использует `oauth2` как username и PAT как пароль. Этот scope может писать в любой GitLab repository, к которому у твоего пользователя уже есть write-доступ, поэтому не оставляй его без необходимости.
 
-В соответствующем GitHub-репозитории открой:
+Однократно открой GitLab → Preferences → Access Tokens и создай PAT с именем вроде `github-mirror-short-lived`, scope только `write_repository` и короткой датой истечения. Скопируй токен сразу: GitLab не показывает его повторно.
+
+В каждом GitHub-репозитории-источнике открой:
 Settings → Secrets and variables → Actions → New repository secret
 
 Имя секрета:
 `GITLAB_MIRROR_TOKEN`
 
 Значение:
-Project Access Token конкретного GitLab target project.
+созданный PAT. Добавь его в Glitchik и Gemini-on-ds; в OpenCode-Cloud — только когда будет создан его target project. Не отправляй PAT в чат и не коммить его.
 
 **Никогда не вставляй значение токена в чат, README, issue, commit или workflow.** Не публикуй его в скриншотах. Если GitLab потребует минимальный возраст или согласие представителя, соблюдай условие; не обходи проверку.
 
@@ -76,6 +78,6 @@ GitHub repo подключён и доступен. Третьего пусто�
 
 - GitHub: доступна работа с тремя исходными репозиториями.
 - GitLab: API-доступ к двум пустым private projects есть.
-- GitHub ↔ GitLab: ручные workflow находятся в default branches трёх GitHub-репозиториев; реальные GitLab push пока не выполнялись, поскольку два target project пусты и secret `GITLAB_MIRROR_TOKEN` ещё не добавлен. Для OpenCode-Cloud target project ещё нужно создать.
+- GitHub ↔ GitLab: ручные workflow находятся в default branches трёх GitHub-репозиториев; реальные GitLab push пока не выполнялись, потому что secret `GITLAB_MIRROR_TOKEN` не добавлен. Для GitLab.com Free нужен PAT с одним scope `write_repository`; Project Access Token там требует Premium/Ultimate. Для OpenCode-Cloud target project ещё нужно создать.
 - Provider docs: официальные URL добавлены в каталог и открываются из Agent Connect.
 - Provider accounts: ключи владельца ещё не введены и реальные запросы к внешним провайдерам не проверены.
