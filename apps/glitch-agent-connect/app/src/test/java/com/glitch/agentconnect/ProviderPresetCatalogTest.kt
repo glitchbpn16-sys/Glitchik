@@ -125,6 +125,15 @@ class ProviderPresetCatalogTest {
     }
 
     @Test
+    fun deepseekPresetUsesChatCompletionsRatherThanResponsesProtocol() {
+        val preset = ProviderPresetCatalog.find("deepseek")
+        assertEquals("openai-compatible", preset?.protocol)
+        assertEquals("https://api.deepseek.com", preset?.baseUrl)
+        assertEquals("", preset?.model)
+        assertTrue(preset?.note?.contains("GET /models") == true)
+    }
+
+    @Test
     fun nvidiaNimPresetUsesOpenAiCompatibleChatEndpoint() {
         val preset = ProviderPresetCatalog.find("nvidia-nim")
         assertEquals("openai-compatible", preset?.protocol)
@@ -158,7 +167,7 @@ class ProviderPresetCatalogTest {
     @Test
     fun hugfacePresetDoesNotPromiseIncludedFreeCredits() {
         val preset = ProviderPresetCatalog.find("huggingface")
-        assertTrue(preset?.note?.contains("Не считать надёжным бесплатным API") == true)
+        assertTrue(preset?.note?.contains("не рассчитывай на бесплатный баланс") == true)
     }
 
 
