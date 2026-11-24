@@ -17,7 +17,7 @@ Standalone Android app project (Kotlin + Jetpack Compose) for AI provider connec
 - Display Shizuku binder and permission state. This build does not run shell commands or directly change system settings.
 - Take a one-time snapshot of available RAM, battery saver, charge and thermal status. Generate conservative recommendations for high temperature, low memory and low charge; these are advice only and never alter device settings.
 
-The built-in provider client supports OpenAI Responses API, OpenAI Chat Completions-compatible endpoints, Anthropic Messages, Gemini generateContent, Cohere Chat v2 and GigaChat's OAuth + Chat Completions flow. Other API formats need a dedicated adapter or gateway. MCP can connect to tools exposed by other applications when they provide an API, MCP server or supported plugin. The app does not scrape API keys from repositories or provide third-party tokens. OAuth requires each provider's own official flow.
+The built-in provider client supports OpenAI Responses API, OpenAI Chat Completions-compatible endpoints, Anthropic Messages, Gemini generateContent, Cohere Chat v2, GigaChat's OAuth + Chat Completions flow, and Yandex AI Studio Chat Completions. The Yandex profile uses `Authorization: Api-Key` and a `gpt://<folder-id>/yandexgpt/latest` model URI; it is text-only in this MVP and does not expose MCP tools or model-list discovery yet. Other API formats need a dedicated adapter or gateway. MCP can connect to tools exposed by other applications when they provide an API, MCP server or supported plugin. The app does not scrape API keys from repositories or provide third-party tokens. OAuth requires each provider's own official flow.
 
 ## OpenCode Server
 
@@ -69,7 +69,7 @@ The manifest uses an intent-scoped `<queries>` declaration for launcher activiti
 
 ## AI provider profiles and model catalogue
 
-Built-in connection templates are available for Google Gemini, OpenRouter, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, SenseNova, OpenCode Zen, Pollinations BYOP, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible servers, and custom OpenAI-compatible endpoints.
+Built-in connection templates are available for Google Gemini, OpenRouter, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, SenseNova, OpenCode Zen, Pollinations BYOP, OpenAI Responses, Anthropic Messages, xAI, GigaChat, Yandex AI Studio, local Ollama-compatible servers, and custom OpenAI-compatible endpoints.
 
 - Each provider profile stores its own URL, protocol, model ID and API key. Values are encrypted with Android Keystore AES-GCM. Selecting another provider no longer overwrites the previous provider's saved credentials.
 - The model catalogue action uses the provider's standard model-list endpoint when available: OpenAI-compatible `/models`, Anthropic `/v1/models`, and Gemini `/v1beta/models`. Some gateways and local servers do not expose model discovery; set the exact Model ID manually in that case.
