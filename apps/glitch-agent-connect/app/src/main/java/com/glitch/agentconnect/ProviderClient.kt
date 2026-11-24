@@ -30,7 +30,7 @@ class ProviderClient {
 
     internal fun yandexFolderIdFromModel(model: String): String {
         val match = Regex("^gpt://([^/]+)/([^/]+)$").matchEntire(model.trim())
-            ?: error("Укажи Model URI вида gpt://<folder-id>/yandexgpt-5.1.")
+            ?: error("Укажи Model URI вида gpt://<folder-id>/yandexgpt/latest.")
         return match.groupValues[1]
     }
 
