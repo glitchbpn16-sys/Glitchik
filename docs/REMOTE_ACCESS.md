@@ -52,3 +52,16 @@ RustDesk can provide attended screen sharing and remote-control sessions between
 - **Jelly Bridge:** keep its media workspace limited to user-selected files, preserve the original file and export only to a new destination.
 
 No access path is currently active: Desktop Commander reports the registered Windows host offline, and no Ramus Android test session is running. A human must complete the pairing/agent startup steps first.
+
+
+## Free emulator and test options
+
+These are alternatives with published no-cost quotas. None is currently connected to the user's account.
+
+- **Firebase Test Lab Spark:** the no-cost Spark plan lists up to 10 virtual-device test runs/day and 5 physical-device test runs/day. Android Device Streaming has 30 no-cost minutes per project per month. Test Lab is for automated test runs; it is not a permanent interactive desktop emulator. A Firebase project and APK/test APK are required. Russian account/region availability has not been verified. Official quota page: https://firebase.google.com/docs/test-lab/usage-quotas-pricing
+- **Appetize Free:** 30 minutes/month, up to 2 active devices, and 3-minute sessions. Useful for brief interactive UI checks, not long debugging. Camera, Bluetooth and NFC hardware are not available in the emulator. Russian account/region availability has not been verified. Pricing: https://appetize.io/pricing
+- **Genymotion Desktop:** free for personal use when selecting Personal Use at startup. It runs locally, but the saved Windows PC has only 4 GB RAM and a Pentium G6405; performance is likely poor. Not recommended until the PC has more memory. Pricing: https://www.genymotion.com/pricing/
+- **Ramus:** GitHub App installation is awaiting the user's approval. The current monthly 30-minute preview allowance is exhausted and resets on 1 December 2026. No live session is available.
+- **GitHub Actions:** the dedicated workflow can run unit tests and assemble APKs in cloud CI, but it is not an interactive emulator. No successful run for the current Agent Connect/Jelly Bridge head has been confirmed.
+
+Do not add a payment method or switch to a paid plan just to unlock testing. Do not treat monthly streaming quotas as unlimited.
