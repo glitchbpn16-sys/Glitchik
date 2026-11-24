@@ -7,7 +7,7 @@
 ### GitHub
 
 - [Glitchik](https://github.com/glitchbpn16-sys/Glitchik) — приватный основной Android-проект Kotlin/Compose/Material 3/Media3.
-- [Gemini-on-ds](https://github.com/glitchbpn16-sys/Gemini-on-ds) — Discord/Telegram AI bridge, MCP и провайдеры моделей. [Draft PR #5](https://github.com/glitchbpn16-sys/Gemini-on-ds/pull/5) добавляет Groq, DeepSeek, Mistral, Cloudflare Workers AI, NVIDIA NIM, Cohere и SenseNova; один старый тест упал из-за нового обязательного выбора провайдера, тест исправлен, повторный CI пока не подтверждён.
+- [Gemini-on-ds](https://github.com/glitchbpn16-sys/Gemini-on-ds) — Discord/Telegram AI bridge, MCP и провайдеры моделей. [Draft PR #5](https://github.com/glitchbpn16-sys/Gemini-on-ds/pull/5) добавляет Groq, DeepSeek, Mistral, Cloudflare Workers AI, NVIDIA NIM, Cohere и SenseNova. Для head `1b854b9a7e4c22506a3d0973cbe71e3733ed5783` GitHub Actions run `45278378511` завершился success; PR description сообщает 33 passed, live-запросы к реальным аккаунтам провайдеров не тестировались.
 - [OpenCode-Cloud](https://github.com/glitchbpn16-sys/OpenCode-Cloud) — приватное окружение OpenCode/Codespaces с закрытым портом 4096 и Basic Auth.
 
 ### GitLab
@@ -23,7 +23,7 @@
 | [#2](https://github.com/glitchbpn16-sys/Glitchik/pull/2) | Компонентные движки, 45 Design Studio профилей, DataStore и импорт/экспорт настроек, четыре положения мини-плеера | Открыт. Старый релизный срез 0.9.4; UI-тесты и релизная проверка ещё требуются |
 | [#14](https://github.com/glitchbpn16-sys/Glitchik/pull/14) | Media3 SimpleCache (512 MiB LRU), preload, Audius/Radio Browser adapters, HybridTrack, LRC parser, SponsorBlock controller | Открыт. Не завершена UI-связка кэша и LRC, верификация на устройстве отсутствует |
 | [#20](https://github.com/glitchbpn16-sys/Glitchik/pull/20) | GdShell, UI Builder, AI Hub, playback-only AI remote, LRC экран | Открыт. AI remote ограничен управлением текущим воспроизведением; полноценная Android-сборка не подтверждена |
-| [#21](https://github.com/glitchbpn16-sys/Glitchik/pull/21) | Glitch Agent Connect и Jelly Bridge как отдельные Android-приложения; MCP, OpenCode client, AI provider profiles, trim/export | Открыт. 18 профилей: добавлены SenseNova, OpenCode Zen и Pollinations; Cohere пока только текстовый. Android build и физическое устройство не проверены |
+| [#21](https://github.com/glitchbpn16-sys/Glitchik/pull/21) | Glitch Agent Connect и Jelly Bridge как отдельные Android-приложения; MCP, OpenCode client, AI provider profiles, trim/export | Открыт, draft. Ветка 207 commits ahead / 3 behind `integration/gdshell-tools-sheet`; сейчас mergeable=false. Есть отдельный `agent-apps.yml` для unit tests и assembleDebug обоих приложений, но подтверждённого успешного workflow run на текущем head нет. 18 профилей: SenseNova, OpenCode Zen, Pollinations; Cohere — text-only. Физическое устройство не тестировалось |
 | [#22](https://github.com/glitchbpn16-sys/Glitchik/pull/22) | 22 дизайн-пресета, 2D Блобби/Блуп/Нокс, реакции на треки и пассивный PCM-анализ | Открыт. PCM-анализ подключён к Media3; сохраняются только короткоживущие RMS/спектральный центроид. BPM и vocal-presence не вычисляются; нет теста батареи/температуры на телефоне |
 | [#23](https://github.com/glitchbpn16-sys/Glitchik/pull/23) | 22 темы, NewPipe Extractor v0.27.1, Spotify Connect, SoundCloud OAuth 2.1 + PKCE и gateway, официально разрешённые SoundCloud downloads | Открыт. Нужны Worker secrets/развёртывание, Spotify/SoundCloud API доступ, Android build и физическое тестирование |
 
@@ -138,7 +138,7 @@ Redmi Note 12 4G NFC Topaz 8/256, Android 15 / HyperOS 2. Приоритеты: 
 
 ### ASUS / другие телефоны
 
-- ASUS ZenFone 2 Laser ZE500KL, Android 5.0.2/API 21, Snapdragon 410/Adreno 306, 2 GB RAM/16 GB. В корне Glitchik есть [ASUS-ZE500KL.md](https://github.com/glitchbpn16-sys/Glitchik/blob/main/ASUS-ZE500KL.md) с приложениями/играми под API 21; в Library также есть расширенные HTML-пакеты 4–5 GB. Для старой системы нужна ARMv7/armeabi-v7a сборка и проверка подписи/минимального API.
+- ASUS ZenFone 2 Laser ZE500KL (Z00L), Android 5.0.2/API 21, Snapdragon 410/Adreno 306, 2 GB RAM/16 GB. В корне Glitchik есть [ASUS-ZE500KL.md](https://github.com/glitchbpn16-sys/Glitchik/blob/main/ASUS-ZE500KL.md) с приложениями/играми под API 21; в Library также есть расширенные HTML-пакеты 4–5 GB. Текущее состояние: bootloader locked, root отсутствует, Windows 11 показывает Unknown USB Device, ADB/Fastboot пока не видят телефон; телефон получает питание, но не реагирует на Power. Цель Android 8.1 / LineageOS 15.1 + microG. Приоритет — не форматировать и не стирать данные; пока нет стабильного USB-соединения, команды ADB/fastboot не могут помочь. Для старой системы выбирать ARMv7/armeabi-v7a и проверять подпись/API.
 - Huawei Nova Y61 и Realme C61: есть отдельные заметки о ремонте дисплеев, но ремонт/замена на текущем этапе не подтверждены.
 - Обсуждались Samsung Galaxy A54, S21/S21 FE, A52s; сравнение и прошивки требуют текущей проверки модели/региона/bootloader.
 
