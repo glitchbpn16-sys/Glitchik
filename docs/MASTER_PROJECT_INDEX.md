@@ -37,18 +37,18 @@
 
 ## 2. AI/API каталог
 
-Подробный список free/no-card, beta/trial, paid, BYOP и model-directory ресурсов с официальными ссылками: [LLM_API_CATALOG.md](LLM_API_CATALOG.md). Каталог отдельно помечает OpenCode Zen как временный $0 плюс billing details, Pollinations как расход пользовательского баланса, Puter.js как User-Pays SDK, а FreeInference.dev как каталог моделей, не inference proxy.
+Подробный список free/no-card, beta/trial, paid, BYOP и model-directory ресурсов с официальными ссылками: [LLM_API_CATALOG.md](LLM_API_CATALOG.md). Россия-специфичные варианты, правила оплаты, несовершеннолетние и ограничения по РФ: [RUSSIA_ONLY_WORK_AND_AI.md](RUSSIA_ONLY_WORK_AND_AI.md). Каталог отдельно помечает OpenCode Zen как временный $0 плюс billing details, Pollinations как расход пользовательского баланса, Puter.js как User-Pays SDK, а FreeInference.dev как каталог моделей, не inference proxy.
 
 ### Подключено в коде Glitch Agent Connect
 
-Профили: OpenRouter Free, Google Gemini, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, SenseNova Public Beta, OpenCode Zen, Pollinations BYOP, OpenAI Responses, Anthropic Messages, xAI, local Ollama-compatible, custom OpenAI-compatible. Puter.js описан в каталоге, но не подключён к native Android-клиенту.
+Профили: OpenRouter Free, Google Gemini, Groq, Cloudflare Workers AI, DeepSeek, Mistral, Hugging Face Inference Providers, NVIDIA NIM, Cohere, Novita AI, SenseNova Public Beta, OpenCode Zen, Pollinations BYOP, OpenAI Responses, Anthropic Messages, xAI, GigaChat (native OAuth text adapter), local Ollama-compatible, custom OpenAI-compatible. Puter.js описан в каталоге, но не подключён к native Android-клиенту.
 
 Протоколы:
 - OpenAI Responses — текст и один MCP function proposal за ход, при поддержке модели.
 - OpenAI Chat Completions-compatible — текст и один MCP function proposal за ход.
 - Anthropic Messages — текст и один tool proposal за ход.
 - Gemini generateContent — текст и один function call proposal за ход.
-- Cohere Chat v2 — обычный текстовый ответ. MCP tool calls в мобильном адаптере пока не подключены.
+- Cohere Chat v2 и GigaChat — только обычный текстовый ответ. GigaChat использует нативный OAuth-обмен Authorization Key на короткоживущий access token; MCP tool calls в мобильном адаптере пока не подключены.
 
 Отдельные профили хранят URL, protocol, model ID и ключ через Android Keystore AES-GCM. Каталог моделей загружается через provider endpoint там, где он поддерживается. Сам факт присутствия модели в списке не означает бесплатность, доступность аккаунту или поддержку tool calling.
 
