@@ -4,6 +4,8 @@
 
 Дополнительный единый каталог инструментов для РФ: [CREATOR_STUDY_WORKSTATION_RU.md](CREATOR_STUDY_WORKSTATION_RU.md) — монтаж и AI-агент, desktop mode, scrcpy, эмуляторы/QA, бесплатные API, музыка для роликов, обучение, работа и статус YouTube-канала.
 
+Отдельный план YouTube-канала Glitch15 (аудит 24.11.2026, статистика загрузок, позиционирование, первые темы и частота публикаций): [CHANNEL_STARTUP_PLAN_RU.md](CHANNEL_STARTUP_PLAN_RU.md).
+
 ## 1. Репозитории и интеграции
 
 ### GitHub
