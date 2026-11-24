@@ -19,6 +19,15 @@ import org.json.JSONObject
 import java.util.UUID
 
 class ProviderClient {
+    internal fun authorizationHeaderValue(protocol: String, apiKey: String): String {
+        require(apiKey.isNotBlank()) { "Для этого API нужен ключ." }
+        return if (protocol.equals("yandex-ai-studio", ignoreCase = true)) {
+            "Api-Key " + apiKey
+        } else {
+            "Bearer " + apiKey
+        }
+    }
+
     suspend fun requestMcpTool(
         protocol: String,
         baseUrl: String,
@@ -683,6 +692,22 @@ class ProviderClient {
                                     .put("role", "user")
                                     .put("content", prompt)
                             )
+                        )
+                        .put("max_tokens", 900)
+                }
+                "yandex-ai-studio" -> {
+                    require(apiKey.isNotBlank()) { "Yandex AI Studio требует API key из Yandex Cloud." }
+                    require(model.matches(Regex("gpt://[^/]+/[^/]+/[^/]+"))) {
+                        "Укажи Model URI вида gpt://<folder-id>/yandexgpt/latest."
+                    }
+                    endpoint = normalized + "/chat/completions"
+                    headers[HttpHeaders.Authorization] = authorizationHeaderValue(protocol, apiKey)
+                    payload = JSONObject()
+                        .put("model", model)
+                        .put(
+                            "messages",
+                            JSONArray()
+                                .put(JSONObject().put("role", "user").put("content", prompt))
                         )
                         .put("max_tokens", 900)
                 }
