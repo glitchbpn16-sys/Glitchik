@@ -51,10 +51,10 @@ object ProviderPresetCatalog {
         ProviderPreset(
             id = "deepseek",
             name = "DeepSeek API",
-            protocol = "openai-responses",
+            protocol = "openai-compatible",
             baseUrl = "https://api.deepseek.com",
-            model = "deepseek-flash",
-            note = "Официальный OpenAI Responses endpoint с function calling и GET /models. API платный по токенам; deepseek-flash сейчас указан в каталоге моделей провайдера."
+            model = "",
+            note = "OpenAI-compatible Chat Completions API. Не является бесплатным API; используй GET /models для получения актуальных Model ID, сверяй цену до отправки."
         ),
         ProviderPreset(
             id = "mistral",
