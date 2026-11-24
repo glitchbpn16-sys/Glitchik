@@ -138,6 +138,26 @@ Glitch Agent Connect is an AI/MCP client; it is not itself a remote-desktop serv
 
 The remote connection is not yet tested on the user's hardware. ChatGPT Remote Control availability can vary by rollout/account/workspace, and RustDesk's Android input control requires manual setup.
 
+## International provider profiles
+
+The provider selector now contains 31 profiles total. In addition to the existing Russian, US and global routes, it includes:
+
+- Asia: Alibaba Cloud Model Studio (Singapore workspace endpoint), Volcano Engine Ark / Doubao, Z.AI / GLM, Moonshot AI / Kimi.
+- Europe: Scaleway Generative APIs (Paris), OVHcloud AI Endpoints.
+- US/global: Cerebras, DeepInfra, Together AI, Fireworks AI, Perplexity Sonar.
+
+Selecting a provider shows its usage note and an **Open official provider documentation** link in the app. The profile does not create an account, obtain an API key, confirm a free quota, or validate regional access. All credentials remain supplied by the owner and stored in Android Keystore.
+
+Free-access labels are deliberately conservative:
+- Alibaba Singapore quota is model-specific and expires after 90 days; enable Free Quota Only to prevent pay-as-you-go fallback.
+- Scaleway says Generative APIs are free during beta; future general availability may be billed per token.
+- Volcano Engine's worry-free mode is limited to its gifted token quota and pauses after exhaustion.
+- Cerebras' advertised $5 credit is one-time, requires a valid payment method and expires after 30 days.
+- OVHcloud's public playground is not a claim of free API token usage.
+- DeepInfra, Together AI, Fireworks AI and Perplexity are treated as paid unless the account dashboard states otherwise.
+
+Provider availability, account-age rules, identity verification and payment eligibility vary. Do not bypass them. Do not commit keys or share them in issue reports.
+
 ## Russia: Yandex AI Studio text profile
 
 The `yandex-ai-studio` preset uses the official OpenAI-compatible Chat Completions endpoint:
