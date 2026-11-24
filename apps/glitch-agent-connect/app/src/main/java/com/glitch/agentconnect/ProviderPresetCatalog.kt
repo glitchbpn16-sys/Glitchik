@@ -17,6 +17,14 @@ data class ProviderPreset(
 object ProviderPresetCatalog {
     val presets = listOf(
         ProviderPreset(
+            id = "gigachat",
+            name = "GigaChat API · Россия",
+            protocol = "gigachat",
+            baseUrl = "https://api.giga.chat/v1",
+            model = "",
+            note = "Нативный OAuth-обмен Authorization Key на временный access token. Введи ключ авторизации проекта физлица; модель выбери по списку. Freemium доступен не каждому новому аккаунту и предназначен только для личного некоммерческого использования; с 01.09.2026 новые клиенты направляются на Cloud.ru для платного доступа. Не использовать как бесплатный API для коммерческих заказов. MCP tool calling пока не подключён."
+        ),
+        ProviderPreset(
             id = "openrouter-free",
             name = "OpenRouter · Free router",
             protocol = "openai-compatible",
