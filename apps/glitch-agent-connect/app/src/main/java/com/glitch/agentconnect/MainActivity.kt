@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -119,6 +120,7 @@ class MainActivity : ComponentActivity() {
     private fun AgentConnectScreen() {
         val scope = rememberCoroutineScope()
         val clipboardManager = LocalClipboardManager.current
+        val uriHandler = LocalUriHandler.current
         var endpoint by remember { mutableStateOf("http://127.0.0.1:8765/mcp") }
         var token by remember { mutableStateOf("") }
         var providerName by remember { mutableStateOf("Custom OpenAI-compatible") }
@@ -329,6 +331,24 @@ class MainActivity : ComponentActivity() {
                             ProviderPresetCatalog.find(providerProfileId)?.note
                                 ?: "Пользовательский профиль. Проверь URL и Model ID у провайдера."
                         )
+                        ProviderPresetCatalog.find(providerProfileId)?.docsUrl
+                            ?.takeIf { it.startsWith("https://") }
+                            ?.let { docsUrl ->
+                                Text(
+                                    text = "Открыть официальную документацию провайдера ↗",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            runCatching { uriHandler.openUri(docsUrl) }
+                                                .onFailure {
+                                                    resultText = "Не удалось открыть документацию: " +
+                                                        (it.message ?: "ошибка")
+                                                }
+                                        }
+                                        .padding(vertical = 6.dp)
+                                )
+                            }
                         OutlinedTextField(
                             value = providerName,
                             onValueChange = { providerName = it },
