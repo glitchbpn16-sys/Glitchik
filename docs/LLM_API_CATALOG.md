@@ -95,3 +95,27 @@ OpenCode can use custom providers and OpenCode Zen; its own API credentials are 
 4. Keep paid fallback lists empty. Do not allow automatic selection of a billable provider simply because a key exists.
 5. Providers may set account-age, guardian-consent, country and identity requirements. Use only accounts the user is eligible to use; do not bypass checks or use a false birth date.
 6. No quota bypass, key scraping, shared leaked keys, card-free trial abuse or unauthorized relay is included in Glitch projects.
+
+
+## 6. Regional API providers now available in Glitch Agent Connect
+
+These profiles have been added to the provider selector. Their presence only pre-fills a documented endpoint; the owner must supply their own eligible API key and current Model ID. Every profile uses the existing OpenAI-compatible adapter unless a separate protocol is explicitly stated.
+
+| Region | Provider / profile | Base URL in the app | Free access / billing class | Official docs |
+|---|---|---|---|---|
+| Asia — Singapore | Alibaba Cloud Model Studio / Qwen | `https://workspace-id.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1` | Some models have a 90-day quota in Singapore only. Turn on **Free Quota Only** before requests: by default exhausted quota may fall through to pay-as-you-go. Replace `workspace-id` with the account's Workspace ID. | [OpenAI compatibility](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope), [free quota](https://www.alibabacloud.com/help/en/model-studio/new-free-quota) |
+| Asia — China | Volcano Engine Ark / Doubao | `https://ark.cn-beijing.volces.com/api/v3` | New accounts may have model-specific trial quota. **安心体验 / worry-free mode** caps inference to the gifted 500,000-token quota and pauses when exhausted; it does not cover plugins/knowledge bases. Enable it yourself in the console. | [Free quota](https://console.volcengine.com/ark/region:ark+cn-beijing/docs/free-inference-quota), [worry-free mode](https://console.volcengine.com/ark/region:ark+cn-beijing/docs/free-tokens-only-mode) |
+| Asia — international | Z.AI / Zhipu GLM | `https://api.z.ai/api/paas/v4` | Account balance/resource package; do not assume recurring free tokens. Z.AI has separate coding-plan endpoints that should not be mixed with this API profile. | [API reference](https://docs.z.ai/api-reference/introduction), [MCP calling](https://docs.z.ai/guides/capabilities/mcp-call) |
+| Asia — international | Moonshot AI / Kimi | `https://api.moonshot.ai/v1` | Usage billed; no recurring free quota assumed. Mainland China uses a different service host and account/model scope. | [Kimi API overview](https://platform.moonshot.ai/docs) |
+| Europe — France | Scaleway Generative APIs | `https://api.scaleway.ai/v1` | Official page says the service is free while it remains in beta; future general availability switches to pay-as-you-go per token. No unlimited lifetime guarantee. | [Pricing / beta status](https://www.scaleway.com/en/generative-apis/) |
+| Europe — France | OVHcloud AI Endpoints | `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1` | Public playground is available without sign-in, but API use requires a Public Cloud project and access token. No recurring free token allowance is asserted here. | [Responses API](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-responses-api), [model catalog](https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/) |
+| USA / global | Cerebras Inference | `https://api.cerebras.ai/v1` | One-time $5 promotional credit, valid 30 days, requires a valid payment method. API pauses after expiry/exhaustion unless PayGo is separately purchased; it does not automatically enroll into paid use. | [Pricing](https://www.cerebras.ai/pricing) |
+| USA / global | DeepInfra | `https://api.deepinfra.com/v1/openai` | Pay-per-token by model; no continuing free allowance is assumed. | [API reference](https://github.com/deepinfra/docs/blob/main/api-reference/introduction.mdx), [quickstart](https://github.com/deepinfra/docs/blob/main/quickstart.mdx) |
+| USA / global | Together AI | `https://api.together.xyz/v1` | Treat as paid unless the user's own account displays an active trial/credit. Playground access is not a free API allowance. | [Documentation](https://docs.together.ai/) |
+| USA / global | Fireworks AI | `https://api.fireworks.ai/inference/v1` | Treat inference as paid unless the dashboard displays a current trial. Model catalog and image workflow APIs are separate. | [Documentation](https://docs.fireworks.ai/) |
+| USA / global | Perplexity Sonar API | `https://api.perplexity.ai` | Paid API; a consumer subscription is not an API token balance. | [API documentation](https://docs.perplexity.ai/) |
+
+**Compatibility note:** The new profiles use the shared OpenAI Chat Completions code path, including single-call MCP proposals and explicit user approval. Tool use still depends on the selected model and provider exposing standard `tool_calls`. OVHcloud's most recently documented tool calling is specifically on its Responses route; Chat Completions tool support can vary by model and must be tested separately.
+
+**Availability note:** Not every provider will accept accounts or payment instruments issued in Russia. Some services require identity verification, a specific region, a payment method, or minimum account age. The profiles do not bypass those checks. Use provider eligibility as published by each service; do not add foreign payment details or false identity data.
+
