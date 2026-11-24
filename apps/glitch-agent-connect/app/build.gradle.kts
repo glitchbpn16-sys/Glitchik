@@ -42,7 +42,6 @@ dependencies {
     implementation("io.modelcontextprotocol:kotlin-sdk-client:0.16.0")
     implementation("io.modelcontextprotocol:kotlin-sdk-server:0.16.0")
     implementation("io.ktor:ktor-client-cio:3.6.1")
-    implementation("io.ktor:ktor-client-sse:3.6.1")
     implementation("io.ktor:ktor-client-core:3.6.1")
     implementation("io.ktor:ktor-server-cio:3.6.1")
     implementation("io.ktor:ktor-server-core:3.6.1")
