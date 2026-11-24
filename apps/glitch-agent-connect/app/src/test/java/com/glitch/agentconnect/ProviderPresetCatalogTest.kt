@@ -27,8 +27,25 @@ class ProviderPresetCatalogTest {
 
     @Test
     fun everyPresetUsesAProviderProtocolSupportedByTheClient() {
-        val supported = setOf("openai-responses", "openai-compatible", "anthropic", "cohere", "gemini")
+        val supported = setOf("openai-responses", "openai-compatible", "anthropic", "cohere", "gemini", "yandex-ai-studio")
         ProviderPresetCatalog.presets.forEach { assertTrue(it.protocol in supported) }
+    }
+
+    @Test
+    fun yandexAiStudioPresetUsesRussianEndpointAndManualModelUri() {
+        val preset = ProviderPresetCatalog.find("yandex-ai-studio")
+        assertEquals("yandex-ai-studio", preset?.protocol)
+        assertEquals("https://ai.api.cloud.yandex.net/v1", preset?.baseUrl)
+        assertEquals("", preset?.model)
+        assertTrue(preset?.note?.contains("Api-Key") == true)
+        assertTrue(preset?.note?.contains("folder-id") == true)
+    }
+
+    @Test
+    fun yandexAiStudioUsesApiKeyAuthorizationNotBearer() {
+        val client = ProviderClient()
+        assertEquals("Api-Key test-key", client.authorizationHeaderValue("yandex-ai-studio", "test-key"))
+        assertEquals("Bearer test-key", client.authorizationHeaderValue("openai-compatible", "test-key"))
     }
 
     @Test
