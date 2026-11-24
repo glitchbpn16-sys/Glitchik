@@ -697,7 +697,7 @@ class ProviderClient {
                 }
                 "yandex-ai-studio" -> {
                     require(apiKey.isNotBlank()) { "Yandex AI Studio требует API key из Yandex Cloud." }
-                    require(model.matches(Regex("gpt://[^/]+/[^/]+/[^/]+"))) {
+                    require(model.matches(Regex("^gpt://[^/]+/[^/]+/[^/]+$"))) {
                         "Укажи Model URI вида gpt://<folder-id>/yandexgpt/latest."
                     }
                     endpoint = normalized + "/chat/completions"
