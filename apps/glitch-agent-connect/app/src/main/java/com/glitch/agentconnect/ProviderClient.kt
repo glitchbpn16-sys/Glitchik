@@ -28,6 +28,12 @@ class ProviderClient {
         }
     }
 
+    internal fun yandexFolderIdFromModel(model: String): String {
+        val match = Regex("^gpt://([^/]+)/([^/]+)$").matchEntire(model.trim())
+            ?: error("Укажи Model URI вида gpt://<folder-id>/yandexgpt-5.1.")
+        return match.groupValues[1]
+    }
+
     suspend fun requestMcpTool(
         protocol: String,
         baseUrl: String,
@@ -36,7 +42,9 @@ class ProviderClient {
         prompt: String,
         tools: List<McpToolInfo>
     ): ProviderAgentResult = when (protocol.lowercase()) {
-        "openai-compatible" -> requestOpenAiCompatibleMcpTool(baseUrl, model, apiKey, prompt, tools)
+        "openai-compatible", "yandex-ai-studio" -> requestOpenAiCompatibleMcpTool(
+            protocol.lowercase(), baseUrl, model, apiKey, prompt, tools
+        )
         "openai-responses" -> requestOpenAiResponsesMcpTool(baseUrl, model, apiKey, prompt, tools)
         "anthropic", "gemini" -> NativeMcpToolClient().request(
             protocol.lowercase(), baseUrl, model, apiKey, prompt, tools
@@ -273,6 +281,7 @@ class ProviderClient {
     }
 
     private suspend fun requestOpenAiCompatibleMcpTool(
+        protocol: String,
         baseUrl: String,
         model: String,
         apiKey: String,
@@ -286,6 +295,12 @@ class ProviderClient {
         require(tools.size <= 50) { "В этом режиме поддерживается не более 50 MCP-инструментов." }
         require(model.isNotBlank() && model.length <= 160) { "Укажи Model ID." }
 
+        val yandexFolderId = if (protocol == "yandex-ai-studio") {
+            require(apiKey.isNotBlank()) { "Yandex AI Studio требует API key из Yandex Cloud." }
+            yandexFolderIdFromModel(model)
+        } else {
+            null
+        }
         val normalized = baseUrl.trim().trimEnd('/')
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
@@ -354,8 +369,9 @@ class ProviderClient {
             val response = client.post(normalized + "/chat/completions") {
                 contentType(ContentType.Application.Json)
                 if (apiKey.isNotBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer " + apiKey)
+                    header(HttpHeaders.Authorization, authorizationHeaderValue(protocol, apiKey))
                 }
+                if (yandexFolderId != null) header("OpenAI-Project", yandexFolderId)
                 setBody(payload.toString())
             }
             val body = response.bodyAsText()
@@ -413,8 +429,8 @@ class ProviderClient {
         proposal: ProviderToolProposal,
         toolOutput: String
     ): String = when (protocol.lowercase()) {
-        "openai-compatible" -> completeAfterOpenAiTool(
-            baseUrl, model, apiKey, prompt, proposal, toolOutput
+        "openai-compatible", "yandex-ai-studio" -> completeAfterOpenAiTool(
+            protocol.lowercase(), baseUrl, model, apiKey, prompt, proposal, toolOutput
         )
         "openai-responses" -> completeAfterOpenAiResponsesTool(
             baseUrl, model, apiKey, prompt, proposal, toolOutput
@@ -426,6 +442,7 @@ class ProviderClient {
     }
 
     private suspend fun completeAfterOpenAiTool(
+        protocol: String,
         baseUrl: String,
         model: String,
         apiKey: String,
@@ -435,6 +452,12 @@ class ProviderClient {
     ): String = withContext(Dispatchers.IO) {
         require(prompt.isNotBlank() && prompt.length <= 8_000)
         require(toolOutput.length <= 12_000)
+        val yandexFolderId = if (protocol == "yandex-ai-studio") {
+            require(apiKey.isNotBlank()) { "Yandex AI Studio требует API key из Yandex Cloud." }
+            yandexFolderIdFromModel(model)
+        } else {
+            null
+        }
         val normalized = baseUrl.trim().trimEnd('/')
         val uri = Uri.parse(normalized)
         val host = uri.host?.lowercase().orEmpty()
@@ -481,7 +504,10 @@ class ProviderClient {
         try {
             val response = client.post(normalized + "/chat/completions") {
                 contentType(ContentType.Application.Json)
-                if (apiKey.isNotBlank()) header(HttpHeaders.Authorization, "Bearer " + apiKey)
+                if (apiKey.isNotBlank()) {
+                    header(HttpHeaders.Authorization, authorizationHeaderValue(protocol, apiKey))
+                }
+                if (yandexFolderId != null) header("OpenAI-Project", yandexFolderId)
                 setBody(payload.toString())
             }
             val body = response.bodyAsText()
@@ -696,12 +722,11 @@ class ProviderClient {
                         .put("max_tokens", 900)
                 }
                 "yandex-ai-studio" -> {
+                    val folderId = yandexFolderIdFromModel(model)
                     require(apiKey.isNotBlank()) { "Yandex AI Studio требует API key из Yandex Cloud." }
-                    require(model.matches(Regex("^gpt://[^/]+/[^/]+/[^/]+$"))) {
-                        "Укажи Model URI вида gpt://<folder-id>/yandexgpt/latest."
-                    }
                     endpoint = normalized + "/chat/completions"
                     headers[HttpHeaders.Authorization] = authorizationHeaderValue(protocol, apiKey)
+                    headers["OpenAI-Project"] = folderId
                     payload = JSONObject()
                         .put("model", model)
                         .put(
