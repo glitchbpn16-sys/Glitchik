@@ -71,6 +71,47 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  build-agent-apps:
+    name: Test and build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Glitch Agent Connect
+            project_dir: apps/glitch-agent-connect
+            artifact_name: Glitch-Agent-Connect-debug-apk
+          - name: Jelly Bridge
+            project_dir: apps/jelly-bridge
+            artifact_name: Jelly-Bridge-debug-apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 37
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run unit tests
+        working-directory: ${{ matrix.project_dir }}
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+      - name: Run Android lint
+        working-directory: ${{ matrix.project_dir }}
+        run: gradle --no-daemon --stacktrace :app:lintDebug
+      - name: Build debug APK
+        working-directory: ${{ matrix.project_dir }}
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
   publish-preview:
     name: Publish Glitchik 0.21.0 preview
     needs: build
