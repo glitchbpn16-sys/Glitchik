@@ -1,4 +1,5 @@
 # CI verification for the standalone Agent Connect and Jelly Bridge Android projects.
+# Trigger CI now that repository Actions are enabled.
 name: Agent Apps Android
 
 on:
