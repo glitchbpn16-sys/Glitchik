@@ -97,7 +97,7 @@ class ProviderPresetCatalogTest {
     @Test
     fun yandexAiStudioModelUriRejectsExtraPathSegments() {
         org.junit.Assert.assertThrows(IllegalStateException::class.java) {
-            ProviderClient().yandexFolderIdFromModel("gpt://b1g-folder-123/yandexgpt/latest")
+            ProviderClient().yandexFolderIdFromModel("gpt://b1g-folder-123/yandexgpt/latest/extra")
         }
     }
 
