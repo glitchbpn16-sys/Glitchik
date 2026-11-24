@@ -137,3 +137,16 @@ Glitch Agent Connect is an AI/MCP client; it is not itself a remote-desktop serv
 **Safety boundary:** remote commands must be visible and approval-gated. Keep the Windows account password, Android unlock code, API keys and RustDesk unattended-access password private. Do not grant Android Accessibility, Shizuku, ADB or device-admin permissions to an unknown app. Do not use remote access to bypass device locks or another person's consent.
 
 The remote connection is not yet tested on the user's hardware. ChatGPT Remote Control availability can vary by rollout/account/workspace, and RustDesk's Android input control requires manual setup.
+
+## Russia: Yandex AI Studio text profile
+
+The `yandex-ai-studio` preset uses the official OpenAI-compatible Chat Completions endpoint:
+
+- Base URL: `https://ai.api.cloud.yandex.net/v1`
+- Authentication: `Authorization: Api-Key <API key>` (not Bearer).
+- Model field: enter the complete model URI manually, for example `gpt://<folder-id>/yandexgpt/latest`.
+- The Folder ID and API key belong to the user's own Yandex Cloud account. Do not commit either value to source code or send them in bug reports.
+- This profile currently supports text-only Chat Completions. It does not yet support MCP tool calls or model-list discovery.
+- Before sending requests, inspect the Yandex Cloud billing page and grant expiry. A trial grant is not an unlimited free API and may require a payment account/card. Do not enable auto top-up or paid fallback without an explicit spending limit.
+
+This section is documentation only; no live Yandex API call has been made from the repository CI.
