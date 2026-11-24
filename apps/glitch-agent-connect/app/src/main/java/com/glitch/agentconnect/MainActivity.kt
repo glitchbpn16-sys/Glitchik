@@ -339,7 +339,7 @@ class MainActivity : ComponentActivity() {
                             value = providerProtocol,
                             enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { providerProtocol = it.trim().lowercase().take(40); clearAgentProposal() },
-                            label = { Text("Protocol: openai-responses / openai-compatible / anthropic / cohere / gemini") },
+                            label = { Text("Protocol: openai-responses / openai-compatible / anthropic / cohere / gemini / yandex-ai-studio") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
@@ -353,11 +353,12 @@ class MainActivity : ComponentActivity() {
                             value = model,
                             enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { model = it; clearAgentProposal() },
-                            label = { Text("Model ID") },
+                            label = { Text(if (providerProtocol.equals("yandex-ai-studio", true)) "Model URI: gpt://<folder-id>/yandexgpt/latest" else "Model ID") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
-                            enabled = !providerBusy && !agentBusy && !busy && providerUrl.isNotBlank() && providerProtocol.lowercase() != "cohere",
+                            enabled = !providerBusy && !agentBusy && !busy && providerUrl.isNotBlank() &&
+                                providerProtocol.lowercase() !in setOf("cohere", "yandex-ai-studio"),
                             onClick = {
                                 providerBusy = true
                                 scope.launch {
@@ -444,7 +445,7 @@ class MainActivity : ComponentActivity() {
 
                         HorizontalDivider()
                         Text("ИИ + подключённые MCP-инструменты", style = MaterialTheme.typography.titleLarge)
-                        Text("Режим MCP-инструментов поддерживает OpenAI Responses, OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Cohere в этой версии доступен для обычных текстовых запросов без MCP-инструментов. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
+                        Text("Режим MCP-инструментов поддерживает OpenAI Responses, OpenAI-совместимые API, Anthropic Messages и Gemini function calling. Cohere и Yandex AI Studio в этой версии доступны для обычных текстовых запросов без MCP-инструментов. Модель может предложить только один инструмент; выполнение возможно после просмотра точных аргументов и отдельного подтверждения.")
                         Button(
                             enabled = !agentBusy && !busy && providerProtocol.lowercase() in setOf("openai-responses", "openai-compatible", "anthropic", "gemini") &&
                                 providerPrompt.isNotBlank() && tools.isNotEmpty() && mcpConnection.isConnected,
