@@ -373,7 +373,7 @@ class MainActivity : ComponentActivity() {
                             value = model,
                             enabled = !agentBusy && !busy && !providerBusy,
                             onValueChange = { model = it; clearAgentProposal() },
-                            label = { Text(if (providerProtocol.equals("yandex-ai-studio", true)) "Model URI: gpt://<folder-id>/yandexgpt-5.1" else "Model ID") },
+                            label = { Text(if (providerProtocol.equals("yandex-ai-studio", true)) "Model URI: gpt://<folder-id>/yandexgpt/latest" else "Model ID") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
