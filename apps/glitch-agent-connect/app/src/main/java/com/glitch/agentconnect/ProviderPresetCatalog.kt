@@ -11,7 +11,8 @@ data class ProviderPreset(
     val protocol: String,
     val baseUrl: String,
     val model: String,
-    val note: String
+    val note: String,
+    val docsUrl: String = ""
 )
 
 object ProviderPresetCatalog {
@@ -159,6 +160,105 @@ object ProviderPresetCatalog {
             baseUrl = "https://api.x.ai/v1",
             model = "",
             note = "OpenAI-compatible Chat Completions endpoint. Проверь доступность модели и стоимость в кабинете xAI; бесплатным API не считается."
+        ),
+        ProviderPreset(
+            id = "alibaba-model-studio",
+            name = "Alibaba Cloud Model Studio · Singapore / Qwen",
+            protocol = "openai-compatible",
+            baseUrl = "https://workspace-id.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+            model = "",
+            note = "ASIA · OpenAI-compatible Chat Completions. Replace workspace-id with your Singapore Model Studio Workspace ID; API keys and workspace endpoints are region-specific. Selected models receive a 90-day free quota in Singapore only. IMPORTANT: enable Free Quota Only before use; otherwise exhaustion may switch to pay-as-you-go billing. Check your own model's quota and expiry in the console. No model or key is bundled.",
+            docsUrl = "https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope"
+        ),
+        ProviderPreset(
+            id = "scaleway-generative",
+            name = "Scaleway Generative APIs · France / EU",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.scaleway.ai/v1",
+            model = "",
+            note = "EUROPE · Paris, France. OpenAI-compatible API. Scaleway states Generative APIs are free while the service is in beta; after general availability they become pay-as-you-go per token. Beta availability and capacity can change. Verify account eligibility and current beta status before sending data.",
+            docsUrl = "https://www.scaleway.com/en/generative-apis/"
+        ),
+        ProviderPreset(
+            id = "volcengine-ark",
+            name = "Volcano Engine Ark / Doubao · China",
+            protocol = "openai-compatible",
+            baseUrl = "https://ark.cn-beijing.volces.com/api/v3",
+            model = "",
+            note = "ASIA · OpenAI-compatible Chat API. Use a visible Model ID or your Endpoint ID from Ark. New accounts may receive model-specific free inference quota; Ark's worry-free mode is limited to the gifted 500,000-token allowance and pauses requests near exhaustion instead of switching to paid inference. Enable it in the console before use. Extras such as plugins/knowledge bases may still cost money.",
+            docsUrl = "https://console.volcengine.com/ark/region:ark+cn-beijing/docs/free-tokens-only-mode"
+        ),
+        ProviderPreset(
+            id = "ovhcloud-ai-endpoints",
+            name = "OVHcloud AI Endpoints · France / EU",
+            protocol = "openai-compatible",
+            baseUrl = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+            model = "",
+            note = "EUROPE · OpenAI-compatible Chat Completions and Responses APIs. Public model playground can be tried without signing in; API use requires an OVHcloud Public Cloud project and access token. Do not treat the playground as an unlimited free API. Billing and model capabilities vary; check the catalogue before enabling an endpoint.",
+            docsUrl = "https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-responses-api"
+        ),
+        ProviderPreset(
+            id = "zai-glm",
+            name = "Z.AI / Zhipu GLM · International",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.z.ai/api/paas/v4",
+            model = "",
+            note = "ASIA · GLM OpenAI-compatible Chat Completions. API uses the account's own key and balance/resource package; do not assume a permanent free quota. Z.AI also documents MCP calling, but this profile uses Glitch Agent Connect's own function-call proposal flow and explicit on-device confirmation. Check model availability and current regional account rules.",
+            docsUrl = "https://docs.z.ai/api-reference/introduction"
+        ),
+        ProviderPreset(
+            id = "moonshot-kimi",
+            name = "Moonshot AI / Kimi · International",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.moonshot.ai/v1",
+            model = "",
+            note = "ASIA · OpenAI-compatible Chat Completions and tool-use support. API is usage-billed; no recurring free quota is assumed. Mainland China accounts may use a separate api.moonshot.cn endpoint and separate model/account availability. Do not mix keys and endpoints from different regions.",
+            docsUrl = "https://platform.moonshot.ai/docs"
+        ),
+        ProviderPreset(
+            id = "deepinfra",
+            name = "DeepInfra · Global inference",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.deepinfra.com/v1/openai",
+            model = "",
+            note = "GLOBAL · OpenAI-compatible chat completions endpoint with a catalogue of open-weight models. Usage is billed by model/token; no ongoing free quota is guaranteed. Check the account's rate card and selected model before calling.",
+            docsUrl = "https://deepinfra.com/docs"
+        ),
+        ProviderPreset(
+            id = "cerebras",
+            name = "Cerebras Inference · USA",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.cerebras.ai/v1",
+            model = "",
+            note = "USA · OpenAI-compatible inference. Cerebras currently advertises a one-time $5 promotional trial credit, valid for 30 days and requiring a valid payment method. The API pauses after expiry/exhaustion unless PayGo is separately purchased; this is not a recurring free tier. Payment-method eligibility may differ by region, so do not attempt payment workarounds.",
+            docsUrl = "https://www.cerebras.ai/pricing"
+        ),
+        ProviderPreset(
+            id = "together-ai",
+            name = "Together AI · USA",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.together.xyz/v1",
+            model = "",
+            note = "USA · OpenAI-compatible Chat Completions and model catalogue. Treat API requests as billable unless the account dashboard explicitly shows an active trial or credit. Free Playground access, when available, is not the same as a free API allowance.",
+            docsUrl = "https://docs.together.ai/"
+        ),
+        ProviderPreset(
+            id = "fireworks-ai",
+            name = "Fireworks AI · USA",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.fireworks.ai/inference/v1",
+            model = "",
+            note = "USA · OpenAI-compatible inference API and model catalogue. Treat inference as billable unless the account dashboard explicitly shows a trial credit. Image-generation workflow endpoints are separate and are not exposed by this chat adapter.",
+            docsUrl = "https://docs.fireworks.ai/"
+        ),
+        ProviderPreset(
+            id = "perplexity",
+            name = "Perplexity Sonar API · USA",
+            protocol = "openai-compatible",
+            baseUrl = "https://api.perplexity.ai",
+            model = "",
+            note = "USA · OpenAI-compatible chat endpoint focused on web-grounded answers. API is usage-billed; the Perplexity consumer subscription does not include API tokens. Check the model and current token pricing in the API dashboard.",
+            docsUrl = "https://docs.perplexity.ai/"
         ),
         ProviderPreset(
             id = "local-ollama",
