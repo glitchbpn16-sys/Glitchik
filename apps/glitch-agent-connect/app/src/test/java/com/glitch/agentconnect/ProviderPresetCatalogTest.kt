@@ -32,6 +32,46 @@ class ProviderPresetCatalogTest {
     }
 
     @Test
+    fun newRegionalProvidersHaveOfficialHttpsDocumentation() {
+        val ids = listOf(
+            "alibaba-model-studio",
+            "scaleway-generative",
+            "volcengine-ark",
+            "ovhcloud-ai-endpoints",
+            "zai-glm",
+            "moonshot-kimi",
+            "deepinfra",
+            "cerebras",
+            "together-ai",
+            "fireworks-ai",
+            "perplexity"
+        )
+        ids.forEach { id ->
+            val preset = ProviderPresetCatalog.find(id)
+            assertTrue("Missing provider profile: $id", preset != null)
+            assertTrue("Missing HTTPS docs URL: $id", preset?.docsUrl?.startsWith("https://") == true)
+            assertEquals("openai-compatible", preset?.protocol)
+        }
+    }
+
+    @Test
+    fun alibabaPresetMakesSingaporeWorkspaceRequirementExplicit() {
+        val preset = ProviderPresetCatalog.find("alibaba-model-studio")
+        assertTrue(preset?.baseUrl?.contains("workspace-id") == true)
+        assertTrue(preset?.note?.contains("Singapore") == true)
+        assertTrue(preset?.note?.contains("Free Quota Only") == true)
+    }
+
+    @Test
+    fun scalewayAndVolcengineFreeUsageIsBoundedAndNotClaimedAsUnlimited() {
+        val scaleway = ProviderPresetCatalog.find("scaleway-generative")
+        val volcengine = ProviderPresetCatalog.find("volcengine-ark")
+        assertTrue(scaleway?.note?.contains("beta") == true)
+        assertTrue(volcengine?.note?.contains("500,000-token") == true)
+        assertTrue(volcengine?.note?.contains("pauses requests") == true)
+    }
+
+    @Test
     fun yandexAiStudioPresetUsesRussianEndpointAndManualModelUri() {
         val preset = ProviderPresetCatalog.find("yandex-ai-studio")
         assertEquals("yandex-ai-studio", preset?.protocol)
