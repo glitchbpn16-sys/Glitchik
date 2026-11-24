@@ -119,3 +119,21 @@ Official references:
 - NVIDIA NIM hosted APIs: https://docs.api.nvidia.com/nim/reference/llm-apis
 - Cohere Chat v2/rate limits: https://docs.cohere.com/v2/reference/chat and https://docs.cohere.com/v2/docs/rate-limits
 - Novita API endpoint: https://api.novita.ai/openai/v1
+
+
+## Remote access to a PC and Android device
+
+Glitch Agent Connect is an AI/MCP client; it is not itself a remote-desktop server and does not silently control the host OS. Use the following dedicated tools for the actual device connection:
+
+| Goal | Tool | Official source | What it does |
+|---|---|---|---|
+| Give ChatGPT/Codex access to a Windows PC from Android | ChatGPT Desktop Remote Control | https://learn.chatgpt.com/docs/remote-connections | Pair Windows host and Android phone by QR code; continue tasks, review diffs/screenshots and approve commands. Both devices must use the same account/workspace; PC must stay awake and online. |
+| Mirror and control Android from Windows | scrcpy | https://github.com/Genymobile/scrcpy | USB or TCP/IP screen, keyboard/mouse control, audio forwarding on supported Android versions; no root and no companion app on the phone. Download only from the official GitHub project. |
+| Remote-control Android from another device | RustDesk | https://rustdesk.com/ | Screen sharing, input control and file transfer. Android requires screen-capture and input-control permissions; special permissions are requested again when the service starts. |
+| Remote-control a PC or mobile device with a managed relay | RustDesk documentation | https://rustdesk.com/docs/en/client/ | Self-hostable relay/server option; configure access passwords and trusted devices. Do not expose an unauthenticated relay or enable unattended access without a deliberate security review. |
+
+**Recommended arrangement:** ChatGPT Remote Control for AI-assisted work on the Windows PC; scrcpy for the Redmi screen when the phone is physically connected to the PC; RustDesk only when remote access over a network is required. These tools have different roles and should not be treated as interchangeable.
+
+**Safety boundary:** remote commands must be visible and approval-gated. Keep the Windows account password, Android unlock code, API keys and RustDesk unattended-access password private. Do not grant Android Accessibility, Shizuku, ADB or device-admin permissions to an unknown app. Do not use remote access to bypass device locks or another person's consent.
+
+The remote connection is not yet tested on the user's hardware. ChatGPT Remote Control availability can vary by rollout/account/workspace, and RustDesk's Android input control requires manual setup.
