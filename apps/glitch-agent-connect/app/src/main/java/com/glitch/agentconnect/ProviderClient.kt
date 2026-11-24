@@ -569,6 +569,13 @@ class ProviderClient {
             }
         }
         try {
+            // Resolve GigaChat's short-lived OAuth token before entering the
+            // non-suspending Ktor request-builder lambda.
+            val gigachatAccessToken = if (protocolId == "gigachat") {
+                fetchGigaChatAccessToken(client, apiKey)
+            } else {
+                null
+            }
             val response = client.get(endpoint) {
                 when (protocolId) {
                     "gemini" -> {
@@ -576,8 +583,10 @@ class ProviderClient {
                         header("x-goog-api-key", apiKey)
                     }
                     "gigachat" -> {
-                        val accessToken = fetchGigaChatAccessToken(client, apiKey)
-                        header(HttpHeaders.Authorization, "Bearer " + accessToken)
+                        header(
+                            HttpHeaders.Authorization,
+                            "Bearer " + requireNotNull(gigachatAccessToken)
+                        )
                     }
                     "anthropic" -> {
                         require(apiKey.isNotBlank()) { "Для списка моделей Anthropic нужен API key." }
