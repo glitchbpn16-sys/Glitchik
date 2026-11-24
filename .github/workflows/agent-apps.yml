@@ -1,0 +1,73 @@
+name: Agent Apps Android
+
+on:
+  pull_request:
+    branches: [ integration/gdshell-tools-sheet ]
+    paths:
+      - "apps/glitch-agent-connect/**"
+      - "apps/jelly-bridge/**"
+      - ".github/workflows/agent-apps.yml"
+  push:
+    branches: [ feature/glitch-agent-connect-jelly-bridge ]
+    paths:
+      - "apps/glitch-agent-connect/**"
+      - "apps/jelly-bridge/**"
+      - ".github/workflows/agent-apps.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-apps-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build Agent Connect + Jelly Bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 37
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.7.0'
+      - name: Test Glitch Agent Connect
+        run: gradle --no-daemon --stacktrace -p apps/glitch-agent-connect :app:testDebugUnitTest
+      - name: Build Glitch Agent Connect APK
+        run: gradle --no-daemon --stacktrace -p apps/glitch-agent-connect :app:assembleDebug
+      - name: Test Jelly Bridge
+        run: gradle --no-daemon --stacktrace -p apps/jelly-bridge :app:testDebugUnitTest
+      - name: Build Jelly Bridge APK
+        run: gradle --no-daemon --stacktrace -p apps/jelly-bridge :app:assembleDebug
+      - name: Upload Agent Connect APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glitch-Agent-Connect-debug-apk
+          path: apps/glitch-agent-connect/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Jelly Bridge APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jelly-Bridge-debug-apk
+          path: apps/jelly-bridge/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Package source for both standalone apps
+        run: git archive --format=zip --output=Agent-Connect-Jelly-Bridge-source.zip HEAD apps/glitch-agent-connect apps/jelly-bridge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agent-Connect-Jelly-Bridge-source
+          path: Agent-Connect-Jelly-Bridge-source.zip
+          if-no-files-found: error
+          retention-days: 14
