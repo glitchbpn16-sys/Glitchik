@@ -12,7 +12,7 @@ GitHub App installation активна на аккаунте `glitchbpn16-sys`, 
 | https://github.com/glitchbpn16-sys/Gemini-on-ds | Public | Discord/Telegram AI bridge |
 | https://github.com/glitchbpn16-sys/OpenCode-Cloud | Private | Документация и удалённая среда OpenCode |
 
-GitHub App installation предоставляет доступ к репозиториям и событиям PR/коммитов. Это не означает, что каждая сборка уже прошла или что секреты внешних API автоматически подключены.
+GitHub App installation предоставляет доступ к репозиториям и событиям PR/коммитов. В default branch `main` добавлен ручной workflow `.github/workflows/agent-apps.yml` для Android unit tests + APK builds; успешного запуска на актуальной feature-ветке пока нет. Секреты внешних API автоматически не подключаются.
 
 ## 2. Подключённый GitLab и найденные пустые проекты
 
@@ -27,7 +27,7 @@ GitLab connector успешно читает аккаунт и проекты. �
 
 ## 3. Безопасный GitHub → GitLab sync
 
-Добавляется workflow `.github/workflows/mirror-to-gitlab.yml` в source repos Glitchik и Gemini-on-ds. Он запускается только вручную через GitHub Actions.
+Workflow `.github/workflows/mirror-to-gitlab.yml` добавлен в default branch `main` для Glitchik, Gemini-on-ds и OpenCode-Cloud. Для первых двух target paths прописаны заранее; для OpenCode-Cloud владелец вводит созданный GitLab project path вручную. Все три workflow запускаются только вручную через GitHub Actions.
 
 Что делает workflow:
 - берёт полную историю исходного GitHub-репозитория;
@@ -76,6 +76,6 @@ GitHub repo подключён и доступен. Третьего пусто�
 
 - GitHub: доступна работа с тремя исходными репозиториями.
 - GitLab: API-доступ к двум пустым private projects есть.
-- GitHub ↔ GitLab: ручные workflow готовятся/добавляются; до создания двух GitLab Project Access Tokens и добавления их в GitHub Secrets реальная передача кода не запускается.
+- GitHub ↔ GitLab: ручные workflow находятся в default branches трёх GitHub-репозиториев; реальные GitLab push пока не выполнялись, поскольку два target project пусты и secret `GITLAB_MIRROR_TOKEN` ещё не добавлен. Для OpenCode-Cloud target project ещё нужно создать.
 - Provider docs: официальные URL добавлены в каталог и открываются из Agent Connect.
 - Provider accounts: ключи владельца ещё не введены и реальные запросы к внешним провайдерам не проверены.
