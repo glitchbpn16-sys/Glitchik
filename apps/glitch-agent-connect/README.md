@@ -17,7 +17,7 @@ Standalone Android app project (Kotlin + Jetpack Compose) for AI provider connec
 - Display Shizuku binder and permission state. This build does not run shell commands or directly change system settings.
 - Take a one-time snapshot of available RAM, battery saver, charge and thermal status. Generate conservative recommendations for high temperature, low memory and low charge; these are advice only and never alter device settings.
 
-The built-in provider client supports four wire protocols: OpenAI Responses API, OpenAI Chat Completions-compatible (including gateways such as OpenRouter and xAI where configured), Anthropic Messages and Gemini generateContent. Other API formats need a dedicated adapter or gateway. MCP can connect to tools exposed by other applications when they provide an API, MCP server or supported plugin. The app does not scrape API keys from repositories or provide third-party tokens. OAuth requires each provider's own official flow.
+The built-in provider client supports OpenAI Responses API, OpenAI Chat Completions-compatible endpoints, Anthropic Messages, Gemini generateContent, Cohere Chat v2 and GigaChat's OAuth + Chat Completions flow. Other API formats need a dedicated adapter or gateway. MCP can connect to tools exposed by other applications when they provide an API, MCP server or supported plugin. The app does not scrape API keys from repositories or provide third-party tokens. OAuth requires each provider's own official flow.
 
 ## OpenCode Server
 
