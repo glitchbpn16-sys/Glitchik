@@ -141,3 +141,7 @@ Room, DataStore, расширенное чтение тегов для файл�
 ## YouTube and mascot
 
 Glitchik includes a YouTube search shortcut that opens the official YouTube app or browser. YouTube playback and offline features remain inside YouTube. The original Blobby mascot appears in the home screen, player and mini-player; tapping it plays a short Russian Android TTS greeting.
+
+## Обязательные правила разработки
+
+Все обязательные требования к исследованию GitHub, Official API + Extractors, прокси, аудиту кода, CI, тестированию и критериям завершения собраны в [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). Эти правила обязательны для всех последующих изменений проекта.
