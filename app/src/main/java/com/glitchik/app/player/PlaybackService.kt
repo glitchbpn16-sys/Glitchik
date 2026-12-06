@@ -164,11 +164,12 @@ class PlaybackService : MediaSessionService() {
         val activeCacheManager = CacheManager(
             applicationContext,
             onPreloadCompleted = {
+                // The callback runs on CacheManager's worker thread; never read ExoPlayer here.
                 playerEventBus.publish(
                     PlayerEvent(
                         type = PlayerEventType.CACHE_COMPLETED,
-                        mediaId = player?.currentMediaItem?.mediaId,
-                        positionMs = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                        mediaId = null,
+                        positionMs = 0L
                     )
                 )
             }
