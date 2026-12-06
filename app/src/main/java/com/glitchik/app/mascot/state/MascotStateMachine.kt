@@ -75,11 +75,17 @@ class MascotStateMachine(
             when (event) {
                 is MascotEvent.TrackStarted -> {
                     trackId = event.trackId
+                    val previousGenre = genre
                     genre = event.genre?.take(48)
                     cached = event.isCached
                     lastError = null
                     errorLock = false
-                    if (grumpyLock && skipStreak >= 3) {
+                    if (!event.genre.isNullOrBlank() && event.genre != previousGenre) {
+                        accessory = accessoryFor(event.genre, presetId)
+                        mood = MascotState.ABSORBING
+                        pose = MascotPose.SUCTION
+                        cue = VoiceCue.ABSORB
+                    } else if (grumpyLock && skipStreak >= 3) {
                         mood = MascotState.GRUMPY
                     } else {
                         grumpyLock = false
@@ -90,8 +96,12 @@ class MascotStateMachine(
                             MascotState.IDLE
                         }
                     }
-                    pose = if (mood == MascotState.HAPPY) MascotPose.BOUNCING else MascotPose.RESTING
-                    cue = if (mood == MascotState.HAPPY) VoiceCue.HAPPY else VoiceCue.HELLO
+                    if (mood != MascotState.ABSORBING) {
+                        pose = if (mood == MascotState.HAPPY) MascotPose.BOUNCING else MascotPose.RESTING
+                        cue = if (mood == MascotState.HAPPY) VoiceCue.HAPPY else VoiceCue.HELLO
+                    } else {
+                        scheduleReactionReturn()
+                    }
                     touch(now)
                 }
                 is MascotEvent.TrackSkipped -> {
