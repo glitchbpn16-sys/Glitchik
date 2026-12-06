@@ -162,6 +162,7 @@ class MascotStateMachine(
                     scheduleReactionReturn()
                 }
                 is MascotEvent.NetworkChanged -> {
+                    val networkChanged = online != event.isOnline || cached != event.hasCachedTrack
                     online = event.isOnline
                     cached = event.hasCachedTrack
                     touch(now)
@@ -174,7 +175,10 @@ class MascotStateMachine(
                         else -> MascotState.IDLE
                     }
                     pose = poseFor(mood)
-                    cue = if (!online && !cached) VoiceCue.OFFLINE else if (!online) VoiceCue.HAPPY else null
+                    cue = if (!networkChanged) null
+                        else if (!online && !cached) VoiceCue.OFFLINE
+                        else if (!online) VoiceCue.HAPPY
+                        else null
                 }
                 is MascotEvent.PlaybackError -> {
                     lastError = event.errorCode.take(80)
