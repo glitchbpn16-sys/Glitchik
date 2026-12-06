@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.19.0
+# Bloobbyfy — музыкальный плеер Glitchik (0.21.0)
 
 Native Android music player, package `com.glitchik.app`.
 
