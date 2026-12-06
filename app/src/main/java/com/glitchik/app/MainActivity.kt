@@ -187,6 +187,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.collect
 import java.util.UUID
+import java.util.Locale
 import java.util.concurrent.Executor
 import kotlin.math.roundToInt
 
@@ -2538,58 +2539,6 @@ private fun BlobbyMascot(
         onOpenPlayer = onTap
     )
 }
-) {
-    if (!LocalUiBuilderConfig.current.showMascot) return
-    val motion = rememberInfiniteTransition(label = "blobby-idle")
-    val bob by motion.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 2.0f,
-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
-        label = "blobby-bob"
-    )
-    val breathe by motion.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
-        label = "blobby-breathe"
-    )
-    Box(
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer { translationY = bob; scaleX = breathe; scaleY = breathe }
-            .clip(CircleShape)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFE6F3), Color(0xFFFFA7D0), Color(0xFFD96BA8), Color(0x887B477E)),
-                    center = Offset(0.31f, 0.22f),
-                    radius = size.value * 1.25f
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.58f), CircleShape)
-            .clickable(onClick = onTap),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            Modifier.align(Alignment.TopStart).padding(start = size * 0.19f, top = size * 0.14f)
-                .size(size * 0.24f).background(Color.White.copy(alpha = 0.62f), CircleShape)
-        )
-        Row(            modifier = Modifier.offset(y = size * 0.035f),
-            horizontalArrangement = Arrangement.spacedBy(size * 0.18f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
-        }
-        Box(
-            Modifier.offset(y = size * 0.17f).size(width = size * 0.16f, height = size * 0.075f)
-                .background(Color(0xFF8B385D), RoundedCornerShape(50))
-        )
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = size * 0.13f, bottom = size * 0.23f)
-                .size(size * 0.12f).background(Color.White.copy(alpha = 0.28f), CircleShape)
-        )
-    }
-}
 
 @Composable
 private fun TrackArtwork(track: TrackEntry, size: androidx.compose.ui.unit.Dp, colors: GlitchPalette) {
@@ -3137,7 +3086,7 @@ private fun PlayerScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.4.sp
                     )
-                    if (uiBuilder.showMascot) {
+                    if (LocalUiBuilderConfig.current.showMascot) {
                         LocalBloobbyMascotMachine.current?.let { machine ->
                             FullscreenMascotView(
                                 machine = machine,
@@ -4278,6 +4227,7 @@ private fun SettingsScreen(
             onYouTubeAuthorize = onYouTubeAuthorize,
             onYouTubeSearch = onYouTubeSearch,
             onPeerTubeSearch = onPeerTubeSearch,
+            onPeerTubePlay = onPeerTubePlay,
             onSponsorBlockLookup = onSponsorBlockLookup,
             onOpenExternalUrl = onOpenExternalUrl,
             onDownloadUrl = onDownloadUrl
@@ -4291,7 +4241,7 @@ private fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
         InfoTile("Интеграции", "Spotify PKCE · YouTube Data API · PeerTube REST · SponsorBlock · Audius · Radio Browser", Icons.Filled.FolderOpen, colors)
-        InfoTile("Открытые каталоги", "Audius — поток музыки из каталога; Radio Browser — HTTPS интернет-радио", Icons.Filled.Radio, colors)
+        InfoTile("Открытые каталоги", "Audius — поток музыки из каталога; Radio Browser — HTTPS интернет-радио", Icons.Filled.GraphicEq, colors)
         InfoTile("SoundCloud", "Официальный API ожидает защищённый backend для хранения Client Secret", Icons.Filled.PlayCircle, colors)
         Spacer(Modifier.height(12.dp))
         Text(
