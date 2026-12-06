@@ -79,13 +79,23 @@ class AiProviderStore(context: Context) {
         ).takeIf { it.baseUrl.isNotBlank() && it.model.isNotBlank() }
     }
     fun save(config: AiProviderConfig) {
-        require(config.baseUrl.startsWith("https://") || isLocalEndpoint(config.baseUrl)) {
+        val endpoint = config.baseUrl.trim()
+        require(config.name.length <= MAX_NAME_LENGTH) { "Слишком длинное название подключения" }
+        require(endpoint.length <= MAX_ENDPOINT_LENGTH) { "Слишком длинный API endpoint" }
+        require(config.model.isNotBlank() && config.model.length <= MAX_MODEL_LENGTH) {
+            "Укажи корректный идентификатор модели"
+        }
+        require(config.apiKey.length <= MAX_API_KEY_LENGTH) { "API key превышает допустимую длину" }
+        require(endpoint.startsWith("https://") || isLocalEndpoint(endpoint)) {
             "Разрешены HTTPS-адреса и локальные адреса loopback для локальных моделей"
         }
-        require(config.model.isNotBlank()) { "Укажи идентификатор модели" }
+        val parsedEndpoint = URL(endpoint)
+        require(parsedEndpoint.userInfo == null && parsedEndpoint.query == null && parsedEndpoint.ref == null) {
+            "Логины, ключи и query-параметры нельзя помещать в API Base URL"
+        }
         val json = JSONObject()
             .put("name", config.name)
-            .put("base_url", config.baseUrl.trim().trimEnd('/'))
+            .put("base_url", endpoint.trimEnd('/'))
             .put("model", config.model.trim())
             .put("api_key", config.apiKey)
             .put("protocol", config.protocol.name)
@@ -97,7 +107,13 @@ class AiProviderStore(context: Context) {
         val host = runCatching { URL(value).host.lowercase() }.getOrNull() ?: return false
         return host == "localhost" || host == "127.0.0.1" || host == "::1"
     }
-    private companion object { const val STORE_KEY = "ai_provider_config_v1" }
+    private companion object {
+        const val STORE_KEY = "ai_provider_config_v1"
+        const val MAX_NAME_LENGTH = 80
+        const val MAX_ENDPOINT_LENGTH = 2_048
+        const val MAX_MODEL_LENGTH = 200
+        const val MAX_API_KEY_LENGTH = 4_096
+    }
 }
 
 /**
@@ -140,17 +156,27 @@ object AiProviderAdapterRegistry {
 }
 
 class AiProviderClient(private val config: AiProviderConfig) {
-    fun complete(prompt: String, system: String = "Ты — помощник внутри аудиоплеера Глитчик. Отвечай на русском, если пользователь не попросил другой язык."): String {
-        require(prompt.isNotBlank()) { "Сообщение пустое" }
+    fun complete(prompt: String, system: String = "Ты — помощник внутри аудиоплеера Bloobbyfy. Отвечай на русском, если пользователь не попросил другой язык."): String {
+        validateInput(prompt, system)
         return AiProviderAdapterRegistry.complete(config, prompt, system)
     }
 
     internal fun completeBuiltIn(prompt: String, system: String): String {
-        require(prompt.isNotBlank()) { "Сообщение пустое" }
+        validateInput(prompt, system)
         return when (config.protocol) {
             AiProtocol.OPENAI_COMPATIBLE -> openAiCompatible(prompt, system)
             AiProtocol.ANTHROPIC -> anthropic(prompt, system)
             AiProtocol.GEMINI -> gemini(prompt, system)
+        }
+    }
+
+    private fun validateInput(prompt: String, system: String) {
+        require(prompt.isNotBlank()) { "Сообщение пустое" }
+        require(prompt.toByteArray(StandardCharsets.UTF_8).size <= MAX_PROMPT_BYTES) {
+            "Сообщение слишком большое. Максимум 50 000 байт UTF-8."
+        }
+        require(system.toByteArray(StandardCharsets.UTF_8).size <= MAX_SYSTEM_BYTES) {
+            "Системная инструкция слишком большая."
         }
     }
 
@@ -163,7 +189,9 @@ class AiProviderClient(private val config: AiProviderConfig) {
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", prompt)))
             .put("temperature", 0.4)
-        val response = request(endpoint, body, mapOf("Authorization" to "Bearer ${config.apiKey}"))
+        val headers = if (config.apiKey.isBlank()) emptyMap()
+            else mapOf("Authorization" to "Bearer ${config.apiKey}")
+        val response = request(endpoint, body, headers)
         return response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             ?.optString("content")?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Провайдер не вернул текст ответа: ${response.toString().take(700)}")
@@ -179,10 +207,11 @@ class AiProviderClient(private val config: AiProviderConfig) {
             .put("messages", JSONArray().put(JSONObject()
                 .put("role", "user")
                 .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", prompt)))))
-        val response = request(endpoint, body, mapOf(
-            "x-api-key" to config.apiKey,
-            "anthropic-version" to "2023-06-01"
-        ))
+        val headers = buildMap {
+            put("anthropic-version", "2023-06-01")
+            if (config.apiKey.isNotBlank()) put("x-api-key", config.apiKey)
+        }
+        val response = request(endpoint, body, headers)
         val blocks = response.optJSONArray("content") ?: JSONArray()
         return (0 until blocks.length()).mapNotNull { blocks.optJSONObject(it)?.optString("text") }
             .filter { it.isNotBlank() }.joinToString("\n")
@@ -208,10 +237,16 @@ class AiProviderClient(private val config: AiProviderConfig) {
     }
 
     private fun request(endpoint: String, body: JSONObject, headers: Map<String, String>): JSONObject {
+        require(endpoint.length <= MAX_ENDPOINT_LENGTH) { "Слишком длинный API endpoint" }
         val url = URL(endpoint)
+        require(url.userInfo == null && url.query == null && url.ref == null) {
+            "API endpoint не должен содержать логин, ключ или query-параметры"
+        }
         require(url.protocol == "https" || url.host == "localhost" || url.host == "127.0.0.1" || url.host == "::1") {
             "Для удалённых AI-провайдеров требуется HTTPS"
         }
+        val requestBytes = body.toString().toByteArray(StandardCharsets.UTF_8)
+        require(requestBytes.size <= MAX_REQUEST_BYTES) { "AI-запрос превышает допустимый размер" }
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
@@ -223,7 +258,7 @@ class AiProviderClient(private val config: AiProviderConfig) {
             headers.forEach { (name, value) -> if (value.isNotBlank()) setRequestProperty(name, value) }
         }
         try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
+            connection.outputStream.use { it.write(requestBytes) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.use { it.readUtf8Limited(MAX_RESPONSE_BYTES) }.orEmpty()
@@ -240,5 +275,9 @@ class AiProviderClient(private val config: AiProviderConfig) {
 
     private companion object {
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        const val MAX_REQUEST_BYTES = 512 * 1024
+        const val MAX_PROMPT_BYTES = 50_000
+        const val MAX_SYSTEM_BYTES = 10_000
+        const val MAX_ENDPOINT_LENGTH = 2_048
     }
 }
