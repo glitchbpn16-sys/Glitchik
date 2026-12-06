@@ -161,7 +161,18 @@ class PlaybackService : MediaSessionService() {
         equalizerSettings = EqualizerSettingsStore(applicationContext)
         equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
-        val activeCacheManager = CacheManager(applicationContext)
+        val activeCacheManager = CacheManager(
+            applicationContext,
+            onPreloadCompleted = {
+                playerEventBus.publish(
+                    PlayerEvent(
+                        type = PlayerEventType.CACHE_COMPLETED,
+                        mediaId = player?.currentMediaItem?.mediaId,
+                        positionMs = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                    )
+                )
+            }
+        )
         cacheManager = activeCacheManager
         cacheManagerForMascot = activeCacheManager
         extractorPlugins = OpenCatalogExtractorPlugins.createRegistry()
