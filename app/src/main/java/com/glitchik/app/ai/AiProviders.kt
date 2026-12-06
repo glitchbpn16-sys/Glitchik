@@ -2,6 +2,7 @@ package com.glitchik.app.ai
 
 import android.content.Context
 import com.glitchik.app.services.OAuthTokenVault
+import com.glitchik.app.network.readUtf8Limited
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -192,13 +193,13 @@ class AiProviderClient(private val config: AiProviderConfig) {
         val root = config.baseUrl.trimEnd('/')
         val endpoint = if (root.contains(":generateContent")) root
             else "$root/v1beta/models/${config.model}:generateContent"
-        val url = if (config.apiKey.isBlank()) endpoint else endpoint + "?key=" + java.net.URLEncoder.encode(config.apiKey, "UTF-8")
+        val headers = if (config.apiKey.isBlank()) emptyMap() else mapOf("x-goog-api-key" to config.apiKey)
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user")
                 .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             .put("generationConfig", JSONObject().put("temperature", 0.4).put("maxOutputTokens", 1024))
-        val response = request(url, body, emptyMap())
+        val response = request(endpoint, body, headers)
         val candidates = response.optJSONArray("candidates") ?: JSONArray()
         val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
         return (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
@@ -215,7 +216,9 @@ class AiProviderClient(private val config: AiProviderConfig) {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 90_000
+            instanceFollowRedirects = false
             doOutput = true
+            setRequestProperty("Accept", "application/json")
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             headers.forEach { (name, value) -> if (value.isNotBlank()) setRequestProperty(name, value) }
         }
@@ -223,14 +226,19 @@ class AiProviderClient(private val config: AiProviderConfig) {
             connection.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val text = stream?.use { it.readUtf8Limited(MAX_RESPONSE_BYTES) }.orEmpty()
             if (status !in 200..299) {
                 val message = runCatching { JSONObject(text).optJSONObject("error")?.optString("message") }.getOrNull()
                 throw IllegalStateException("AI API HTTP $status: ${message?.takeIf { it.isNotBlank() } ?: text.take(600)}")
             }
+            if (text.isBlank()) throw IllegalStateException("AI API вернул пустой ответ")
             return JSONObject(text)
         } finally {
             connection.disconnect()
         }
+    }
+
+    private companion object {
+        const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     }
 }
