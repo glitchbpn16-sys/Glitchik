@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,6 +135,16 @@ fun FullscreenMascotView(
                 scene,
                 compact = false,
                 blinkFactor = if (scene.eyeExpression == MascotEyes.SLEEPY) 1f else blinkFactor
+            )
+        }
+        IconButton(
+            onClick = { machine.setMuted(!snapshot.isMuted) },
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+        ) {
+            Icon(
+                imageVector = if (snapshot.isMuted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
+                contentDescription = if (snapshot.isMuted) "Включить звуки Bloobby" else "Выключить звуки Bloobby",
+                tint = MaterialTheme.colorScheme.onSurface
             )
         }
         if (showMoodLabel) {
