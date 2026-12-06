@@ -37,7 +37,7 @@ class MascotStateMachine(
     private var online = true
     private var cached = false
     private var lastActivityAt = clockMs()
-    private var lastVolume = 0f
+    private var lastVolume = 1f
     private var skipStreak = 0
     private var grumpyLock = false
     private var accessory = MascotAccessory.NONE
@@ -141,9 +141,9 @@ class MascotStateMachine(
                 }
                 is MascotEvent.VolumeChanged -> {
                     val level = event.level.coerceIn(0f, 1f)
-                    val jump = abs(level - lastVolume)
+                    val jump = level - lastVolume
                     lastVolume = level
-                    if (level >= 0.95f || jump >= 0.30f) {
+                    if ((level >= 0.95f && jump > 0f) || jump >= 0.30f) {
                         mood = MascotState.GRUMPY
                         pose = MascotPose.PUFFED
                         cue = VoiceCue.GRUMPY
