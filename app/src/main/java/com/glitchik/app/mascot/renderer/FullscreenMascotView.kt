@@ -1,0 +1,83 @@
+package com.glitchik.app.mascot.renderer
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.glitchik.app.mascot.state.MascotDisplayMode
+import com.glitchik.app.mascot.state.MascotEvent
+import com.glitchik.app.mascot.state.MascotPose
+import com.glitchik.app.mascot.state.MascotStateMachine
+
+/** Full-focus renderer. It reads the same state stream as CompactMascotView. */
+@Composable
+fun FullscreenMascotView(
+    machine: MascotStateMachine,
+    modifier: Modifier = Modifier,
+    size: Dp = 208.dp,
+    showMoodLabel: Boolean = true
+) {
+    val snapshot by machine.state.collectAsState()
+    val scene = MascotSceneSpec.from(snapshot)
+    val motion = rememberInfiniteTransition(label = "bloobby-fullscreen-idle")
+    val breathe by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(tween(if (scene.pose == MascotPose.DROWSY) 3_200 else 2_100), RepeatMode.Reverse),
+        label = "bloobby-fullscreen-breathe"
+    )
+    val reactionScale by animateFloatAsState(
+        targetValue = when (scene.pose) {
+            MascotPose.BOUNCING -> 1.045f
+            MascotPose.PUFFED -> 1.025f
+            MascotPose.DODGING -> 0.96f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 340f),
+        label = "bloobby-fullscreen-reaction"
+    )
+
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(
+                modifier = Modifier
+                    .size(size)
+                    .scale(breathe * reactionScale)
+                    .semantics {
+                        contentDescription = scene.moodLabel
+                        role = Role.Button
+                    }
+                    .clickable {
+                        machine.dispatch(MascotEvent.UserPoke(0.76f, 0.5f, MascotDisplayMode.FULLSCREEN))
+                    }
+            ) {
+                drawBloobby(scene, compact = false)
+            }
+        }
+        if (showMoodLabel) {
+            Text(scene.moodLabel, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
