@@ -4,6 +4,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -11,7 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.MaterialTheme
@@ -67,10 +68,13 @@ fun FullscreenMascotView(
         ),
         label = "bloobby-fullscreen-blink"
     )
-    val walkOffset by motion.animateFloat(
-        initialValue = -2f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(4_600), RepeatMode.Reverse),
+    val walkProgress by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(18_000, easing = LinearEasing),
+            RepeatMode.Restart
+        ),
         label = "bloobby-fullscreen-walk"
     )
     val reactionScale by animateFloatAsState(
@@ -84,26 +88,55 @@ fun FullscreenMascotView(
         label = "bloobby-fullscreen-reaction"
     )
 
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(
-                modifier = Modifier
-                    .size(size)
-                    .offset(x = if (snapshot.isPlaying) walkOffset.dp else 0.dp)
-                    .scale(breathe * reactionScale)
-                    .semantics {
-                        contentDescription = scene.moodLabel
-                        role = Role.Button
-                    }
-                    .clickable {
-                        machine.dispatch(MascotEvent.UserPoke(0.76f, 0.5f, MascotDisplayMode.FULLSCREEN))
-                    }
-            ) {
-                drawBloobby(scene, compact = false, blinkFactor = if (scene.eyeExpression == MascotEyes.SLEEPY) 1f else blinkFactor)
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.TopStart) {
+        val maxX = (maxWidth - size).coerceAtLeast(0.dp)
+        val maxY = (maxHeight - size).coerceAtLeast(0.dp)
+        val progress = if (snapshot.isPlaying) walkProgress.coerceIn(0f, 0.999999f) else 0f
+        val mascotX: Dp
+        val mascotY: Dp
+        when {
+            progress < 0.25f -> {
+                mascotX = maxX * (progress * 4f)
+                mascotY = 0.dp
+            }
+            progress < 0.50f -> {
+                mascotX = maxX
+                mascotY = maxY * ((progress - 0.25f) * 4f)
+            }
+            progress < 0.75f -> {
+                mascotX = maxX * (1f - (progress - 0.50f) * 4f)
+                mascotY = maxY
+            }
+            else -> {
+                mascotX = 0.dp
+                mascotY = maxY * (1f - (progress - 0.75f) * 4f)
             }
         }
+        Canvas(
+            modifier = Modifier
+                .offset(x = mascotX, y = mascotY)
+                .size(size)
+                .scale(breathe * reactionScale)
+                .semantics {
+                    contentDescription = scene.moodLabel
+                    role = Role.Button
+                }
+                .clickable {
+                    machine.dispatch(MascotEvent.UserPoke(0.76f, 0.5f, MascotDisplayMode.FULLSCREEN))
+                }
+        ) {
+            drawBloobby(
+                scene,
+                compact = false,
+                blinkFactor = if (scene.eyeExpression == MascotEyes.SLEEPY) 1f else blinkFactor
+            )
+        }
         if (showMoodLabel) {
-            Text(scene.moodLabel, style = MaterialTheme.typography.labelMedium)
+            Text(
+                scene.moodLabel,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                style = MaterialTheme.typography.labelMedium
+            )
         }
     }
 }
