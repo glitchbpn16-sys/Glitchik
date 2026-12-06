@@ -18,21 +18,24 @@ jobs:
     name: Test, lint and build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           accept-android-sdk-licenses: true
           packages: 'platform-tools'
-      - name: Install stable Android SDK 37
+      - name: Install Android SDK API 37 preview
         run: |
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          sdkmanager --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
+          fi
+          test -d "$ANDROID_HOME/platforms/android-37"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
@@ -68,7 +71,7 @@ jobs:
           TAG="glitchik-0.21.1-preview"
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          NOTES="Preview build of Glitchik 0.21.1 from feature/ui-builder-clean-room. Includes the provider registry hardening and the 0.21.x playback, cache, lyrics and AI foundations. Debug APK for device testing; not production-signed."
+          NOTES="Preview build of Glitchik 0.21.1 from feature/ui-builder-clean-room. Debug APK for device testing; not production-signed."
           if gh release view "$TAG" --repo "glitchbpn16-sys/Glitchik" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber --repo "glitchbpn16-sys/Glitchik"
           else
