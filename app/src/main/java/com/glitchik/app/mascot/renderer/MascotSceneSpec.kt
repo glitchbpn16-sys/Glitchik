@@ -56,7 +56,9 @@ data class MascotSceneSpec(
                     else -> 1.2f
                 },
                 breathAmplitude = if (mood == MascotState.SLEEPY) 0.018f else 0.008f,
-                moodLabel = when (mood) {
+                moodLabel = if (snapshot.isMuted) {
+                    "Bloobby молчит"
+                } else when (mood) {
                     MascotState.IDLE -> "Bloobby ждёт"
                     MascotState.HAPPY -> "Bloobby доволен"
                     MascotState.GRUMPY -> "Bloobby капризничает"
