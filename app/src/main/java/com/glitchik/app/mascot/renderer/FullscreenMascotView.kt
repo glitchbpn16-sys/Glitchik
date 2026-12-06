@@ -4,6 +4,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -49,6 +50,28 @@ fun FullscreenMascotView(
         animationSpec = infiniteRepeatable(tween(if (scene.pose == MascotPose.DROWSY) 3_200 else 2_100), RepeatMode.Reverse),
         label = "bloobby-fullscreen-breathe"
     )
+    val blinkFactor by motion.animateFloat(
+        initialValue = 1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 3_200
+                1f at 0
+                1f at 2_940
+                0.08f at 2_995
+                1f at 3_060
+                1f at 3_200
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bloobby-fullscreen-blink"
+    )
+    val walkOffset by motion.animateFloat(
+        initialValue = -2f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(tween(4_600), RepeatMode.Reverse),
+        label = "bloobby-fullscreen-walk"
+    )
     val reactionScale by animateFloatAsState(
         targetValue = when (scene.pose) {
             MascotPose.BOUNCING -> 1.045f
@@ -65,6 +88,7 @@ fun FullscreenMascotView(
             Canvas(
                 modifier = Modifier
                     .size(size)
+                    .offset(x = if (snapshot.isPlaying) walkOffset.dp else 0.dp)
                     .scale(breathe * reactionScale)
                     .semantics {
                         contentDescription = scene.moodLabel
@@ -74,7 +98,7 @@ fun FullscreenMascotView(
                         machine.dispatch(MascotEvent.UserPoke(0.76f, 0.5f, MascotDisplayMode.FULLSCREEN))
                     }
             ) {
-                drawBloobby(scene, compact = false)
+                drawBloobby(scene, compact = false, blinkFactor = if (scene.eyeExpression == MascotEyes.SLEEPY) 1f else blinkFactor)
             }
         }
         if (showMoodLabel) {
