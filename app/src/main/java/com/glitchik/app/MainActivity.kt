@@ -212,59 +212,69 @@ internal data class TrackEntry(
         .build()
 }
 
-private enum class VisualPreset(val title: String, val description: String) {
-    MATERIAL3_EXPRESSIVE(
-        title = "Material 3 Expressive",
-        description = "Выразительная геометрия, динамические цвета и пружинящая навигация"
-    ),
-    LIQUID_GLASS(
-        title = "Liquid Glass",
-        description = "Полупрозрачные слои, блики и глубина без постоянного тяжёлого blur"
-    ),
-    ONE_UI_9(
-        title = "One UI 9 · concept",
-        description = "Крупная типографика, спокойные поверхности и удобные зоны касания"
-    ),
-    YOUTUBE_MUSIC(
-        title = "YouTube Music · inspired",
-        description = "Тёмная музыкальная подача, крупные обложки и выразительный акцент"
-    ),
-    YOUTUBE(
-        title = "YouTube · inspired",
-        description = "Контрастная видеоподача, строгая сетка и красный акцент"
-    ),
-    SPOTIFY(
-        title = "Spotify · inspired",
-        description = "Глубокие тёмные оттенки и зелёный музыкальный акцент"
-    ),
-    MYSPOTI(
-        title = "MySpoti",
-        description = "Персональная фиолетово-розовая тема Глитчика"
-    ),
-    SOUNDCLOUD(
-        title = "SoundCloud · inspired",
-        description = "Графитовая основа и тёплый оранжевый акцент"
-    ),
-    WINDOWS_FLUENT(
-        title = "Windows Fluent",
-        description = "Сдержанная акриловая многослойность и холодная синяя палитра"
-    ),
-    LINUX_ADWAITA(
-        title = "Linux · Adwaita inspired",
-        description = "Нейтральная графитовая поверхность и ясные системные акценты"
-    ),
-    OLED_MINT(title = "Pure OLED · Mint", description = "Абсолютный чёрный фон и мятный акцент для AMOLED"),
-    SOFT_BLUE(title = "Soft Blue", description = "Спокойная синяя палитра и мягкие панели"),
-    EDGE_CYAN(title = "Edge Cyan", description = "Холодный графит и голубая подсветка"),
-    RETRO_EMBER(title = "Retro Ember", description = "Тёплая винтажная палитра с янтарно-коралловым акцентом"),
-    SYMPHONY_VIOLET(title = "Symphony Violet", description = "Ночной фиолетовый градиент"),
-    CARBON_INDIGO(title = "Carbon Indigo", description = "Угольный фон и индиго"),
-    PIXEL_LAVENDER(title = "Pixel Lavender", description = "Нейтральные поверхности и лавандовый акцент"),
-    MONO_TYPE(title = "Mono Type", description = "Минимальная чёрно-белая типографика"),
-    TEAL_MINIMAL(title = "Teal Minimal", description = "Компактная бирюзовая палитра"),
-    NEON_CORAL(title = "Neon Coral", description = "Тёмная сцена и коралловый акцент"),
-    SQUARE_AMBER(title = "Square Amber", description = "Геометричная графитовая палитра с янтарным акцентом"),
-    MATRIX_GREEN(title = "Matrix Green", description = "Тёмный металлический фон и матричный зелёный")
+private enum class VisualPreset(
+    val title: String,
+    val description: String,
+    val category: String = "Signature"
+) {
+    MATERIAL3_EXPRESSIVE("Material 3 Expressive", "Выразительная геометрия, динамические цвета и пружинящая навигация"),
+    LIQUID_GLASS("Liquid Glass", "Полупрозрачные слои и глубина; без обязательного тяжёлого blur"),
+    ONE_UI_9("One UI concept", "Крупная типографика, спокойные поверхности и широкие зоны касания"),
+    YOUTUBE_MUSIC("Music Bloom", "Тёмная музыкальная подача, крупные обложки и розовый акцент"),
+    YOUTUBE("Cinema Red", "Контрастная видеоподача, строгая сетка и красный акцент"),
+    SPOTIFY("Evergreen", "Глубокие тёмные оттенки и зелёный музыкальный акцент"),
+    MYSPOTI("MySpoti", "Персональная фиолетово-розовая тема Bloobbyfy"),
+    SOUNDCLOUD("Amber Wave", "Графитовая основа и тёплый оранжевый акцент"),
+    WINDOWS_FLUENT("Windows Fluent", "Сдержанная акриловая многослойность и холодная синяя палитра"),
+    LINUX_ADWAITA("Adwaita", "Нейтральная графитовая поверхность и ясные системные акценты"),
+    OLED_MINT("Pure OLED · Mint", "Абсолютный чёрный фон и мятный акцент для AMOLED"),
+    SOFT_BLUE("Soft Blue", "Спокойная синяя палитра и мягкие панели"),
+    EDGE_CYAN("Edge Cyan", "Холодный графит и голубая подсветка"),
+    RETRO_EMBER("Retro Ember", "Тёплая винтажная палитра с янтарно-коралловым акцентом"),
+    SYMPHONY_VIOLET("Symphony Violet", "Ночной фиолетовый музыкальный зал"),
+    CARBON_INDIGO("Carbon Indigo", "Угольная сцена и глубокий индиго"),
+    PIXEL_LAVENDER("Pixel Lavender", "Пиксельная геометрия и лавандовый акцент"),
+    MONO_TYPE("Mono Type", "Минималистичная чёрно-белая типографика"),
+    TEAL_MINIMAL("Teal Minimal", "Компактная бирюзовая палитра"),
+    NEON_CORAL("Neon Coral", "Тёмная сцена и коралловый акцент"),
+    SQUARE_AMBER("Square Amber", "Геометричная графитовая палитра с янтарным акцентом"),
+    MATRIX_GREEN("Matrix Green", "Терминальный зелёный и строгие монохромные поверхности"),
+
+    PORCELAIN_DAY("Porcelain Day", "Светлая фарфоровая поверхность с лавандовым акцентом", "Light & Paper"),
+    SAKURA_PAPER("Sakura Paper", "Бумажный розовый и мягкие винные акценты", "Light & Paper"),
+    CREAM_PAPER("Cream Paper", "Тёплая бумага, угольный текст и медовый тон", "Light & Paper"),
+    ARCTIC_LIGHT("Arctic Light", "Холодный дневной интерфейс с небесным синим", "Light & Paper"),
+    MIST_BLUE("Mist Blue", "Туманно-голубая светлая тема без стеклянных слоёв", "Light & Paper"),
+    CHALK_WHITE("Chalk White", "Чистая меловая поверхность и монохромные детали", "Light & Paper"),
+
+    MATCHA_GARDEN("Matcha Garden", "Матча, светлый шалфей и спокойная ботаническая палитра", "Nature & Calm"),
+    FOREST_CANOPY("Forest Canopy", "Глубокий лесной зелёный с тёплыми листовыми оттенками", "Nature & Calm"),
+    DEEP_FOREST("Deep Forest", "Плотный хвойный фон и мягкий нефрит", "Nature & Calm"),
+    SEA_GLASS("Sea Glass", "Морская пена и прохладные бирюзовые поверхности", "Nature & Calm"),
+    OCEAN_DEPTH("Ocean Depth", "Глубокий синий, морская волна и светлый циан", "Nature & Calm"),
+    DESERT_SAGE("Desert Sage", "Песчаник, шалфей и сухая охра", "Nature & Calm"),
+
+    STUDIO_GRAPHITE("Studio Graphite", "Нейтральная студийная поверхность и точные контрасты", "Audio Studio"),
+    HIFI_COPPER("Hi-Fi Copper", "Медная шкала, тёплый металл и чёрный фон", "Audio Studio"),
+    WAVEFORM_AZURE("Waveform Azure", "Синий сигнал, графит и чистая сетка", "Audio Studio"),
+    VINYL_WARM("Vinyl Warm", "Виниловый тёплый чёрный и кремовые надписи", "Audio Studio"),
+    CASSETTE_CHROME("Cassette Chrome", "Холодный хром и кассетный индустриальный акцент", "Audio Studio"),
+    MIXER_AMBER("Mixer Amber", "Тёмная микшерная панель с янтарными сигналами", "Audio Studio"),
+
+    PHONO_BURGUNDY("Phono Burgundy", "Бордовый аналоговый зал и кремовые детали", "Retro & Terminal"),
+    CRT_PHOSPHOR("CRT Phosphor", "Фосфорный зелёный и компактная терминальная графика", "Retro & Terminal"),
+    DOS_AMBER("DOS Amber", "Старый янтарный терминал на угольно-чёрном фоне", "Retro & Terminal"),
+    TERMINAL_VIOLET("Terminal Violet", "Фиолетовая моноширинная ночная тема", "Retro & Terminal"),
+    PIXEL_ARCADE("Pixel Arcade", "Аркадный фиолетовый, синий и яркий лайм", "Retro & Terminal"),
+    SYNTHWAVE("Synthwave", "Ночной синтвейв с розовым и электрическим синим", "Retro & Terminal"),
+
+    VAPOR_DUSK("Vapor Dusk", "Пыльная сирень и приглушённый неон", "Color Stages"),
+    ELECTRIC_LIME("Electric Lime", "Лаймовый сигнал на тёмной нейтральной сцене", "Color Stages"),
+    RUBY_NIGHT("Ruby Night", "Рубиновый акцент и глубокие тёмные поверхности", "Color Stages"),
+    LAVENDER_FOG("Lavender Fog", "Серо-лиловая туманная палитра", "Color Stages"),
+    AURORA_POLAR("Aurora Polar", "Холодное северное сияние с зелёно-синими акцентами", "Color Stages"),
+    SUNSET_PEACH("Sunset Peach", "Персиковый закат, коралл и тёплый сливовый", "Color Stages"),
+    COBALT_NOIR("Cobalt Noir", "Почти чёрный фон и чистый кобальтовый синий", "Color Stages")
 }
 
 // These are independent Glitchik design tokens, not copies of third-party screens or assets.
@@ -412,6 +422,41 @@ private fun paletteFor(preset: VisualPreset): GlitchPalette {
         VisualPreset.NEON_CORAL -> palette(0xFF0B090A, 0xFF050405, 0xFF161214, 0xFF241D20, 0xFFF43F5E, 0xFF4A1020, 0xFFFF9AAE, 0xFFFFF1F2, 0xFFA1888E, 0xFF53323B, 0xFF9F2948, 0xFF6D2849, 0xFF351D32, 0xFF100B0D)
         VisualPreset.SQUARE_AMBER -> palette(0xFF050505, 0xFF000000, 0xFF0F0F0F, 0xFF1A1A1A, 0xFFFACC15, 0xFF443400, 0xFFFFE082, 0xFFFFFFFF, 0xFF888888, 0xFF383838, 0xFF765D10, 0xFF4B421C, 0xFF262313, 0xFF080808)
         VisualPreset.MATRIX_GREEN -> palette(0xFF191923, 0xFF0D0D13, 0xFF252533, 0xFF323244, 0xFF00FF00, 0xFF003300, 0xFF80FF80, 0xFFDAFFDA, 0xFF9E9EB3, 0xFF3D3D50, 0xFF386B38, 0xFF254C36, 0xFF172B25, 0xFF15151D)
+        VisualPreset.PORCELAIN_DAY -> palette(0xFFF6F3FA, 0xFFEDEAF3, 0xFFFFFFFF, 0xFFE5E1ED, 0xFF6750A4, 0xFFFFFFFF, 0xFF625B71, 0xFF1C1B20, 0xFF625D6B, 0xFFD3CEDB, 0xFFB6A8D8, 0xFF8E9BC7, 0xFFD8C3E8, 0xFFE9E5EF)
+        VisualPreset.SAKURA_PAPER -> palette(0xFFFFF4F5, 0xFFF8E7EB, 0xFFFFFBFC, 0xFFF0DDE2, 0xFFB74F70, 0xFFFFFFFF, 0xFF88536A, 0xFF28181D, 0xFF785C63, 0xFFE4C8D0, 0xFFE7A9BC, 0xFFCA7894, 0xFFF2D1D7, 0xFFF6E7EB)
+        VisualPreset.CREAM_PAPER -> palette(0xFFF6F0E5, 0xFFECE2D2, 0xFFFFFAF0, 0xFFE5D9C6, 0xFF805A2B, 0xFFFFFFFF, 0xFF76624B, 0xFF251F17, 0xFF756B5C, 0xFFD5C8B4, 0xFFD9A85B, 0xFFB77A42, 0xFFE8D6B6, 0xFFEDE3D4)
+        VisualPreset.ARCTIC_LIGHT -> palette(0xFFF0F6FC, 0xFFE4EDF6, 0xFFFAFCFF, 0xFFDCE8F4, 0xFF356B9A, 0xFFFFFFFF, 0xFF547C9F, 0xFF172534, 0xFF5E7183, 0xFFC6D5E3, 0xFF8DB8DA, 0xFF6D9FC7, 0xFFBBD4E8, 0xFFE4EDF5)
+        VisualPreset.MIST_BLUE -> palette(0xFFEAF1F5, 0xFFDDE8EF, 0xFFF7FAFC, 0xFFD7E3EB, 0xFF456F86, 0xFFFFFFFF, 0xFF6D93A7, 0xFF172B35, 0xFF617985, 0xFFC0D2DB, 0xFF9FC4D0, 0xFF789EB8, 0xFFC8DEE0, 0xFFE2EBF0)
+        VisualPreset.CHALK_WHITE -> palette(0xFFF7F7F5, 0xFFECEDEA, 0xFFFFFFFF, 0xFFE4E5E1, 0xFF444A50, 0xFFFFFFFF, 0xFF747B80, 0xFF171A1D, 0xFF697176, 0xFFD1D4D2, 0xFF9DA6A7, 0xFF78858A, 0xFFD7DBD6, 0xFFE9EBE8)
+
+        VisualPreset.MATCHA_GARDEN -> palette(0xFF18211A, 0xFF0C120E, 0xFF222D24, 0xFF2D3B30, 0xFFB6D69A, 0xFF23351B, 0xFFD5E9C5, 0xFFF1F6EC, 0xFFB1C0A9, 0xFF4A5D49, 0xFF668C55, 0xFF9BAF6E, 0xFF354E38, 0xFF131C15)
+        VisualPreset.FOREST_CANOPY -> palette(0xFF14251D, 0xFF09140F, 0xFF1D3328, 0xFF294536, 0xFF9BCB8C, 0xFF1B351F, 0xFFC5E2B8, 0xFFEAF4E8, 0xFFA8BCA8, 0xFF405E4A, 0xFF4E805D, 0xFF9A9F5E, 0xFF263E32, 0xFF101D16)
+        VisualPreset.DEEP_FOREST -> palette(0xFF0B1A16, 0xFF06100D, 0xFF12251F, 0xFF1B332A, 0xFF4FC49A, 0xFF062D21, 0xFFA4E2C8, 0xFFE5F4EC, 0xFF8CAFA1, 0xFF315348, 0xFF277A5F, 0xFF4F9274, 0xFF174B3C, 0xFF0B1713)
+        VisualPreset.SEA_GLASS -> palette(0xFF10252A, 0xFF081518, 0xFF19343A, 0xFF24464D, 0xFF80D9D0, 0xFF103C3A, 0xFFB0ECE3, 0xFFE9FAF7, 0xFFA0C2C0, 0xFF3C6668, 0xFF3E8D91, 0xFF6BB5AF, 0xFF245A62, 0xFF0D2025)
+        VisualPreset.OCEAN_DEPTH -> palette(0xFF071B31, 0xFF040E1B, 0xFF102A45, 0xFF193A59, 0xFF36B8D5, 0xFF063445, 0xFF9BE6F4, 0xFFE9F7FC, 0xFF91B6C9, 0xFF31576F, 0xFF176B91, 0xFF238DA2, 0xFF173B63, 0xFF09182A)
+        VisualPreset.DESERT_SAGE -> palette(0xFF29251D, 0xFF15140F, 0xFF373126, 0xFF484033, 0xFFC5A66A, 0xFF42341C, 0xFFD9C49A, 0xFFF4EFE3, 0xFFC2B7A1, 0xFF655B48, 0xFF9B7950, 0xFF76836C, 0xFF4D5540, 0xFF201D17)
+
+        VisualPreset.STUDIO_GRAPHITE -> palette(0xFF17191C, 0xFF0B0D10, 0xFF22262B, 0xFF2D3339, 0xFFCAD3DC, 0xFF252A30, 0xFF8FA6B5, 0xFFF2F4F6, 0xFFA4ADB5, 0xFF48515A, 0xFF4F6575, 0xFF697B88, 0xFF303A45, 0xFF111418)
+        VisualPreset.HIFI_COPPER -> palette(0xFF1D1714, 0xFF0C0908, 0xFF2A211D, 0xFF3B2B24, 0xFFCF8E5E, 0xFF442515, 0xFFE2B18A, 0xFFF8EEE7, 0xFFC2AA9C, 0xFF62483C, 0xFF9F5F3E, 0xFFB9875A, 0xFF4E3226, 0xFF17110E)
+        VisualPreset.WAVEFORM_AZURE -> palette(0xFF101B2A, 0xFF070E18, 0xFF18283A, 0xFF24374E, 0xFF4DB6FF, 0xFF082A46, 0xFF9DDCFF, 0xFFEAF6FF, 0xFF9BB9CF, 0xFF3C5D79, 0xFF2D77B5, 0xFF36A1C8, 0xFF214B71, 0xFF0C1725)
+        VisualPreset.VINYL_WARM -> palette(0xFF221C18, 0xFF0E0B09, 0xFF302821, 0xFF40352B, 0xFFD9C6A0, 0xFF46351E, 0xFFE8DCC3, 0xFFF7F0E4, 0xFFC0B29A, 0xFF625746, 0xFF947148, 0xFF705C4D, 0xFF4A392B, 0xFF1A1410)
+        VisualPreset.CASSETTE_CHROME -> palette(0xFF161B22, 0xFF080B10, 0xFF202832, 0xFF2C3844, 0xFF9BB7C8, 0xFF22343F, 0xFFD1E2E9, 0xFFF1F6F8, 0xFFA7BBC4, 0xFF4C626D, 0xFF647E8D, 0xFF9AAAB0, 0xFF334D5B, 0xFF10171F)
+        VisualPreset.MIXER_AMBER -> palette(0xFF1F1A11, 0xFF0C0A06, 0xFF2D2719, 0xFF403622, 0xFFFFC45E, 0xFF4A310A, 0xFFFFE0A0, 0xFFFFF7E8, 0xFFC8B99C, 0xFF65563B, 0xFFB37A24, 0xFF937035, 0xFF574222, 0xFF19140C)
+
+        VisualPreset.PHONO_BURGUNDY -> palette(0xFF24131C, 0xFF0D080D, 0xFF35202B, 0xFF472C38, 0xFFE7A5B7, 0xFF4A1D30, 0xFFF0C7C7, 0xFFF9EDF0, 0xFFC7AAB4, 0xFF674653, 0xFF9E4B68, 0xFFB77779, 0xFF4B3041, 0xFF1A1017)
+        VisualPreset.CRT_PHOSPHOR -> palette(0xFF07170F, 0xFF020904, 0xFF102218, 0xFF193023, 0xFF69F49A, 0xFF073A1D, 0xFFA9FFC1, 0xFFE3FBEA, 0xFF88B797, 0xFF315841, 0xFF2C8C4A, 0xFF5A9C54, 0xFF174A2A, 0xFF06120B)
+        VisualPreset.DOS_AMBER -> palette(0xFF1E1708, 0xFF080600, 0xFF2D220C, 0xFF40300D, 0xFFFFD166, 0xFF503300, 0xFFFFE6A3, 0xFFFFF5D6, 0xFFC2A96E, 0xFF66502A, 0xFFB47B18, 0xFF8D6A24, 0xFF4E390E, 0xFF171105)
+        VisualPreset.TERMINAL_VIOLET -> palette(0xFF171020, 0xFF08060E, 0xFF251A31, 0xFF332342, 0xFFC59BFF, 0xFF351C52, 0xFFDCC1FF, 0xFFF6EEFF, 0xFFBCA8CF, 0xFF59486A, 0xFF8054A7, 0xFF674D91, 0xFF3B2D58, 0xFF120D19)
+        VisualPreset.PIXEL_ARCADE -> palette(0xFF17102A, 0xFF080616, 0xFF241A3D, 0xFF332451, 0xFFFF5AC8, 0xFF4A1244, 0xFF8DEBFF, 0xFFF9F2FF, 0xFFBBAECD, 0xFF5A4775, 0xFF733FB9, 0xFF287CA8, 0xFF3A285D, 0xFF120D21)
+        VisualPreset.SYNTHWAVE -> palette(0xFF1B1030, 0xFF080817, 0xFF29193F, 0xFF392353, 0xFFFF6AC8, 0xFF4A1241, 0xFF69D9FF, 0xFFF9F0FF, 0xFFC4A9D1, 0xFF5B3E6D, 0xFF9A3CB9, 0xFF2F6FAE, 0xFF4B2B72, 0xFF150D25)
+
+        VisualPreset.VAPOR_DUSK -> palette(0xFF20182A, 0xFF0D0B16, 0xFF2D2339, 0xFF3A2E49, 0xFFC3A0D8, 0xFF3D2851, 0xFFE1C3E9, 0xFFF6F0F8, 0xFFBDAEC4, 0xFF5D4F69, 0xFF8B659B, 0xFF6D648C, 0xFF443653, 0xFF191323)
+        VisualPreset.ELECTRIC_LIME -> palette(0xFF11170D, 0xFF060A04, 0xFF1B2414, 0xFF29351C, 0xFFB7F34A, 0xFF2A4106, 0xFFD8F7A0, 0xFFF4F9E9, 0xFFB1C095, 0xFF52633C, 0xFF719D27, 0xFF8C9B39, 0xFF3A5120, 0xFF0E1309)
+        VisualPreset.RUBY_NIGHT -> palette(0xFF260F19, 0xFF0C060B, 0xFF351926, 0xFF472331, 0xFFFF6389, 0xFF4B1426, 0xFFFFB0C1, 0xFFFFF0F4, 0xFFC5A2AD, 0xFF68404E, 0xFF9D3155, 0xFFBC536D, 0xFF4B273C, 0xFF1A0B12)
+        VisualPreset.LAVENDER_FOG -> palette(0xFF211E2A, 0xFF0E0D14, 0xFF2D2938, 0xFF3B3549, 0xFFB8A6D9, 0xFF382B50, 0xFFD7CBE8, 0xFFF4F0F7, 0xFFB8AFBE, 0xFF5A5367, 0xFF7E739C, 0xFF9587B6, 0xFF49415F, 0xFF191722)
+        VisualPreset.AURORA_POLAR -> palette(0xFF0B1B28, 0xFF050C14, 0xFF142A39, 0xFF1E3A4A, 0xFF69E0C2, 0xFF0C3A38, 0xFF9EDDF0, 0xFFEAF8F8, 0xFF91B8C0, 0xFF315967, 0xFF2C8F82, 0xFF4E91B7, 0xFF214E63, 0xFF091722)
+        VisualPreset.SUNSET_PEACH -> palette(0xFF291820, 0xFF100B12, 0xFF38232D, 0xFF4A3039, 0xFFFFA77D, 0xFF4A251C, 0xFFFFD0A8, 0xFFFFF3EA, 0xFFD1B1A5, 0xFF694A43, 0xFFCB684D, 0xFFAE5269, 0xFF503249, 0xFF20121A)
+        VisualPreset.COBALT_NOIR -> palette(0xFF0B1222, 0xFF040812, 0xFF141F33, 0xFF1F2D45, 0xFF4D8CFF, 0xFF102E60, 0xFF9BBFFF, 0xFFEDF3FF, 0xFF9EABC3, 0xFF394D70, 0xFF2454A1, 0xFF376FA9, 0xFF1E3F75, 0xFF08101E)
     }
 }
 
@@ -4080,9 +4125,22 @@ private fun SettingsScreen(
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(11.dp))
-        VisualPreset.entries.forEach { preset ->
-            PresetCard(preset = preset, selected = selectedPreset == preset, onClick = { onPresetSelected(preset) })
-            Spacer(Modifier.height(10.dp))
+        VisualPreset.entries.groupBy { it.category }.forEach { (category, presets) ->
+            Text(
+                category,
+                color = colors.primary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp, bottom = 3.dp)
+            )
+            presets.forEach { preset ->
+                PresetCard(
+                    preset = preset,
+                    selected = selectedPreset == preset,
+                    onClick = { onPresetSelected(preset) }
+                )
+                Spacer(Modifier.height(10.dp))
+            }
         }
 
         Spacer(Modifier.height(10.dp))
