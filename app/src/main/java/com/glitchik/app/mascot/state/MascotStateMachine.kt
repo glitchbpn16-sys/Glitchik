@@ -188,12 +188,16 @@ class MascotStateMachine(
                     touch(now)
                     val dodge = event.x < 0.42f || event.x > 0.78f
                     pose = if (dodge) MascotPose.DODGING else MascotPose.PUFFED
-                    mood = if (grumpyLock) MascotState.GRUMPY else MascotState.HAPPY
+                    mood = when {
+                        errorLock || grumpyLock -> MascotState.GRUMPY
+                        !online && !cached -> MascotState.OFFLINE_GRUMP
+                        else -> MascotState.HAPPY
+                    }
                     cue = if (dodge) VoiceCue.POKE_DODGE else VoiceCue.POKE_PUFF
                 }
                 MascotEvent.TrackLiked, MascotEvent.CacheCompleted -> {
                     touch(now)
-                    if (!grumpyLock && !( !online && !cached)) {
+                    if (!errorLock && !grumpyLock && !( !online && !cached)) {
                         mood = MascotState.HAPPY
                         pose = MascotPose.BOUNCING
                         cue = if (event == MascotEvent.CacheCompleted) VoiceCue.CACHE_SUCCESS else VoiceCue.HAPPY
