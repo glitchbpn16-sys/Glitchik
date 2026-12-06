@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 @UnstableApi
 class CacheManager(
     context: Context,
-    val maxCacheBytes: Long = DEFAULT_CACHE_BYTES
+    val maxCacheBytes: Long = DEFAULT_CACHE_BYTES,
+    private val onPreloadCompleted: () -> Unit = {}
 ) : Closeable {
     private val appContext = context.applicationContext
     private val cacheDirectory = File(appContext.cacheDir, CACHE_DIRECTORY)
@@ -84,13 +85,16 @@ class CacheManager(
         )
         activeWriter = writer
         val future = preloadExecutor.submit {
+            var completed = false
             try {
                 writer.cache()
+                completed = true
             } catch (_: InterruptedIOException) {
                 // Expected when the queue changes or the service stops.
             } catch (_: Exception) {
                 // Preloading is opportunistic; normal playback reports source errors.
             } finally {
+                if (completed) runCatching { onPreloadCompleted() }
                 synchronized(this) {
                     if (activeWriter === writer) {
                         activeWriter = null
