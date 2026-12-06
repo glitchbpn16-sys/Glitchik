@@ -101,6 +101,10 @@ class PlayerMascotBridge(
 
     private fun onPlayerEvent(event: PlayerEvent) {
         if (closed.get()) return
+        if (event.type == PlayerEventType.CACHE_COMPLETED) {
+            machine.dispatch(MascotEvent.CacheCompleted)
+            return
+        }
         if (event.type == PlayerEventType.SKIP) {
             val now = event.emittedAtMs
             val previousSkipAtMs = lastSkipAtMs
