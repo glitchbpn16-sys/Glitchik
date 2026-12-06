@@ -15,11 +15,11 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build debug APK
+    name: Test, lint and build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -39,6 +39,7 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/java/com/glitchik/app/providers/ProviderSearchCoordinator.kt
+          test -f app/src/main/java/com/glitchik/app/extractor/ExtractorPluginRegistry.kt
           test -f app/src/main/AndroidManifest.xml
       - name: Run unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
@@ -47,7 +48,7 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - name: Upload verification reports
-        if: always()
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Glitchik-verification-reports
@@ -56,40 +57,21 @@ jobs:
             app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Glitchik-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-  publish-preview:
-    name: Publish UI Builder preview release
-    needs: build
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/feature/ui-builder-clean-room'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Glitchik-debug-apk
-          path: dist
-      - name: Create or update GitHub prerelease
+      - name: Publish debug APK preview
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/ui-builder-clean-room'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="glitchik-0.19.0-preview"
-          APK="dist/Glitchik-UI-Builder-debug.apk"
-          test -s "dist/app-debug.apk"
-          cp "dist/app-debug.apk" "$APK"
-          NOTES="Preview build of Glitchik 0.19.0 from feature/ui-builder-clean-room. Includes Audius catalog streaming and Radio Browser HTTPS stations. Debug APK for device testing; not production-signed."
+          TAG="glitchik-0.21.1-preview"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          NOTES="Preview build of Glitchik 0.21.1 from feature/ui-builder-clean-room. Includes the provider registry hardening and the 0.21.x playback, cache, lyrics and AI foundations. Debug APK for device testing; not production-signed."
           if gh release view "$TAG" --repo "glitchbpn16-sys/Glitchik" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber --repo "glitchbpn16-sys/Glitchik"
           else
             gh release create "$TAG" "$APK" \
-              --title "Glitchik 0.19.0 Preview" \
+              --title "Glitchik 0.21.1 Preview" \
               --notes "$NOTES" \
               --prerelease \
               --target "$GITHUB_SHA" \
