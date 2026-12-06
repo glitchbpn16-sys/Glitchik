@@ -129,6 +129,20 @@ class CacheManager(
     fun hasCachedPrefix(uri: Uri, minimumBytes: Long = 1L): Boolean =
         minimumBytes > 0L && cachedPrefixBytes(uri) >= minimumBytes
 
+    /**
+     * Returns true only when the known full resource length is present.
+     * A bounded preload prefix is deliberately not treated as an offline copy.
+     */
+    fun isFullyCached(uri: Uri): Boolean {
+        if (!isRemoteHttps(uri)) return false
+        return runCatching {
+            val key = uri.toString()
+            val contentLength = androidx.media3.datasource.cache.ContentMetadata
+                .getContentLength(cache.getContentMetadata(key))
+            contentLength > 0L && cache.isCached(key, 0L, contentLength)
+        }.getOrDefault(false)
+    }
+
     fun snapshot(): CacheSnapshot = CacheSnapshot(
         usedBytes = cache.cacheSpace.coerceAtLeast(0L),
         maximumBytes = maxCacheBytes,
