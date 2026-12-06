@@ -557,7 +557,7 @@ class PlaybackService : MediaSessionService() {
         @Volatile private var cacheManagerForMascot: CacheManager? = null
 
         internal fun isUriCached(uri: Uri?): Boolean =
-            uri != null && runCatching { cacheManagerForMascot?.hasCachedPrefix(uri) == true }.getOrDefault(false)
+            uri != null && runCatching { cacheManagerForMascot?.isFullyCached(uri) == true }.getOrDefault(false)
 
         const val MAX_EQUALIZER_BANDS = 32
     }
