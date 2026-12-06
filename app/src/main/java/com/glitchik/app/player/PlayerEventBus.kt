@@ -3,7 +3,7 @@ package com.glitchik.app.player
 import java.util.concurrent.CopyOnWriteArraySet
 
 enum class PlayerEventType {
-    PLAY, PAUSE, BUFFERING, TRACK_CHANGE, SKIP
+    PLAY, PAUSE, BUFFERING, TRACK_CHANGE, SKIP, SPONSOR_SKIP, CACHE_COMPLETED
 }
 
 data class PlayerEvent(
