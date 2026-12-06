@@ -26,7 +26,12 @@ class PlayerMascotBridge(
     private val machine: MascotStateMachine,
     private val eventBus: PlayerEventBus? = PlaybackService.eventBus,
     private val isCached: (MediaItem?) -> Boolean = { item ->
-        PlaybackService.isUriCached(item?.localConfiguration?.uri)
+        val uri = item?.localConfiguration?.uri
+        when (uri?.scheme?.lowercase()) {
+            "content", "file" -> true
+            "https" -> PlaybackService.isUriCached(uri)
+            else -> false
+        }
     }
 ) : Closeable {
     private val appContext = context.applicationContext
