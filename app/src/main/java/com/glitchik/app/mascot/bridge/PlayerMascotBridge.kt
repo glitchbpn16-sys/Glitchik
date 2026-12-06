@@ -36,6 +36,7 @@ class PlayerMascotBridge(
     private val busSubscription: AutoCloseable?
     private var skipStreak = 0
     private var lastSkipAtMs = 0L
+    @Volatile private var currentTrackIsFullyCached = false
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -45,11 +46,12 @@ class PlayerMascotBridge(
                 ?: mediaItem.localConfiguration?.uri?.toString()
             val bitrate = metadata.extras?.takeIf { it.containsKey(EXTRA_BITRATE) }
                 ?.getInt(EXTRA_BITRATE)
+            currentTrackIsFullyCached = runCatching { isCached(mediaItem) }.getOrDefault(false)
             machine.dispatch(
                 MascotEvent.TrackStarted(
                     trackId = id,
                     bitrate = bitrate,
-                    isCached = isCached(mediaItem),
+                    isCached = currentTrackIsFullyCached,
                     genre = metadata.genre?.toString()
                 )
             )
@@ -161,8 +163,8 @@ class PlayerMascotBridge(
         }
         val online = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        val cachedNow = runCatching { isCached(player?.currentMediaItem) }.getOrDefault(false)
-        machine.dispatch(MascotEvent.NetworkChanged(online, cachedNow))
+        // Network callbacks run on a ConnectivityManager thread. Never read Player state here.
+        machine.dispatch(MascotEvent.NetworkChanged(online, currentTrackIsFullyCached))
     }
 
     override fun close() {
