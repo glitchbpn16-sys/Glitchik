@@ -74,7 +74,7 @@ class PlaybackService : MediaSessionService() {
             val seekTarget = sponsorBlockSkipController.targetAt(activePlayer.currentPosition)
             if (seekTarget != null) {
                 activePlayer.seekTo(seekTarget)
-                publishPlayerEvent(PlayerEventType.SKIP)
+                publishPlayerEvent(PlayerEventType.SPONSOR_SKIP)
             }
             if (activePlayer.isPlaying && sponsorBlockSkipController.hasSegments) {
                 sponsorSkipHandler.postDelayed(this, SPONSOR_POLL_INTERVAL_MS)
