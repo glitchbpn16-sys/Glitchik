@@ -163,6 +163,7 @@ class PlaybackService : MediaSessionService() {
 
         val activeCacheManager = CacheManager(applicationContext)
         cacheManager = activeCacheManager
+        cacheManagerForMascot = activeCacheManager
         extractorPlugins = OpenCatalogExtractorPlugins.createRegistry()
         val exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(activeCacheManager.cacheDataSourceFactory))
@@ -211,6 +212,7 @@ class PlaybackService : MediaSessionService() {
         player?.release()
         player = null
         cacheManager?.close()
+        if (cacheManagerForMascot === cacheManager) cacheManagerForMascot = null
         cacheManager = null
         eventBus = null
         super.onDestroy()
@@ -540,6 +542,11 @@ class PlaybackService : MediaSessionService() {
         const val PERSIST_INTERVAL_MS = 15_000L
         const val SPONSOR_POLL_INTERVAL_MS = 300L
         @Volatile internal var eventBus: PlayerEventBus? = null
+        @Volatile private var cacheManagerForMascot: CacheManager? = null
+
+        internal fun isUriCached(uri: Uri?): Boolean =
+            uri != null && runCatching { cacheManagerForMascot?.hasCachedPrefix(uri) == true }.getOrDefault(false)
+
         const val MAX_EQUALIZER_BANDS = 32
     }
 }
