@@ -251,6 +251,8 @@ fun GdBackground(spec: GdSpec, track: GdTrack?, animate: Boolean, modifier: Modi
                 ),
             )
             GdStyle.LIQUID_GLASS -> GdAmbient(spec, track, tint, animate)
+            // New palette-only presets use the base GdColors background without extra ambient layers.
+            else -> Unit
         }
     }
 }
