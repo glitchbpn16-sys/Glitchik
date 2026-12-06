@@ -80,7 +80,7 @@ class MascotStateMachine(
                     cached = event.isCached
                     lastError = null
                     errorLock = false
-                    if (!event.genre.isNullOrBlank() && event.genre != previousGenre) {
+                    if (!previousGenre.isNullOrBlank() && !event.genre.isNullOrBlank() && event.genre != previousGenre) {
                         accessory = accessoryFor(event.genre, presetId)
                         mood = MascotState.ABSORBING
                         pose = MascotPose.SUCTION
