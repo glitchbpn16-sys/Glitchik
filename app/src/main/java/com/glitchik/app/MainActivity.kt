@@ -1,6 +1,15 @@
 package com.glitchik.app
 
 import com.glitchik.app.ai.AiProvidersPanel
+import com.glitchik.app.mascot.bridge.PlayerMascotBridge
+import com.glitchik.app.mascot.state.MascotEvent
+import com.glitchik.app.mascot.state.MascotStateMachine
+import com.glitchik.app.mascot.renderer.LocalBloobbyMascotMachine
+import com.glitchik.app.mascot.renderer.LocalBloobbyVoiceEngine
+import com.glitchik.app.mascot.renderer.CompactMascotView
+import com.glitchik.app.mascot.renderer.FullscreenMascotView
+import com.glitchik.app.mascot.renderer.MascotVoiceControl
+import com.glitchik.app.mascot.voice.BloobbyVoiceEngine
 
 import android.Manifest
 import android.app.DownloadManager
@@ -13,7 +22,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.media.MediaMetadataRetriever
 import android.provider.OpenableColumns
 import android.provider.MediaStore
@@ -118,6 +126,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
@@ -176,7 +185,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
 import kotlin.math.roundToInt
@@ -510,7 +518,8 @@ class MainActivity : ComponentActivity() {
     private val useGdShellState = mutableStateOf(false)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
-    private var mascotTts: TextToSpeech? = null
+    private val mascotStateMachine = MascotStateMachine()
+    private var mascotVoiceEngine: BloobbyVoiceEngine? = null
     private var libraryScanThread: Thread? = null
 
     private val requestAudioPermission = registerForActivityResult(
@@ -623,11 +632,7 @@ class MainActivity : ComponentActivity() {
         }
 
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
-        mascotTts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                mascotTts?.language = Locale("ru", "RU")
-            }
-        }
+        mascotVoiceEngine = BloobbyVoiceEngine()
 
         setContent {
             if (useGdShellState.value) {
@@ -666,12 +671,18 @@ class MainActivity : ComponentActivity() {
                     onDownload = ::downloadAuthorizedMedia
                 )
             } else {
+                CompositionLocalProvider(
+                    LocalBloobbyMascotMachine provides mascotStateMachine,
+                    LocalBloobbyVoiceEngine provides mascotVoiceEngine
+                ) {
             GlitchikApp(
                 player = controllerState.value,
                 queue = queueState.value,
                 library = libraryState.value,
                 playlists = playlistsState.value,
                 listeningHistory = historyState.value,
+                mascotMachine = mascotStateMachine,
+                mascotVoiceEngine = mascotVoiceEngine,
                 visualPreset = visualPresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
@@ -717,6 +728,7 @@ class MainActivity : ComponentActivity() {
                 onMascotSpeak = ::speakMascot,
                 onOpenGdDesign = { useGdShellState.value = true }
             )
+                }
             }
         }
     }
@@ -731,9 +743,9 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         libraryScanThread?.interrupt()
         libraryScanThread = null
-        mascotTts?.stop()
-        mascotTts?.shutdown()
-        mascotTts = null
+        mascotVoiceEngine?.close()
+        mascotVoiceEngine = null
+        mascotStateMachine.close()
         equalizerSettingsStore.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         if (::spotifyConnector.isInitialized) spotifyConnector.close()
         if (::sponsorBlockClient.isInitialized) sponsorBlockClient.close()
@@ -1208,14 +1220,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speakMascot() {
-        val tts = mascotTts
-        if (tts == null) {
-            Toast.makeText(this, "Голосовой движок Android ещё запускается", Toast.LENGTH_SHORT).show()
-            return
-        }
-        tts.setPitch(1.58f)
-        tts.setSpeechRate(1.02f)
-        tts.speak("Привет! Я Блобби! Давай включим что-нибудь классное!", TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting")
+        // The renderer already dispatches the poke; this callback only refreshes idle activity.
+        mascotStateMachine.dispatch(MascotEvent.UserActivity)
     }
 
     private fun openYoutubeSearch(query: String) {
@@ -1869,6 +1875,8 @@ class MainActivity : ComponentActivity() {
 private fun GlitchikApp(
     player: Player?,
     queue: List<TrackEntry>,
+    mascotMachine: MascotStateMachine,
+    mascotVoiceEngine: BloobbyVoiceEngine?,
     library: List<TrackEntry>,
     playlists: List<StoredPlaylist>,
     listeningHistory: List<PlayedTrack>,
@@ -1918,6 +1926,22 @@ private fun GlitchikApp(
     onOpenGdDesign: () -> Unit
 ) {
     val context = LocalContext.current
+    val mascotBridge = remember(player, mascotMachine, context) {
+        PlayerMascotBridge(context, player, mascotMachine)
+    }
+    DisposableEffect(mascotBridge) {
+        onDispose { mascotBridge.close() }
+    }
+    LaunchedEffect(mascotMachine, mascotVoiceEngine) {
+        mascotMachine.voiceCues.collect { cue ->
+            if (!mascotMachine.state.value.isMuted) mascotVoiceEngine?.play(cue)
+        }
+    }
+    LaunchedEffect(mascotMachine, mascotVoiceEngine) {
+        mascotMachine.state.collect { snapshot ->
+            mascotVoiceEngine?.setMuted(snapshot.isMuted)
+        }
+    }
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
         if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -2010,6 +2034,14 @@ private fun GlitchikApp(
             positionMs = activePlayer.currentPosition.coerceAtLeast(0L).toFloat()
             delay(1_000)
         }
+    }
+
+    LaunchedEffect(visualPreset, accentChoice, surfaceTreatment, colors.primary) {
+        mascotBridge.onThemeApplied(
+            themeName = visualPreset.name,
+            accentColorArgb = colors.primary.toArgb(),
+            presetId = visualPreset.name
+        )
     }
 
     GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE, uiBuilder = uiBuilder) {
@@ -2451,6 +2483,15 @@ private fun Header(
 private fun BlobbyMascot(
     size: androidx.compose.ui.unit.Dp,
     onTap: () -> Unit = {}
+) {
+    if (!LocalUiBuilderConfig.current.showMascot) return
+    val machine = LocalBloobbyMascotMachine.current ?: return
+    CompactMascotView(
+        machine = machine,
+        size = size,
+        onOpenPlayer = onTap
+    )
+}
 ) {
     if (!LocalUiBuilderConfig.current.showMascot) return
     val motion = rememberInfiniteTransition(label = "blobby-idle")
@@ -3043,13 +3084,23 @@ private fun PlayerScreen(
                         Text("NOW PLAYING", color = Color.White.copy(alpha = 0.86f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
                     }
                     Text(
-                        "GLITCHIK",
+                        "BLOOBBYFY",
                         modifier = Modifier.align(Alignment.BottomStart).padding(17.dp),
                         color = Color.White.copy(alpha = 0.70f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.4.sp
                     )
+                    if (uiBuilder.showMascot) {
+                        LocalBloobbyMascotMachine.current?.let { machine ->
+                            FullscreenMascotView(
+                                machine = machine,
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                                size = 86.dp,
+                                showMoodLabel = false
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(20.dp))
@@ -3308,6 +3359,11 @@ private fun MiniPlayerBar(
                         Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                 }
+                LocalBloobbyMascotMachine.current?.let { machine ->
+                    if (uiBuilder.showMascot) {
+                        CompactMascotView(machine, size = 27.dp, modifier = Modifier.padding(end = 4.dp))
+                    }
+                }
                 Spacer(Modifier.width(textGap))
                 Column(
                     modifier = Modifier.weight(1f).fillMaxSize().clickable(onClick = onOpen),
@@ -3372,6 +3428,11 @@ private fun MiniPlayerRail(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text("NOW", color = colors.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            if (LocalUiBuilderConfig.current.showMascot) {
+                LocalBloobbyMascotMachine.current?.let { machine ->
+                    CompactMascotView(machine, size = 27.dp)
+                }
+            }
             Box(
                 modifier = Modifier.size(48.dp).clip(artworkShape)
                     .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)))
@@ -3995,6 +4056,9 @@ private fun SettingsScreen(
             borderColor = colors.border,
             onChange = onUiBuilderChange
         )
+        LocalBloobbyMascotMachine.current?.let { machine ->
+            MascotVoiceControl(machine, modifier = Modifier.padding(top = 8.dp))
+        }
         Spacer(Modifier.height(10.dp))
         Button(
             onClick = onOpenGdDesign,
