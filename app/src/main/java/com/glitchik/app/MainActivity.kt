@@ -3090,7 +3090,7 @@ private fun PlayerScreen(
                         LocalBloobbyMascotMachine.current?.let { machine ->
                             FullscreenMascotView(
                                 machine = machine,
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                                modifier = Modifier.fillMaxSize(),
                                 size = 86.dp,
                                 showMoodLabel = false
                             )
