@@ -1,6 +1,8 @@
 package com.glitchik.app.settings
 
 import android.content.Context
+import com.glitchik.app.services.OAuthTokenVault
+import org.json.JSONObject
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -40,35 +42,62 @@ data class GlitchikSettingsSnapshot(
 class GlitchikSettingsStore(context: Context) {
     private val appContext = context.applicationContext
     private val dataStore: DataStore<Preferences> = appContext.glitchikSettingsDataStore
+    private val credentialVault = OAuthTokenVault(appContext)
 
     suspend fun migrateLegacyPreferences() {
         val current = dataStore.data.first()
-        if (current[LEGACY_MIGRATED] == true) return
+        if (current[LEGACY_MIGRATED] != true) {
+            val appearance = appContext.getSharedPreferences("glitchik_preferences", Context.MODE_PRIVATE)
+            val integrations = appContext.getSharedPreferences("glitchik_integrations", Context.MODE_PRIVATE)
 
-        val appearance = appContext.getSharedPreferences("glitchik_preferences", Context.MODE_PRIVATE)
-        val integrations = appContext.getSharedPreferences("glitchik_integrations", Context.MODE_PRIVATE)
+            dataStore.edit { preferences ->
+                if (preferences[LEGACY_MIGRATED] == true) return@edit
+
+                copyString(appearance, preferences, "visual_preset", "MATERIAL3_EXPRESSIVE")
+                copyString(appearance, preferences, "accent_choice", "ROSE")
+                copyString(appearance, preferences, "surface_treatment", "SOFT")
+                copyString(appearance, preferences, "mini_player_placement", "BOTTOM")
+                copyFloat(appearance, preferences, "ui_corner_radius_dp", 24f)
+                copyFloat(appearance, preferences, "ui_density_scale", 1f)
+                copyString(appearance, preferences, "ui_navigation_style", "FLOATING_DOCK")
+                copyString(appearance, preferences, "ui_artwork_shape", "ROUNDED")
+                copyBoolean(appearance, preferences, "ui_compact_miniplayer", false)
+                copyBoolean(appearance, preferences, "ui_show_mascot", true)
+                copyString(integrations, preferences, "spotify_client_id", "")
+                preferences[LEGACY_MIGRATED] = true
+            }
+        }
+        migrateYouTubeApiKeyToVault()
+    }
+
+    private suspend fun migrateYouTubeApiKeyToVault() {
+        val current = dataStore.data.first()
+        if (current[YOUTUBE_SECRET_MIGRATED] == true) return
+
+        val legacyIntegrations = appContext.getSharedPreferences(
+            "glitchik_integrations",
+            Context.MODE_PRIVATE
+        )
+        val dataStoreKey = current[YOUTUBE_API_KEY].orEmpty()
+        val legacyKey = legacyIntegrations.getString("youtube_api_key", "").orEmpty()
+        val apiKey = dataStoreKey.ifBlank { legacyKey }
+
+        if (apiKey.isNotBlank()) {
+            val payload = JSONObject().put("api_key", apiKey)
+            credentialVault.save(YOUTUBE_API_VAULT_KEY, payload)
+            val verified = credentialVault.read(YOUTUBE_API_VAULT_KEY)?.optString("api_key")
+            check(verified == apiKey) { "Не удалось проверить защищённое хранилище YouTube API key" }
+        }
 
         dataStore.edit { preferences ->
-            if (preferences[LEGACY_MIGRATED] == true) return@edit
-
-            copyString(appearance, preferences, "visual_preset", "MATERIAL3_EXPRESSIVE")
-            copyString(appearance, preferences, "accent_choice", "ROSE")
-            copyString(appearance, preferences, "surface_treatment", "SOFT")
-            copyString(appearance, preferences, "mini_player_placement", "BOTTOM")
-            copyFloat(appearance, preferences, "ui_corner_radius_dp", 24f)
-            copyFloat(appearance, preferences, "ui_density_scale", 1f)
-            copyString(appearance, preferences, "ui_navigation_style", "FLOATING_DOCK")
-            copyString(appearance, preferences, "ui_artwork_shape", "ROUNDED")
-            copyBoolean(appearance, preferences, "ui_compact_miniplayer", false)
-            copyBoolean(appearance, preferences, "ui_show_mascot", true)
-
-            copyString(integrations, preferences, "spotify_client_id", "")
-            copyString(integrations, preferences, "youtube_api_key", "")
-            preferences[LEGACY_MIGRATED] = true
+            preferences.remove(YOUTUBE_API_KEY)
+            preferences[YOUTUBE_SECRET_MIGRATED] = true
         }
+        legacyIntegrations.edit().remove("youtube_api_key").apply()
     }
 
     suspend fun readSnapshot(): GlitchikSettingsSnapshot {
+        migrateYouTubeApiKeyToVault()
         val preferences = dataStore.data.first()
         return GlitchikSettingsSnapshot(
             visualPreset = preferences[VISUAL_PRESET] ?: "MATERIAL3_EXPRESSIVE",
@@ -82,11 +111,25 @@ class GlitchikSettingsStore(context: Context) {
             uiCompactMiniPlayer = preferences[UI_COMPACT_MINI_PLAYER] ?: false,
             uiShowMascot = preferences[UI_SHOW_MASCOT] ?: true,
             spotifyClientId = preferences[SPOTIFY_CLIENT_ID] ?: "",
-            youtubeApiKey = preferences[YOUTUBE_API_KEY] ?: ""
+            youtubeApiKey = credentialVault.read(YOUTUBE_API_VAULT_KEY)
+                ?.optString("api_key").orEmpty()
         )
     }
 
     suspend fun setString(key: String, value: String) {
+        if (key == "youtube_api_key") {
+            if (value.isBlank()) {
+                credentialVault.remove(YOUTUBE_API_VAULT_KEY)
+            } else {
+                val payload = JSONObject().put("api_key", value.trim())
+                credentialVault.save(YOUTUBE_API_VAULT_KEY, payload)
+                check(credentialVault.read(YOUTUBE_API_VAULT_KEY)?.optString("api_key") == value.trim()) {
+                    "Не удалось проверить сохранённый YouTube API key"
+                }
+            }
+            dataStore.edit { it.remove(YOUTUBE_API_KEY) }
+            return
+        }
         val preferenceKey = stringPreferencesKey(key)
         dataStore.edit { it[preferenceKey] = value }
     }
@@ -160,5 +203,7 @@ class GlitchikSettingsStore(context: Context) {
         val UI_SHOW_MASCOT = booleanPreferencesKey("ui_show_mascot")
         val SPOTIFY_CLIENT_ID = stringPreferencesKey("spotify_client_id")
         val YOUTUBE_API_KEY = stringPreferencesKey("youtube_api_key")
+        val YOUTUBE_SECRET_MIGRATED = booleanPreferencesKey("youtube_api_key_migrated_to_vault_v1")
+        const val YOUTUBE_API_VAULT_KEY = "youtube_api_credentials_v1"
     }
 }
