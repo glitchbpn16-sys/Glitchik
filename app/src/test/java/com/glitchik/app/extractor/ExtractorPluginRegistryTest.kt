@@ -1,8 +1,10 @@
 package com.glitchik.app.extractor
 
 import android.net.Uri
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -46,7 +48,24 @@ class ExtractorPluginRegistryTest {
             .single()
 
         assertTrue(outcome.tracks.isEmpty())
-        assertTrue(outcome.errorMessage!!.contains("plugin"))
+        assertTrue(outcome.errorMessage!!.contains("Плагин", ignoreCase = true))
+    }
+
+    @Test
+    fun callerCancellationIsNotConvertedIntoAProviderTimeout() {
+        val plugin = FakePlugin("slow-plugin") { _, _ ->
+            delay(5_000L)
+            listOf(track("slow-track", "slow-plugin"))
+        }
+
+        assertThrows(TimeoutCancellationException::class.java) {
+            runBlocking {
+                withTimeout(100L) {
+                    ExtractorPluginRegistry(listOf(plugin))
+                        .search("ambient", timeoutMs = 5_000L)
+                }
+            }
+        }
     }
 
     @Test
@@ -84,7 +103,7 @@ class ExtractorPluginRegistryTest {
             }
         }
 
-        assertTrue(error.message!!.contains("track"))
+        assertTrue(error.message!!.contains("трек", ignoreCase = true))
     }
 
     private class FakePlugin(
