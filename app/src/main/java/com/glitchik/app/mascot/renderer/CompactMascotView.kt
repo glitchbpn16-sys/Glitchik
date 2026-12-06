@@ -12,9 +12,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.translate
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -56,7 +57,7 @@ fun CompactMascotView(
     Canvas(
         modifier = modifier
             .size(size)
-            .translate(top = if (snapshot.isPlaying) idleBob.dp else 0.dp)
+            .offset(y = if (snapshot.isPlaying) idleBob.dp else 0.dp)
             .scale(reactionScale)
             .semantics {
                 contentDescription = scene.moodLabel
