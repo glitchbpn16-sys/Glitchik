@@ -108,9 +108,15 @@ class PlayerMascotBridge(
 
     private fun onPlayerEvent(event: PlayerEvent) {
         if (closed.get()) return
-        if (event.type == PlayerEventType.CACHE_COMPLETED) {
-            machine.dispatch(MascotEvent.CacheCompleted)
-            return
+        when (event.type) {
+            PlayerEventType.CACHE_COMPLETED -> {
+                machine.dispatch(MascotEvent.CacheCompleted)
+                return
+            }
+            // Automatic sponsor-range seeks must never count as user skip behavior.
+            PlayerEventType.SPONSOR_SKIP -> return
+            PlayerEventType.SKIP -> Unit
+            else -> return
         }
         if (event.type == PlayerEventType.SKIP) {
             val now = event.emittedAtMs
