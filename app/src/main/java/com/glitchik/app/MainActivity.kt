@@ -3071,7 +3071,7 @@ private fun PlayerScreen(
                         BlobbyMascot(size = if (isExpressive) 78.dp else 70.dp, onTap = onMascotSpeak)
                     }
                     Surface(
-                        modifier = Modifier.align(if (isExpressive) Alignment.TopStart else Alignment.TopEnd).padding(13.dp),
+                        modifier = Modifier.align(Alignment.TopStart).padding(13.dp),
                         shape = RoundedCornerShape(50),
                         color = Color.Black.copy(alpha = 0.18f),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
