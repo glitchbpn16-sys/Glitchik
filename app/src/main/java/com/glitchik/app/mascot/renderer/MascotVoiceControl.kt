@@ -14,6 +14,7 @@ import com.glitchik.app.mascot.state.MascotStateMachine
 @Composable
 fun MascotVoiceControl(machine: MascotStateMachine, modifier: Modifier = Modifier) {
     val snapshot by machine.state.collectAsState()
+    val voiceEngine = LocalBloobbyVoiceEngine.current
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -23,7 +24,7 @@ fun MascotVoiceControl(machine: MascotStateMachine, modifier: Modifier = Modifie
             checked = !snapshot.isMuted,
             onCheckedChange = {
                 machine.setMuted(!it)
-                LocalBloobbyVoiceEngine.current?.setMuted(!it)
+                voiceEngine?.setMuted(!it)
             }
         )
     }
