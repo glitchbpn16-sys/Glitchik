@@ -64,6 +64,10 @@ class PlayerMascotBridge(
                 MascotEvent.PlaybackError(error.errorCodeName.take(80))
             )
         }
+
+        override fun onVolumeChanged(volume: Float) {
+            if (!closed.get()) machine.dispatch(MascotEvent.VolumeChanged(volume))
+        }
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
