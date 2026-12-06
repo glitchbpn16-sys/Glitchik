@@ -99,7 +99,8 @@ class PlayerMascotBridge(
         if (closed.get()) return
         if (event.type == PlayerEventType.SKIP) {
             val now = event.emittedAtMs
-            if (lastSkipAtMs > 0L && now - lastSkipAtMs <= SKIP_WINDOW_MS) {
+            val previousSkipAtMs = lastSkipAtMs
+            if (previousSkipAtMs > 0L && now - previousSkipAtMs <= SKIP_WINDOW_MS) {
                 skipStreak += 1
             } else {
                 skipStreak = 1
@@ -107,7 +108,7 @@ class PlayerMascotBridge(
             lastSkipAtMs = now
             machine.dispatch(
                 MascotEvent.TrackSkipped(
-                    deltaMs = if (lastSkipAtMs > 0L) now - lastSkipAtMs else 0L,
+                    deltaMs = if (previousSkipAtMs > 0L) now - previousSkipAtMs else 0L,
                     streakCount = skipStreak
                 )
             )
