@@ -8,7 +8,7 @@
     <application
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="true"
-        android:label="Глитчик"
+        android:label="Bloobbyfy"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
