@@ -12,13 +12,22 @@ internal fun InputStream.readUtf8Limited(maxBytes: Int): String {
     require(maxBytes > 0) { "maxBytes must be positive" }
 
     val output = ByteArrayOutputStream(minOf(maxBytes, INITIAL_BUFFER_BYTES))
-    val buffer = ByteArray(minOf(READ_BUFFER_BYTES, maxBytes + 1))
+    val buffer = ByteArray(minOf(READ_BUFFER_BYTES, maxBytes))
     var totalBytes = 0L
 
     while (true) {
         val count = read(buffer)
         if (count < 0) break
-        if (count == 0) continue
+        if (count == 0) {
+            val nextByte = read()
+            if (nextByte < 0) break
+            totalBytes += 1L
+            if (totalBytes > maxBytes.toLong()) {
+                throw IOException("HTTP response exceeds the $maxBytes-byte limit")
+            }
+            output.write(nextByte)
+            continue
+        }
 
         totalBytes += count.toLong()
         if (totalBytes > maxBytes.toLong()) {
