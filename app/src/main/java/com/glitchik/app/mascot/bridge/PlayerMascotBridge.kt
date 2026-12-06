@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -26,7 +25,9 @@ class PlayerMascotBridge(
     private val player: Player?,
     private val machine: MascotStateMachine,
     private val eventBus: PlayerEventBus? = PlaybackService.eventBus,
-    private val isCached: (MediaItem?) -> Boolean = { false }
+    private val isCached: (MediaItem?) -> Boolean = { item ->
+        PlaybackService.isUriCached(item?.localConfiguration?.uri)
+    }
 ) : Closeable {
     private val appContext = context.applicationContext
     private val connectivityManager =
@@ -106,7 +107,7 @@ class PlayerMascotBridge(
             lastSkipAtMs = now
             machine.dispatch(
                 MascotEvent.TrackSkipped(
-                    deltaMs = event.positionMs,
+                    deltaMs = if (lastSkipAtMs > 0L) now - lastSkipAtMs else 0L,
                     streakCount = skipStreak
                 )
             )
