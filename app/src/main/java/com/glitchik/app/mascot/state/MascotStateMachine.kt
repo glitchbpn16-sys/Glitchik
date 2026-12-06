@@ -48,6 +48,8 @@ class MascotStateMachine(
     private var presetId: String? = null
     private var accentColor = 0xFFFF8FB7.toInt()
     private var lastError: String? = null
+    private var errorLock = false
+    private var lastVoiceCueAtMs = Long.MIN_VALUE
     private var lastReactionAt = 0L
     private val skipTimes = ArrayDeque<Long>()
     private var idleJob: Job? = null
@@ -76,6 +78,7 @@ class MascotStateMachine(
                     genre = event.genre?.take(48)
                     cached = event.isCached
                     lastError = null
+                    errorLock = false
                     if (grumpyLock && skipStreak >= 3) {
                         mood = MascotState.GRUMPY
                     } else {
@@ -111,14 +114,12 @@ class MascotStateMachine(
                 is MascotEvent.PlaybackChanged -> {
                     playing = event.isPlaying
                     touch(now)
-                    if (!playing) {
-                        mood = MascotState.SLEEPY
-                        pose = MascotPose.DROWSY
-                        cue = VoiceCue.SIGH
-                    } else {
-                        mood = priorityMood()
-                        pose = poseFor(mood)
-                        cue = VoiceCue.WAKE
+                    mood = priorityMood()
+                    pose = poseFor(mood)
+                    cue = when {
+                        !playing && mood == MascotState.SLEEPY -> VoiceCue.SIGH
+                        playing -> VoiceCue.WAKE
+                        else -> null
                     }
                 }
                 is MascotEvent.VolumeChanged -> {
@@ -148,6 +149,7 @@ class MascotStateMachine(
                     cached = event.hasCachedTrack
                     touch(now)
                     mood = when {
+                        errorLock -> MascotState.GRUMPY
                         !online && !cached -> MascotState.OFFLINE_GRUMP
                         !online && cached -> MascotState.HAPPY
                         grumpyLock -> MascotState.GRUMPY
@@ -159,6 +161,7 @@ class MascotStateMachine(
                 }
                 is MascotEvent.PlaybackError -> {
                     lastError = event.errorCode.take(80)
+                    errorLock = true
                     mood = MascotState.GRUMPY
                     pose = MascotPose.PUFFED
                     cue = VoiceCue.GRUMPY
@@ -196,6 +199,8 @@ class MascotStateMachine(
                 }
             }
             if (cue != null && muted) cue = null
+            if (cue != null && now - lastVoiceCueAtMs < MIN_VOICE_INTERVAL_MS) cue = null
+            if (cue != null) lastVoiceCueAtMs = now
             lastReactionAt = now
             publishSnapshotLocked()
         }
@@ -234,6 +239,7 @@ class MascotStateMachine(
     }
 
     private fun priorityMood(): MascotState = when {
+        errorLock -> MascotState.GRUMPY
         !online && !cached -> MascotState.OFFLINE_GRUMP
         grumpyLock -> MascotState.GRUMPY
         !playing -> MascotState.SLEEPY
@@ -331,5 +337,6 @@ class MascotStateMachine(
         const val DEFAULT_IDLE_TIMEOUT_MS = 25_000L
         const val DEFAULT_SKIP_WINDOW_MS = 8_000L
         const val ABSORB_DURATION_MS = 1_800L
+        const val MIN_VOICE_INTERVAL_MS = 260L
     }
 }
