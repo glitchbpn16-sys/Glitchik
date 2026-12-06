@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- The Android Keystore key does not migrate with encrypted SharedPreferences. -->
+    <exclude domain="sharedpref" path="spotify_tokens.xml" />
+    <exclude domain="sharedpref" path="glitchik_ai_keystore.xml" />
+</full-backup-content>
