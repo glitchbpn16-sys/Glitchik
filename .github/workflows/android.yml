@@ -26,12 +26,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v3
         with:
+          accept-android-sdk-licenses: true
           packages: 'platform-tools'
       - name: Install stable Android SDK 37
         run: |
-          yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
