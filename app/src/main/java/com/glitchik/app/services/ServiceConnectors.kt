@@ -6,6 +6,7 @@ import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.glitchik.app.network.readUtf8Limited
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -24,6 +25,8 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+private const val MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024
 
 /**
  * Encrypted local token storage. OAuth tokens are encrypted with an AES/GCM key
@@ -380,6 +383,7 @@ class SpotifyPkceConnector(
             connection.requestMethod = "GET"
             connection.connectTimeout = NETWORK_TIMEOUT_MS
             connection.readTimeout = NETWORK_TIMEOUT_MS
+            connection.instanceFollowRedirects = false
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Accept", "application/json")
             try {
@@ -414,17 +418,23 @@ class SpotifyPkceConnector(
         connection.doOutput = true
         connection.connectTimeout = NETWORK_TIMEOUT_MS
         connection.readTimeout = NETWORK_TIMEOUT_MS
+        connection.instanceFollowRedirects = false
         connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         connection.setRequestProperty("Accept", "application/json")
-        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        return readJson(connection)
+        try {
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            return readJson(connection)
+        } catch (error: Exception) {
+            connection.disconnect()
+            throw error
+        }
     }
 
     private fun readJson(connection: java.net.HttpURLConnection): JSONObject {
         try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val body = stream?.use { it.readUtf8Limited(MAX_API_RESPONSE_BYTES) }.orEmpty()
             if (code !in 200..299) {
                 val detail = runCatching {
                     val errorBody = JSONObject(body)
@@ -434,6 +444,7 @@ class SpotifyPkceConnector(
                 }.getOrNull()
                 throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: "HTTP $code")
             }
+            if (body.isBlank()) throw IllegalStateException("API вернул пустой ответ")
             return JSONObject(body)
         } finally {
             connection.disconnect()
@@ -486,7 +497,8 @@ class SponsorBlockClient {
                 val connection = URL(uri.toString()).openConnection() as java.net.HttpURLConnection
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 15_000
-                connection.setRequestProperty("User-Agent", "Glitchik-Android/0.15")
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("User-Agent", "Bloobbyfy-Android/0.21")
                 try {
                     val code = connection.responseCode
                     if (code == 404) {
@@ -494,8 +506,9 @@ class SponsorBlockClient {
                         return@execute
                     }
                     val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                    val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    val body = stream?.use { it.readUtf8Limited(MAX_API_RESPONSE_BYTES) }.orEmpty()
                     if (code !in 200..299) throw IllegalStateException("SponsorBlock вернул HTTP $code")
+                    if (body.isBlank()) throw IllegalStateException("SponsorBlock вернул пустой ответ")
                     val json = JSONArray(body)
                     val segments = buildList {
                         for (index in 0 until json.length()) {
@@ -614,12 +627,14 @@ class PeerTubeExtractor {
         val connection = URL(url).openConnection() as java.net.HttpURLConnection
         connection.connectTimeout = 15_000
         connection.readTimeout = 20_000
+        connection.instanceFollowRedirects = false
         connection.setRequestProperty("Accept", "application/json")
         try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val body = stream?.use { it.readUtf8Limited(MAX_API_RESPONSE_BYTES) }.orEmpty()
             if (code !in 200..299) throw IllegalStateException("PeerTube HTTP $code")
+            if (body.isBlank()) throw IllegalStateException("PeerTube вернул пустой ответ")
             return JSONObject(body)
         } finally {
             connection.disconnect()
@@ -658,20 +673,22 @@ class YouTubeDataApiClient {
             .appendQueryParameter("type", "video")
             .appendQueryParameter("maxResults", "10")
             .appendQueryParameter("q", query.trim())
-            .appendQueryParameter("key", apiKey.trim())
             .build()
         val connection = URL(uri.toString()).openConnection() as java.net.HttpURLConnection
         connection.connectTimeout = 15_000
         connection.readTimeout = 20_000
+        connection.instanceFollowRedirects = false
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("X-Goog-Api-Key", apiKey.trim())
         try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val body = stream?.use { it.readUtf8Limited(MAX_API_RESPONSE_BYTES) }.orEmpty()
             if (code !in 200..299) {
                 val reason = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull()
                 throw IllegalStateException(reason?.takeIf { it.isNotBlank() } ?: "YouTube API HTTP $code")
             }
+            if (body.isBlank()) throw IllegalStateException("YouTube API вернул пустой ответ")
             val items = JSONObject(body).optJSONArray("items") ?: JSONArray()
             return buildList {
                 for (index in 0 until items.length()) {
