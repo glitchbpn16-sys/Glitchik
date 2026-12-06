@@ -1,11 +1,10 @@
 package com.glitchik.app.extractor
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 data class ExtractorSearchOutcome(
@@ -67,19 +66,21 @@ class ExtractorPluginRegistry(
             searchers.map { plugin ->
                 async {
                     try {
-                        val rows = withTimeout(timeoutMs) {
+                        val rows = withTimeoutOrNull(timeoutMs) {
                             plugin.search(normalized, limit)
                         }
-                        ExtractorSearchOutcome(
-                            pluginId = plugin.id,
-                            tracks = validateSearchRows(plugin, rows, limit)
-                        )
-                    } catch (timeout: TimeoutCancellationException) {
-                        ExtractorSearchOutcome(
-                            pluginId = plugin.id,
-                            tracks = emptyList(),
-                            errorMessage = "Источник не ответил за ${timeoutMs / 1_000L} с"
-                        )
+                        if (rows == null) {
+                            ExtractorSearchOutcome(
+                                pluginId = plugin.id,
+                                tracks = emptyList(),
+                                errorMessage = "Источник не ответил за ${timeoutMs / 1_000L} с"
+                            )
+                        } else {
+                            ExtractorSearchOutcome(
+                                pluginId = plugin.id,
+                                tracks = validateSearchRows(plugin, rows, limit)
+                            )
+                        }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -113,14 +114,11 @@ class ExtractorPluginRegistry(
         }
 
         val safeLimit = limit.coerceIn(1, MAX_LIMIT)
-        val rows = try {
-            withTimeout(timeoutMs) { plugin.search(normalizedQuery, safeLimit) }
-        } catch (timeout: TimeoutCancellationException) {
-            throw IllegalStateException(
-                "Источник не ответил за ${timeoutMs / 1_000L} с",
-                timeout
-            )
-        }
+        val rows = withTimeoutOrNull(timeoutMs) {
+            plugin.search(normalizedQuery, safeLimit)
+        } ?: throw IllegalStateException(
+            "Источник не ответил за ${timeoutMs / 1_000L} с"
+        )
         return validateSearchRows(plugin, rows, safeLimit)
     }
 
@@ -143,14 +141,11 @@ class ExtractorPluginRegistry(
             "Источник не поддерживает прямые аудиопотоки"
         }
 
-        val stream = try {
-            withTimeout(timeoutMs) { plugin.resolve(track) }
-        } catch (timeout: TimeoutCancellationException) {
-            throw IllegalStateException(
-                "Источник не разрешил поток за ${timeoutMs / 1_000L} с",
-                timeout
-            )
-        }
+        val stream = withTimeoutOrNull(timeoutMs) {
+            plugin.resolve(track)
+        } ?: throw IllegalStateException(
+            "Источник не разрешил поток за ${timeoutMs / 1_000L} с"
+        )
 
         require(stream.pluginId == plugin.id) {
             "Поток принадлежит другому плагину"
