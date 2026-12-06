@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import com.glitchik.app.mascot.state.MascotAccessory
 
 /** Lightweight vector renderer: one canvas, no bitmaps, shaders, or per-frame allocations. */
-internal fun DrawScope.drawBloobby(scene: MascotSceneSpec, compact: Boolean) {
+internal fun DrawScope.drawBloobby(scene: MascotSceneSpec, compact: Boolean, blinkFactor: Float = 1f) {
     val w = size.width
     val h = size.height
     val center = Offset(w * 0.5f, h * 0.51f)
@@ -48,8 +48,9 @@ internal fun DrawScope.drawBloobby(scene: MascotSceneSpec, compact: Boolean) {
             drawLine(eyeColor, rightEye + Offset(-eyeRadius, -eyeRadius * 0.2f), rightEye + Offset(eyeRadius, -eyeRadius), eyeRadius * 0.45f)
         }
         else -> {
-            drawOval(eyeColor, Offset(leftEye.x - eyeRadius * 0.55f, leftEye.y - eyeRadius), Size(eyeRadius * 1.1f, eyeRadius * 2f))
-            drawOval(eyeColor, Offset(rightEye.x - eyeRadius * 0.55f, rightEye.y - eyeRadius), Size(eyeRadius * 1.1f, eyeRadius * 2f))
+            val eyeHeight = (eyeRadius * 2f * blinkFactor.coerceIn(0.06f, 1f)).coerceAtLeast(0.8f)
+            drawOval(eyeColor, Offset(leftEye.x - eyeRadius * 0.55f, leftEye.y - eyeHeight * 0.5f), Size(eyeRadius * 1.1f, eyeHeight))
+            drawOval(eyeColor, Offset(rightEye.x - eyeRadius * 0.55f, rightEye.y - eyeHeight * 0.5f), Size(eyeRadius * 1.1f, eyeHeight))
             if (!compact) {
                 drawCircle(Color.White, eyeRadius * 0.24f, leftEye + Offset(-eyeRadius * 0.08f, -eyeRadius * 0.38f))
                 drawCircle(Color.White, eyeRadius * 0.24f, rightEye + Offset(-eyeRadius * 0.08f, -eyeRadius * 0.38f))
