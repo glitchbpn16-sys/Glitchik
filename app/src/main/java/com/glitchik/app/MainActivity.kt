@@ -4131,15 +4131,24 @@ private fun SettingsScreen(
                 color = colors.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp, bottom = 3.dp)
+                modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
             )
-            presets.forEach { preset ->
-                PresetCard(
-                    preset = preset,
-                    selected = selectedPreset == preset,
-                    onClick = { onPresetSelected(preset) }
-                )
-                Spacer(Modifier.height(10.dp))
+            presets.chunked(2).forEach { presetRow ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presetRow.forEach { preset ->
+                        PresetCard(
+                            preset = preset,
+                            selected = selectedPreset == preset,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onPresetSelected(preset) }
+                        )
+                    }
+                    if (presetRow.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
 
@@ -4654,84 +4663,95 @@ private fun integrationFieldColors(colors: GlitchPalette) =
     )
 
 @Composable
-private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
-    val colors = paletteFor(preset)
+private fun PresetCard(
+    preset: VisualPreset,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val palette = paletteFor(preset)
     val isLiquid = preset == VisualPreset.LIQUID_GLASS
     val isOneUi = preset == VisualPreset.ONE_UI_9
     val isWindows = preset == VisualPreset.WINDOWS_FLUENT
     val cardShape = when {
-        isLiquid -> RoundedCornerShape(25.dp)
-        isOneUi -> RoundedCornerShape(30.dp)
-        isWindows -> RoundedCornerShape(18.dp)
-        else -> RoundedCornerShape(19.dp, 28.dp, 19.dp, 28.dp)
+        isLiquid -> RoundedCornerShape(18.dp)
+        isOneUi -> RoundedCornerShape(21.dp)
+        isWindows -> RoundedCornerShape(12.dp)
+        else -> RoundedCornerShape(14.dp, 20.dp, 14.dp, 20.dp)
     }
     val previewShape = when {
-        isLiquid -> RoundedCornerShape(21.dp)
-        isOneUi -> RoundedCornerShape(24.dp)
-        isWindows -> RoundedCornerShape(14.dp)
-        else -> RoundedCornerShape(17.dp, 25.dp, 17.dp, 25.dp)
+        isLiquid -> RoundedCornerShape(14.dp)
+        isOneUi -> RoundedCornerShape(17.dp)
+        isWindows -> RoundedCornerShape(10.dp)
+        else -> RoundedCornerShape(11.dp, 16.dp, 11.dp, 16.dp)
     }
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.985f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
-        label = "preset-card-motion"
-    )
     Surface(
-        modifier = Modifier.fillMaxWidth()
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clickable(onClick = onClick)
-            .animateContentSize(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(92.dp)
+            .clip(cardShape)
+            .clickable(onClick = onClick),
         shape = cardShape,
-        color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceStrong.copy(alpha = 0.76f),
+        color = if (selected) palette.primary.copy(alpha = 0.14f) else palette.surfaceStrong,
         border = BorderStroke(
-            1.dp,
-            if (selected) colors.primary.copy(alpha = 0.78f) else colors.border.copy(alpha = 0.8f)
+            if (selected) 1.5.dp else 0.7.dp,
+            if (selected) palette.primary else palette.border.copy(alpha = 0.8f)
         )
     ) {
         Row(
-            modifier = Modifier.padding(15.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(width = 68.dp, height = 68.dp)
+                modifier = Modifier
+                    .size(42.dp)
                     .clip(previewShape)
                     .background(
                         Brush.linearGradient(
-                            listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)
+                            listOf(palette.coverStart, palette.coverMiddle, palette.coverEnd)
                         )
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    modifier = Modifier.size(33.dp),
-                    shape = if (isLiquid || isWindows) CircleShape else RoundedCornerShape(12.dp, 19.dp, 12.dp, 19.dp),
-                    color = Color.White.copy(alpha = if (isLiquid || isWindows) 0.24f else 0.30f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
-                ) { }
+                Icon(
+                    Icons.Filled.MusicNote,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(20.dp)
+                )
             }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(preset.title, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(preset.description, color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
-                if (selected) {
-                    Spacer(Modifier.height(7.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            "Выбрано",
-                            color = colors.primary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+            Spacer(Modifier.width(9.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    preset.title,
+                    color = palette.text,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    preset.description,
+                    color = palette.muted,
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (selected) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = "Выбрано",
+                    tint = palette.primary,
+                    modifier = Modifier.size(15.dp)
+                )
             }
         }
     }
