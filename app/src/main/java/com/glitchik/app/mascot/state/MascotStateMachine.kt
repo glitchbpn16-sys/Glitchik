@@ -50,6 +50,7 @@ class MascotStateMachine(
     private var lastError: String? = null
     private var errorLock = false
     private var lastVoiceCueAtMs = Long.MIN_VALUE
+    private var currentBitrate: Int? = null
     private var lastReactionAt = 0L
     private val skipTimes = ArrayDeque<Long>()
     private var idleJob: Job? = null
@@ -72,12 +73,18 @@ class MascotStateMachine(
         var cue: VoiceCue? = null
         synchronized(lock) {
             if (closed) return
+            if (skipTimes.isNotEmpty() && now - skipTimes.last() > skipWindowMs) {
+                skipTimes.clear()
+                skipStreak = 0
+                grumpyLock = false
+            }
             when (event) {
                 is MascotEvent.TrackStarted -> {
                     trackId = event.trackId
                     val previousGenre = genre
                     genre = event.genre?.take(48)
                     cached = event.isCached
+                    currentBitrate = event.bitrate
                     lastError = null
                     errorLock = false
                     if (!previousGenre.isNullOrBlank() && !event.genre.isNullOrBlank() && event.genre != previousGenre) {
@@ -209,7 +216,9 @@ class MascotStateMachine(
                 }
             }
             if (cue != null && muted) cue = null
-            if (cue != null && now - lastVoiceCueAtMs < MIN_VOICE_INTERVAL_MS) cue = null
+            if (cue != null && lastVoiceCueAtMs != Long.MIN_VALUE &&
+                now - lastVoiceCueAtMs < MIN_VOICE_INTERVAL_MS
+            ) cue = null
             if (cue != null) lastVoiceCueAtMs = now
             lastReactionAt = now
             publishSnapshotLocked()
@@ -244,7 +253,8 @@ class MascotStateMachine(
         lastActivityAt = now
         if (skipTimes.isNotEmpty() && now - skipTimes.last() > skipWindowMs) {
             skipTimes.clear()
-            if (!grumpyLock) skipStreak = 0
+            skipStreak = 0
+            grumpyLock = false
         }
     }
 
@@ -253,6 +263,7 @@ class MascotStateMachine(
         !online && !cached -> MascotState.OFFLINE_GRUMP
         grumpyLock -> MascotState.GRUMPY
         !playing -> MascotState.SLEEPY
+        cached || (currentBitrate ?: 0) >= GOOD_BITRATE_BPS -> MascotState.HAPPY
         else -> MascotState.IDLE
     }
 
