@@ -1,6 +1,7 @@
 package com.glitchik.app.services
 
 import android.net.Uri
+import com.glitchik.app.network.readUtf8Limited
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -137,8 +138,9 @@ class OpenCatalogConnectors {
         try {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val body = stream?.use { it.readUtf8Limited(MAX_JSON_RESPONSE_BYTES) }.orEmpty()
             if (status !in 200..299) throw IllegalStateException("API вернул HTTP $status")
+            if (body.isBlank()) throw IllegalStateException("API вернул пустой ответ")
             return JSONObject(body)
         } finally {
             connection.disconnect()
@@ -150,8 +152,9 @@ class OpenCatalogConnectors {
         try {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val body = stream?.use { it.readUtf8Limited(MAX_JSON_RESPONSE_BYTES) }.orEmpty()
             if (status !in 200..299) throw IllegalStateException("API вернул HTTP $status")
+            if (body.isBlank()) throw IllegalStateException("API вернул пустой ответ")
             return JSONArray(body)
         } finally {
             connection.disconnect()
@@ -163,6 +166,7 @@ class OpenCatalogConnectors {
             requestMethod = "GET"
             connectTimeout = NETWORK_TIMEOUT_MS
             readTimeout = NETWORK_TIMEOUT_MS
+            instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", USER_AGENT)
         }
@@ -175,7 +179,8 @@ class OpenCatalogConnectors {
     private companion object {
         const val AUDIUS_API = "https://api.audius.co/v1"
         const val NETWORK_TIMEOUT_MS = 12_000
-        const val USER_AGENT = "Glitchik-Android/0.19.0"
+        const val USER_AGENT = "Bloobbyfy-Android/0.21.0"
+        const val MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024
         val RADIO_HOSTS = listOf(
             "https://de1.api.radio-browser.info",
             "https://nl1.api.radio-browser.info"
