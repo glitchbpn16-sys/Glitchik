@@ -4,6 +4,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -44,6 +45,22 @@ fun CompactMascotView(
         animationSpec = infiniteRepeatable(tween(2_500), RepeatMode.Reverse),
         label = "bloobby-compact-bob"
     )
+    val blinkFactor by idleMotion.animateFloat(
+        initialValue = 1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 3_200
+                1f at 0
+                1f at 2_940
+                0.08f at 2_995
+                1f at 3_060
+                1f at 3_200
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bloobby-compact-blink"
+    )
     val reactionScale by animateFloatAsState(
         targetValue = when (scene.pose) {
             MascotPose.BOUNCING -> 1.07f
@@ -68,6 +85,6 @@ fun CompactMascotView(
                 onOpenPlayer?.invoke()
             }
     ) {
-        drawBloobby(scene, compact = true)
+        drawBloobby(scene, compact = true, blinkFactor = if (scene.eyeExpression == MascotEyes.SLEEPY) 1f else blinkFactor)
     }
 }
