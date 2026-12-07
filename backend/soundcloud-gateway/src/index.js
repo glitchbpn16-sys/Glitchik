@@ -123,6 +123,18 @@ function isValidTrackUrn(value) {
   return /^soundcloud:tracks:[0-9]{1,24}$/.test(value);
 }
 
+function parseAllowedPaginationUrl(value, allowedPaths) {
+  try {
+    const target = new URL(value);
+    if (target.origin !== SOUNDCLOUD_API || !allowedPaths.includes(target.pathname)) {
+      return null;
+    }
+    return target;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeTrack(track) {
   return {
     id: String(track.urn || ""),
@@ -199,9 +211,8 @@ export default {
         if (!userToken) return json({ error: "Connect SoundCloud first." }, 401);
         const nextHref = url.searchParams.get("next_href");
         if (nextHref) {
-          const nextUrl = new URL(nextHref);
-          if (nextUrl.origin !== SOUNDCLOUD_API ||
-              !["/collection", "/me/likes/tracks"].includes(nextUrl.pathname)) {
+          const nextUrl = parseAllowedPaginationUrl(nextHref, ["/collection", "/me/likes/tracks"]);
+          if (!nextUrl) {
             return json({ error: "Invalid SoundCloud pagination URL." }, 400);
           }
           return json(await soundCloudRequest(nextUrl.pathname + nextUrl.search, userToken));
@@ -218,9 +229,8 @@ export default {
         if (!userToken) return json({ error: "Connect SoundCloud first." }, 401);
         const nextHref = url.searchParams.get("next_href");
         if (nextHref) {
-          const nextUrl = new URL(nextHref);
-          if (nextUrl.origin !== SOUNDCLOUD_API ||
-              !["/collection", "/me/playlists"].includes(nextUrl.pathname)) {
+          const nextUrl = parseAllowedPaginationUrl(nextHref, ["/collection", "/me/playlists"]);
+          if (!nextUrl) {
             return json({ error: "Invalid SoundCloud pagination URL." }, 400);
           }
           return json(await soundCloudRequest(nextUrl.pathname + nextUrl.search, userToken));
