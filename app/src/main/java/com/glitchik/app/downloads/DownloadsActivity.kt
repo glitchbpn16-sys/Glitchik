@@ -75,7 +75,7 @@ class DownloadsActivity : ComponentActivity() {
                 DownloadsScreen(
                     rows = rows.value, busy = busy.value, status = status.value,
                     confirmId = confirmId.value, onBack = { finish() },
-                    onRefresh = { refresh() }, onOpen = { openFile(it) },
+                    onRefresh = { requestRefresh() }, onOpen = { openFile(it) },
                     onCancelRequest = { confirmId.value = it },
                     onCancelDismiss = { confirmId.value = null },
                     onCancelConfirm = { cancel(it) }
@@ -85,6 +85,10 @@ class DownloadsActivity : ComponentActivity() {
         lifecycleScope.launch {
             while (isActive) { refresh(); delay(2_000L) }
         }
+    }
+
+    private fun requestRefresh() {
+        lifecycleScope.launch { refresh() }
     }
 
     private suspend fun refresh() {
