@@ -3059,6 +3059,35 @@ private fun SettingsScreen(
         }
 
         Spacer(Modifier.height(15.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = selectedPreset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Text("Кэш и производительность", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Посмотри использование временного сетевого кэша Media3. Его лимит — 512 MiB; локальная музыка и скачанные файлы хранятся отдельно.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(11.dp))
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(
+                        android.content.Intent(
+                            context,
+                            com.glitchik.app.cache.CacheManagementActivity::class.java
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Управление кэшем")
+            }
+        }
+
         Spacer(Modifier.height(15.dp))
         GlitchPanel(
             modifier = Modifier.fillMaxWidth(),
