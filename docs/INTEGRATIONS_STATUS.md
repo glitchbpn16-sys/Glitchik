@@ -3,6 +3,8 @@
 ## AI Hub
 - OpenAI-compatible Chat Completions, Anthropic Messages и Gemini generateContent.
 - Настройки endpoint, model ID и пользовательский API key хранятся зашифрованно AES/GCM с ключом Android Keystore.
+- YouTube Data API key мигрирует из старого plaintext-параметра в Android Keystore; старое значение удаляется только после проверки нового.
+- AI, Spotify, SoundCloud и YouTube credential stores исключены из облачного backup и device-to-device transfer; UI-настройки вынесены отдельно и сохраняются.
 - Удалённые endpoint требуют HTTPS; cleartext допускается только для localhost и 127.0.0.1 локальных AI-серверов.
 - История диалога ограничена 40 сообщениями; запросы отправляются напрямую с устройства выбранному провайдеру. Ключи и промпты не проходят через backend Glitchik.
 - Glitchik не содержит встроенной модели и не обещает бесплатный тариф: доступность моделей, цены и квоты контролирует провайдер.
