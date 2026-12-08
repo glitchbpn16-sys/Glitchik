@@ -1,3 +1,11 @@
+## 0.24.0
+- Expanded the active design selector from 22 to 73 independent visual presets; retained the 22 current presets and restored 51 distinct palettes from the earlier theme catalogue.
+- Added user-imported, per-track LRC lyrics with position-synchronized highlighting, auto-scroll and tap-to-seek.
+- Added Android Network Security Config: cleartext is disabled globally and enabled only for localhost / 127.0.0.1 local model servers.
+- Restricted app-level local HTTP endpoint policy to the same loopback hosts.
+- Fixed missing Compose setContent import in the SoundCloud library activity.
+- Added unit tests for LRC parsing and theme catalogue integrity.
+
 ## 0.23.0
 - Added an in-app AI Hub for OpenRouter, OpenAI-compatible providers, Anthropic, Gemini and local Ollama/LM Studio endpoints.
 - Added multi-turn chat with bounded history and explicit API connection test.

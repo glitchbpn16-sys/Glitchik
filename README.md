@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.23.0
+# Глитчик (Glitchik) — 0.24.0
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -16,10 +16,13 @@ Native Android music player, package `com.glitchik.app`.
 - SoundCloud OAuth 2.1 + PKCE через собственный HTTPS gateway, зашифрованное хранение токенов Android Keystore, постраничная загрузка личных лайков, получение похожих треков и воспроизведение доступных композиций в Media3.
 - Загрузка прямых HTTPS-ссылок на аудио- и видеофайлы через Android DownloadManager. Для SoundCloud отдельный OAuth-маршрут скачивает только треки, у которых официальный API возвращает `downloadable=true` и `download_url`; имя файла берётся из ответа сервиса.
 - Поддержка портретной и альбомной ориентации: нижняя навигация в портретном режиме, NavigationRail в альбомном. Мини-плеер можно размещать сверху, снизу или сбоку.
-- AI Hub: OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, Mistral, Together AI, локальные Ollama/LM Studio и пользовательские endpoint; поддерживаются OpenAI-compatible, Anthropic Messages и Gemini generateContent; диалог на 40 сообщений; API keys шифруются AES/GCM ключом Android Keystore.
-- 22 встроенных пресета оформления из `DesignPresets22.kt`: Liquid Glass, Material 3 Expressive, Neo Brutalism, Soft Minimal, Cyberpunk, Y2K, Neumorphism, Aurora, Oceanic, Sunset, Forest, Monochrome, Paper, Glassmorphism, Flat Design, Retro Arcade, Industrial, Pastel, High Contrast, Scandinavian, Holographic и Dashboard Pro. У каждого пресета собственная палитра и радиусы компонентов; маскот не включён.
+- AI Hub: OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, Mistral, Together AI, локальные Ollama/LM Studio и пользовательские endpoint;
+- LRC: импорт собственных `.lrc`-файлов, отдельное хранение для каждого Media3 media ID, подсветка текущей строки по реальной позиции плеера, автопрокрутка и перемотка по нажатию на строку. поддерживаются OpenAI-compatible, Anthropic Messages и Gemini generateContent; диалог на 40 сообщений; API keys шифруются AES/GCM ключом Android Keystore.
+- 73 отдельных оформления из `DesignPresets22.kt`: Liquid Glass, Material 3 Expressive, Neo Brutalism, Soft Minimal, Cyberpunk, Y2K, Neumorphism, Aurora, Oceanic, Sunset, Forest, Monochrome, Paper, Glassmorphism, Flat Design, Retro Arcade, Industrial, Pastel, High Contrast, Scandinavian, Holographic, Dashboard Pro, One UI concept, Music Bloom, Cinema Red, Evergreen, MySpoti, Amber Wave, Windows Fluent, Adwaita, Pure OLED · Mint, Soft Blue, Edge Cyan, Retro Ember, Symphony Violet, Carbon Indigo, Pixel Lavender, Mono Type, Teal Minimal, Neon Coral, Square Amber, Matrix Green, Porcelain Day, Sakura Paper, Cream Paper, Arctic Light, Mist Blue, Chalk White, Matcha Garden, Forest Canopy, Deep Forest, Sea Glass, Ocean Depth, Desert Sage, Studio Graphite, Hi-Fi Copper, Waveform Azure, Vinyl Warm, Cassette Chrome, Mixer Amber, Phono Burgundy, CRT Phosphor, DOS Amber, Terminal Violet, Pixel Arcade, Synthwave, Vapor Dusk, Electric Lime, Ruby Night, Lavender Fog, Aurora Polar, Sunset Peach, Cobalt Noir. У каждой темы собственные цвета и геометрия; стили доступны как независимые пресеты, а не смешаны в одну оболочку.
 
 ## AI Hub
+
+Локальные Ollama/LM Studio endpoints допускают обычный HTTP только на `localhost` и `127.0.0.1`; Android Network Security Config запрещает cleartext для остальных адресов. Удалённые модели подключаются по HTTPS.
 
 AI Hub is an API client, not a bundled model. The user supplies the model ID and, for hosted services, their own provider key. Keys are encrypted with an AES/GCM key held by Android Keystore. Remote endpoints require HTTPS; plaintext HTTP is accepted only for loopback hosts for local Ollama/LM Studio. Requests are sent directly from the device to the selected provider; no Glitchik backend proxies prompts or credentials. Availability, model names, quotas and free tiers are controlled by each provider and can change. No provider key is committed to this repository.
 
@@ -65,6 +68,7 @@ GitHub Actions собирает debug APK при push в ветки `integration
 - `app/src/main/java/com/glitchik/app/integration/SoundCloudConnectActivity.kt` — экран SoundCloud, Media3 playback, creator-authorized DownloadManager downloads.
 - `backend/soundcloud-gateway/src/index.js` — server-side token exchange and SoundCloud API proxy.
 - `app/src/main/java/com/glitchik/app/player/PlaybackService.kt` — Media3, MediaSession, audio offload и состояние очереди.
-- `app/src/main/java/com/glitchik/app/DesignPresets22.kt` — 22 встроенных пресета палитры и геометрии.
+- `app/src/main/java/com/glitchik/app/DesignPresets22.kt` — 73 пресета палитры и геометрии.
+- `app/src/main/java/com/glitchik/app/lyrics/` — LRC parser, локальное хранение текстов и экран синхронизации.
 - `app/src/main/java/com/glitchik/app/ai/` — AI provider catalog, secure credential storage, HTTP clients and Compose chat UI.
 - `design-system/tokens.json` — переносимые токены оформления для Android и дизайн-инструментов.
