@@ -135,6 +135,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
+import com.glitchik.app.security.SecureValueStore
 import com.glitchik.app.playlists.LocalPlaylistStore
 import com.glitchik.app.playlists.StoredPlaylist
 import com.glitchik.app.playlists.StoredPlaylistTrack
@@ -338,6 +339,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var playlistStore: LocalPlaylistStore
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettingsStore: EqualizerSettingsStore
+    private lateinit var secureValueStore: SecureValueStore
     private val equalizerUiState = mutableStateOf(EqualizerUiState())
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         runOnUiThread { refreshEqualizerUiState() }
@@ -372,7 +374,45 @@ class MainActivity : ComponentActivity() {
         equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
         equalizerUiState.value = equalizerSettingsStore.readUiState()
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
-        val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        secureValueStore = SecureValueStore(applicationContext)
+
+        // Move non-secret UI options into their own backup-safe preferences file.
+        // The legacy file may contain an old plaintext YouTube API key.
+        val legacyPrefs = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
+        val prefs = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
+        if (!prefs.contains("visual_preset") && legacyPrefs.contains("visual_preset")) {
+            prefs.edit().putString("visual_preset", legacyPrefs.getString("visual_preset", null)).apply()
+        }
+        if (!prefs.contains("mini_player_placement") && legacyPrefs.contains("mini_player_placement")) {
+            prefs.edit().putString("mini_player_placement", legacyPrefs.getString("mini_player_placement", null)).apply()
+        }
+        if (!prefs.contains("soundcloud_gateway_url") && legacyPrefs.contains("soundcloud_gateway_url")) {
+            prefs.edit().putString("soundcloud_gateway_url", legacyPrefs.getString("soundcloud_gateway_url", null)).apply()
+        }
+
+        // Migrate old plaintext API credentials only after encrypted storage can read them back.
+        val legacyYoutubeKey = legacyPrefs.getString("youtube_data_api_key", "").orEmpty()
+        var secureYoutubeKey = runCatching {
+            secureValueStore.get(YOUTUBE_API_KEY_NAME)
+        }.getOrNull()
+        if (secureYoutubeKey.isNullOrBlank() && legacyYoutubeKey.isNotBlank()) {
+            val migrated = runCatching {
+                secureValueStore.put(YOUTUBE_API_KEY_NAME, legacyYoutubeKey)
+                secureValueStore.get(YOUTUBE_API_KEY_NAME) == legacyYoutubeKey
+            }.getOrDefault(false)
+            if (migrated) {
+                legacyPrefs.edit().remove("youtube_data_api_key").commit()
+                secureYoutubeKey = legacyYoutubeKey
+            } else {
+                Toast.makeText(
+                    this,
+                    "Не удалось перенести YouTube API key в Android Keystore. Старое значение сохранено для повторной попытки.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        val savedPreset = prefs
             .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
         val migratedPreset = when (savedPreset) {
             "MUSIC_AXS_GRAYSCALE" -> VisualPreset.MONOCHROME.name
@@ -388,8 +428,8 @@ class MainActivity : ComponentActivity() {
         }
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == migratedPreset }
             ?: VisualPreset.MATERIAL3_EXPRESSIVE
-        val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
-        youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
+        youtubeApiKeyState.value = secureYoutubeKey
+            ?: legacyYoutubeKey.takeIf { it.isNotBlank() }.orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
         miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
             it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
@@ -489,7 +529,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveVisualPreset(preset: VisualPreset) {
         visualPresetState.value = preset
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .edit()
             .putString("visual_preset", preset.name)
             .apply()
@@ -497,7 +537,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveMiniPlayerPlacement(placement: MiniPlayerPlacement) {
         miniPlayerPlacementState.value = placement
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .edit().putString("mini_player_placement", placement.name).apply()
     }
 
@@ -517,13 +557,38 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val credentialSaved = runCatching {
+            if (normalizedKey.isBlank()) {
+                secureValueStore.remove(YOUTUBE_API_KEY_NAME)
+            } else {
+                secureValueStore.put(YOUTUBE_API_KEY_NAME, normalizedKey)
+            }
+            secureValueStore.get(YOUTUBE_API_KEY_NAME) == normalizedKey.takeIf { it.isNotBlank() }
+        }.getOrDefault(false)
+        if (!credentialSaved) {
+            Toast.makeText(
+                this,
+                "Не удалось сохранить YouTube API key через Android Keystore. Настройки не изменены.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val settingsSaved = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
+            .edit()
+            .putString("soundcloud_gateway_url", normalizedGateway)
+            .commit()
+        if (!settingsSaved) {
+            Toast.makeText(this, "Не удалось сохранить настройки источников", Toast.LENGTH_LONG).show()
+            return
+        }
         youtubeApiKeyState.value = normalizedKey
         soundCloudGatewayUrlState.value = normalizedGateway
-        getSharedPreferences("glitchik_preferences", MODE_PRIVATE).edit()
-            .putString("youtube_data_api_key", normalizedKey)
-            .putString("soundcloud_gateway_url", normalizedGateway)
-            .apply()
         Toast.makeText(this, "Настройки онлайн-источников сохранены", Toast.LENGTH_SHORT).show()
+    }
+
+    private companion object {
+        const val YOUTUBE_API_KEY_NAME = "youtube_data_api_key"
     }
 
     private fun searchOnline(query: String, selectedSources: Set<CatalogSource>) {
