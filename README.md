@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.22.0
+# Глитчик (Glitchik) — 0.23.0
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -16,7 +16,12 @@ Native Android music player, package `com.glitchik.app`.
 - SoundCloud OAuth 2.1 + PKCE через собственный HTTPS gateway, зашифрованное хранение токенов Android Keystore, постраничная загрузка личных лайков, получение похожих треков и воспроизведение доступных композиций в Media3.
 - Загрузка прямых HTTPS-ссылок на аудио- и видеофайлы через Android DownloadManager. Для SoundCloud отдельный OAuth-маршрут скачивает только треки, у которых официальный API возвращает `downloadable=true` и `download_url`; имя файла берётся из ответа сервиса.
 - Поддержка портретной и альбомной ориентации: нижняя навигация в портретном режиме, NavigationRail в альбомном. Мини-плеер можно размещать сверху, снизу или сбоку.
+- AI Hub: OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, Mistral, Together AI, локальные Ollama/LM Studio и пользовательские endpoint; поддерживаются OpenAI-compatible, Anthropic Messages и Gemini generateContent; диалог на 40 сообщений; API keys шифруются AES/GCM ключом Android Keystore.
 - 22 встроенных пресета оформления из `DesignPresets22.kt`: Liquid Glass, Material 3 Expressive, Neo Brutalism, Soft Minimal, Cyberpunk, Y2K, Neumorphism, Aurora, Oceanic, Sunset, Forest, Monochrome, Paper, Glassmorphism, Flat Design, Retro Arcade, Industrial, Pastel, High Contrast, Scandinavian, Holographic и Dashboard Pro. У каждого пресета собственная палитра и радиусы компонентов; маскот не включён.
+
+## AI Hub
+
+AI Hub is an API client, not a bundled model. The user supplies the model ID and, for hosted services, their own provider key. Keys are encrypted with an AES/GCM key held by Android Keystore. Remote endpoints require HTTPS; plaintext HTTP is accepted only for loopback hosts for local Ollama/LM Studio. Requests are sent directly from the device to the selected provider; no Glitchik backend proxies prompts or credentials. Availability, model names, quotas and free tiers are controlled by each provider and can change. No provider key is committed to this repository.
 
 ## Реальные границы интеграций
 
@@ -61,4 +66,5 @@ GitHub Actions собирает debug APK при push в ветки `integration
 - `backend/soundcloud-gateway/src/index.js` — server-side token exchange and SoundCloud API proxy.
 - `app/src/main/java/com/glitchik/app/player/PlaybackService.kt` — Media3, MediaSession, audio offload и состояние очереди.
 - `app/src/main/java/com/glitchik/app/DesignPresets22.kt` — 22 встроенных пресета палитры и геометрии.
+- `app/src/main/java/com/glitchik/app/ai/` — AI provider catalog, secure credential storage, HTTP clients and Compose chat UI.
 - `design-system/tokens.json` — переносимые токены оформления для Android и дизайн-инструментов.
