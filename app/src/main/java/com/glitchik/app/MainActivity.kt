@@ -3185,7 +3185,7 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "22 встроенные темы с собственными цветовыми системами. Акцент и материал поверхностей можно менять отдельно.",
+            "73 независимые темы с собственными цветовыми системами. Акцент и материал поверхностей можно менять отдельно.",
             color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Spacer(Modifier.height(11.dp))
