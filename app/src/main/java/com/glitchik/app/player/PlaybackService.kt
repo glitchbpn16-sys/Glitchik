@@ -13,6 +13,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.glitchik.app.history.ListeningHistoryStore
@@ -31,6 +32,7 @@ import org.json.JSONObject
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private var cacheManager: CacheManager? = null
     private var mediaSession: MediaSession? = null
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettings: EqualizerSettingsStore
@@ -108,7 +110,12 @@ class PlaybackService : MediaSessionService() {
             )
             .build()
 
+        val audioCache = CacheManager(applicationContext)
+        cacheManager = audioCache
+        sharedCacheManager = audioCache
+
         val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(audioCache.cacheDataSourceFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
@@ -149,6 +156,9 @@ class PlaybackService : MediaSessionService() {
         mediaSession = null
         player?.release()
         player = null
+        cacheManager?.close()
+        if (sharedCacheManager === cacheManager) sharedCacheManager = null
+        cacheManager = null
         super.onDestroy()
     }
 
@@ -430,4 +440,16 @@ class PlaybackService : MediaSessionService() {
         const val PERSIST_INTERVAL_MS = 15_000L
         const val MAX_EQUALIZER_BANDS = 32
     }
+    companion object {
+        @Volatile
+        private var sharedCacheManager: CacheManager? = null
+
+        /** True only when the complete HTTPS resource is present in the bounded disk cache. */
+        fun isUriCached(uri: Uri): Boolean =
+            sharedCacheManager?.isFullyCached(uri) == true
+
+        fun cacheSnapshot(): CacheManager.CacheSnapshot? =
+            sharedCacheManager?.snapshot()
+    }
+
 }
