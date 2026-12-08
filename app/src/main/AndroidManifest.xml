@@ -13,6 +13,10 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
+            android:name=".downloads.DownloadsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".cache.CacheManagementActivity"
             android:exported="false" />
 
