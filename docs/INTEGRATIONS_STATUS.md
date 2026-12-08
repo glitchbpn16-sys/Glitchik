@@ -1,38 +1,38 @@
-# Статус источников Glitchik 0.22.0
+# Статус интеграций Glitchik 0.25.0
 
-## YouTube Music / YouTube
+## AI Hub
+- OpenAI-compatible Chat Completions, Anthropic Messages и Gemini generateContent.
+- Настройки endpoint, model ID и пользовательский API key хранятся зашифрованно AES/GCM с ключом Android Keystore.
+- Удалённые endpoint требуют HTTPS; cleartext допускается только для localhost и 127.0.0.1 локальных AI-серверов.
+- История диалога ограничена 40 сообщениями; запросы отправляются напрямую с устройства выбранному провайдеру. Ключи и промпты не проходят через backend Glitchik.
+- Glitchik не содержит встроенной модели и не обещает бесплатный тариф: доступность моделей, цены и квоты контролирует провайдер.
 
-- Публичный поиск: NewPipe Extractor.
-- Метаданные: название, автор, ссылка, обложка и продолжительность, если источник их возвращает.
-- YouTube Music audio: extractor пытается разрешить поток; доступный HTTPS URL передаётся Media3.
-- YouTube videos: открываются официальным приложением YouTube или браузером.
-- Не реализовано: вход в Google-аккаунт, импорт подписок/Liked Music, персональные рекомендации и offline download.
+## Тексты песен
+- Импорт принадлежащих пользователю LRC-файлов через системный picker.
+- LRC сохраняется локально для отдельного Media3 media ID; временная позиция и активная строка синхронизируются с плеером.
+- Поддерживаются metadata tags, signed offsets и несколько timestamp на строку.
+- Внешний поиск и скачивание текстов песен не заявлены.
 
-## SoundCloud
-
-- OAuth 2.1 + PKCE через HTTPS gateway; Client Secret находится только в Cloudflare secrets, access/refresh tokens и PKCE verifier шифруются Android Keystore.
-- После подключения загружается профиль `/me`, постранично импортируются личные лайки `/me/likes/tracks`, а endpoint `/tracks/{urn}/related` используется для персонализированных в контексте выбранного трека рекомендаций.
-- Пользовательские лайки с доступным потоком воспроизводятся в Media3 через официальный HLS URL; запрос выполняется с user token.
-- Скачивание разрешено только когда официальный API возвращает `downloadable=true` и `download_url`; Worker проверяет оба поля повторно и пересылает provider-issued file.
-- Публичный поиск использует NewPipe Extractor или gateway Client Credentials.
-- Для OAuth нужны действительные `SC_CLIENT_ID`, `SC_CLIENT_SECRET` и зарегистрированный `SC_REDIRECT_URI`; без них личный вход не активируется.
+## Кэш Media3
+- Ограниченный кэш HTTPS-потоков с лимитом 512 MiB и LRU eviction.
+- Локальные file/content источники обходят дисковый сетевой кэш.
+- Страница Settings показывает использованный объём и число ресурсов.
+- Очистка требует паузы и удаляет только временные ресурсы кэша; пользовательские загрузки, плейлисты, история и медиатека не затрагиваются.
 
 ## Spotify
+- OAuth Authorization Code + PKCE, профиль, Liked Songs metadata и команды Spotify Connect.
+- Воспроизведение защищённого аудио остаётся в официальном Spotify-приложении; Glitchik не получает raw audio stream и не скачивает Spotify-контент.
 
-- OAuth: Authorization Code + PKCE.
-- Получение профиля и Liked Songs metadata через Spotify Web API.
-- Локальное воспроизведение возможно при совпадении метаданных с файлом из локальной медиатеки.
-- Не реализовано: передача raw Spotify audio stream в Media3. Spotify API не предоставляет такой endpoint.
-- Внутренний экран Spotify Connect отправляет команды выбора трека, pause, resume, previous и next через официальный Web API; звук воспроизводит Spotify, не Media3.
+## SoundCloud
+- OAuth 2.1 + PKCE через собственный HTTPS gateway, Android Keystore token storage, личные лайки и похожие треки.
+- Воспроизведение доступных треков через официальный playback URL.
+- Загрузка доступна только при downloadable=true и provider-issued download_url.
 
-## DownloadManager
+## YouTube / YouTube Music
+- Публичный поиск, метаданные и разрешённые для воспроизведения потоки через NewPipe Extractor.
+- Вход в Google-аккаунт, личные подписки и персональная библиотека не реализованы.
+- Защищённые загрузки, обход рекламы и подписок не реализованы.
 
-DownloadManager принимает прямые HTTPS URL отдельных аудио/видеофайлов. Дополнительно SoundCloud gateway позволяет скачать только треки с официальным `downloadable=true` и `download_url`. YouTube extractor playback URL и Spotify content не используются как download endpoints.
-
-## Дизайн / лицензии
-
-- Встроены 22 пресета из `DesignPresets22.kt`, включая Material 3 Expressive, Liquid Glass, высококонтрастный, бумажный, неоновый и другие варианты.
-- Радиусы компонентов назначаются из токенов выбранной темы.
-- Самодельный mascot artwork/TTS удалён; портативные токены находятся в `design-system/tokens.json`.
-- Портрет: bottom navigation; альбомная ориентация: NavigationRail.
-- Подробности в `docs/THIRD_PARTY_NOTICES.md`.
+## Проверка
+- GitHub Actions выполняет SoundCloud gateway tests, Android unit tests и сборку debug APK.
+- Успешная сборка не заменяет тест на физическом устройстве. OAuth credentials провайдеров, Bluetooth/audio routing, тепловой режим и реальный расход батареи требуют отдельной проверки.
