@@ -21,6 +21,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".mascot.MascotActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".integration.SpotifyConnectActivity"
             android:exported="false" />
 

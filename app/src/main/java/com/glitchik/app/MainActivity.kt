@@ -2986,7 +2986,7 @@ private fun SettingsScreen(
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
-        Text("22 встроенные темы и подключение музыкальных источников", color = colors.muted, fontSize = 12.sp)
+        Text("73 темы, AI и музыкальные источники", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
 
         GlitchPanel(
@@ -3027,6 +3027,38 @@ private fun SettingsScreen(
             )
         }
 
+        Spacer(Modifier.height(15.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = selectedPreset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Text("Bloobby · музыкальный спутник", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Векторный 2D-компаньон реагирует на смену треков, состояние плеера, тему и касания. Оригинальные звуковые сигналы генерируются локально; звук можно отключить.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(11.dp))
+            Button(
+                onClick = {
+                    context.startActivity(
+                        android.content.Intent(context, com.glitchik.app.mascot.MascotActivity::class.java)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+                Text("Открыть Bloobby")
+            }
+        }
+
+        Spacer(Modifier.height(15.dp))
         Spacer(Modifier.height(15.dp))
         GlitchPanel(
             modifier = Modifier.fillMaxWidth(),
