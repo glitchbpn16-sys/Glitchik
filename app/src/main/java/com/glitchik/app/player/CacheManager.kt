@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
@@ -19,6 +21,60 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
+
+
+@UnstableApi
+private class SelectiveCachingDataSourceFactory(
+    private val cacheFactory: DataSource.Factory,
+    private val upstreamFactory: DataSource.Factory
+) : DataSource.Factory {
+    override fun createDataSource(): DataSource = SelectiveCachingDataSource(
+        cacheFactory.createDataSource(),
+        upstreamFactory.createDataSource()
+    )
+}
+
+@UnstableApi
+private class SelectiveCachingDataSource(
+    private val cachedSource: DataSource,
+    private val upstreamSource: DataSource
+) : DataSource {
+    private var activeSource: DataSource? = null
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        cachedSource.addTransferListener(transferListener)
+        upstreamSource.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        val uri = dataSpec.uri
+        activeSource = if (
+            uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
+        ) {
+            cachedSource
+        } else {
+            upstreamSource
+        }
+        return activeSource!!.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        (activeSource ?: throw IllegalStateException("DataSource must be opened before reading"))
+            .read(buffer, offset, length)
+
+    override fun getUri(): Uri? = activeSource?.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> =
+        activeSource?.responseHeaders ?: emptyMap()
+
+    override fun close() {
+        try {
+            activeSource?.close()
+        } finally {
+            activeSource = null
+        }
+    }
+}
 
 /** Bounded Media3 disk cache shared by playback and next-item preloading. */
 @UnstableApi
@@ -60,6 +116,13 @@ class CacheManager(
             .setCache(cache)
             .setUpstreamDataSourceFactory(upstreamFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+    /**
+     * Cache remote HTTPS streams only. Local file/content URIs use the normal
+     * DataSource directly so the app does not duplicate its local music.
+     */
+    val playbackDataSourceFactory: DataSource.Factory =
+        SelectiveCachingDataSourceFactory(cacheDataSourceFactory, upstreamFactory)
 
     val preloadConfiguration = ExoPlayer.PreloadConfiguration(PLAYLIST_PRELOAD_DURATION_US)
 

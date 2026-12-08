@@ -115,7 +115,7 @@ class PlaybackService : MediaSessionService() {
         sharedCacheManager = audioCache
 
         val exoPlayer = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(audioCache.cacheDataSourceFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(audioCache.playbackDataSourceFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
