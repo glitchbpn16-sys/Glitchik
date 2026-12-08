@@ -124,6 +124,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -3047,6 +3049,7 @@ private fun SettingsScreen(
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
+    var showYoutubeApiKey by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
@@ -3263,6 +3266,16 @@ private fun SettingsScreen(
                 onValueChange = { youtubeKeyInput = it.trim() },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                visualTransformation = if (showYoutubeApiKey) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                trailingIcon = {
+                    TextButton(onClick = { showYoutubeApiKey = !showYoutubeApiKey }) {
+                        Text(if (showYoutubeApiKey) "Скрыть" else "Показать")
+                    }
+                },
                 label = { Text("YouTube Data API v3 key") },
                 placeholder = { Text("AIza…") },
                 colors = OutlinedTextFieldDefaults.colors(
