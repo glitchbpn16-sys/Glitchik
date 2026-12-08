@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.24.0
+# Глитчик (Glitchik) — 0.26.0
 
 Native Android music player, package `com.glitchik.app`.
 
