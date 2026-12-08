@@ -26,6 +26,13 @@ class AiEndpointPolicyTest {
     }
 
     @Test
+    fun rejectsLoopbackHttpThatIsNotPermittedByAndroidNetworkSecurityConfig() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AiEndpointPolicy.normalizeBaseUrl("http://[::1]:11434/v1")
+        }
+    }
+
+    @Test
     fun rejectsPlainHttpForRemoteHosts() {
         assertThrows(IllegalArgumentException::class.java) {
             AiEndpointPolicy.normalizeBaseUrl("http://192.168.1.25:1234/v1")
