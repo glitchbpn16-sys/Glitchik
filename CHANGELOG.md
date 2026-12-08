@@ -1,3 +1,9 @@
+## 0.25.0
+- Added a cache-management screen showing bounded Media3 streaming-cache usage and resource count.
+- Added explicit cache clearing with confirmation; downloaded user files, playlists, history and local library are not touched.
+- Cache clearing is blocked while playback is active and runs off the main thread.
+- Added the cache screen to Settings and corrected the visible design catalogue count to 73.
+
 ## 0.24.0
 - Expanded the active design selector from 22 to 73 independent visual presets; retained the 22 current presets and restored 51 distinct palettes from the earlier theme catalogue.
 - Added user-imported, per-track LRC lyrics with position-synchronized highlighting, auto-scroll and tap-to-seek.
