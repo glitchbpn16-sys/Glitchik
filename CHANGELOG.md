@@ -1,3 +1,11 @@
+## 0.23.0
+- Added an in-app AI Hub for OpenRouter, OpenAI-compatible providers, Anthropic, Gemini and local Ollama/LM Studio endpoints.
+- Added multi-turn chat with bounded history and explicit API connection test.
+- Encrypted provider configuration and API keys using AES/GCM with an Android Keystore key.
+- Required HTTPS for remote AI endpoints; HTTP is limited to loopback addresses.
+- Added endpoint policy unit tests and made Android CI run `:app:testDebugUnitTest` before building the APK.
+- Fixed Android 17 / API 37 SDK package installation in GitHub Actions.
+
 ## 0.22.0
 - Integrated 22 design presets and per-theme component corner radii; removed the old mascot renderer.
 - Added portable 22-theme design tokens in JSON.
