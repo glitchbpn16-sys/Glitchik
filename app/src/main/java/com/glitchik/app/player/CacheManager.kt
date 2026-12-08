@@ -213,13 +213,16 @@ class CacheManager(
     )
 
     /** Must be called off the main thread. */
-    fun clearCache() {
+    fun clearCache(): Long {
         check(!closed.get()) { "CacheManager уже закрыт" }
+        val bytesBefore = cache.cacheSpace.coerceAtLeast(0L)
         synchronized(CACHE_LOCK) {
             cache.keys.toList().forEach { key ->
                 runCatching { cache.removeResource(key) }
             }
         }
+        val bytesAfter = cache.cacheSpace.coerceAtLeast(0L)
+        return (bytesBefore - bytesAfter).coerceAtLeast(0L)
     }
 
     override fun close() {
