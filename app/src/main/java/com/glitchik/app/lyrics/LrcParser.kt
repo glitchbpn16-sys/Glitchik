@@ -44,13 +44,13 @@ object LrcParser {
         var offsetMs = 0L
         val parsedLines = ArrayList<LrcLine>()
 
-        source.removePrefix("\uFEFF").lineSequence().forEach { rawLine ->
+        source.removePrefix("\uFEFF").lineSequence().forEach lineLoop@{ rawLine ->
             val line = rawLine.trim()
-            if (line.isEmpty()) return@forEach
+            if (line.isEmpty()) return@lineLoop
 
             offset.matchEntire(line)?.let { match ->
                 offsetMs = match.groupValues[1].toLongOrNull() ?: 0L
-                return@forEach
+                return@lineLoop
             }
 
             val meta = metadata.matchEntire(line)
@@ -61,17 +61,17 @@ object LrcParser {
                     "ar" -> artist = value
                     "al" -> album = value
                 }
-                return@forEach
+                return@lineLoop
             }
 
             val stamps = timestamp.findAll(line).toList()
-            if (stamps.isEmpty()) return@forEach
+            if (stamps.isEmpty()) return@lineLoop
             val lyricText = line.replace(timestamp, "").trim()
 
-            stamps.forEach { stamp ->
-                val minutes = stamp.groupValues[1].toLongOrNull() ?: return@forEach
-                val seconds = stamp.groupValues[2].toLongOrNull() ?: return@forEach
-                if (seconds !in 0L..59L) return@forEach
+            stamps.forEach stampLoop@{ stamp ->
+                val minutes = stamp.groupValues[1].toLongOrNull() ?: return@stampLoop
+                val seconds = stamp.groupValues[2].toLongOrNull() ?: return@stampLoop
+                if (seconds !in 0L..59L) return@stampLoop
 
                 val fractionText = stamp.groupValues[3]
                 val fractionMs = when (fractionText.length) {
@@ -84,7 +84,7 @@ object LrcParser {
                 val adjusted = runCatching { Math.addExact(unshifted, offsetMs) }
                     .getOrNull()
                     ?.coerceAtLeast(0L)
-                    ?: return@forEach
+                    ?: return@stampLoop
                 parsedLines += LrcLine(adjusted, lyricText)
             }
         }
