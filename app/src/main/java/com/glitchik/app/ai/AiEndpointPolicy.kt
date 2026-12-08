@@ -50,5 +50,5 @@ object AiEndpointPolicy {
     }
 
     private fun isLoopback(host: String): Boolean =
-        host == "localhost" || host == "127.0.0.1" || host == "::1"
+        host == "localhost" || host == "127.0.0.1"
 }
