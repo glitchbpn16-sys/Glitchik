@@ -554,10 +554,23 @@ class MainActivity : ComponentActivity() {
     private fun saveOnlineSettings(youtubeApiKey: String, soundCloudGatewayUrl: String) {
         val normalizedKey = youtubeApiKey.trim()
         val normalizedGateway = soundCloudGatewayUrl.trim().trimEnd('/')
+        if (normalizedGateway.length > 2_048) {
+            Toast.makeText(this, "SoundCloud gateway URL слишком длинный", Toast.LENGTH_LONG).show()
+            return
+        }
         if (normalizedGateway.isNotBlank()) {
             val gatewayUri = runCatching { Uri.parse(normalizedGateway) }.getOrNull()
-            if (gatewayUri?.scheme != "https" || gatewayUri.host.isNullOrBlank()) {
-                Toast.makeText(this, "SoundCloud gateway должен быть HTTPS-адресом", Toast.LENGTH_LONG).show()
+            if (gatewayUri?.scheme != "https" ||
+                gatewayUri.host.isNullOrBlank() ||
+                gatewayUri.userInfo != null ||
+                gatewayUri.encodedQuery != null ||
+                gatewayUri.encodedFragment != null
+            ) {
+                Toast.makeText(
+                    this,
+                    "Gateway должен быть чистым HTTPS URL без логина, query-параметров и фрагмента",
+                    Toast.LENGTH_LONG
+                ).show()
                 return
             }
         }
