@@ -50,7 +50,7 @@ class DownloadsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val presetName = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        val presetName = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val preset = DesignVisualPreset.entries.firstOrNull { it.name == presetName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
