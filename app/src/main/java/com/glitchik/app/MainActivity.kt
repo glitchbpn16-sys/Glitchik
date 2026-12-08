@@ -410,6 +410,9 @@ class MainActivity : ComponentActivity() {
                     Toast.LENGTH_LONG
                 ).show()
             }
+        } else if (!secureYoutubeKey.isNullOrBlank() && legacyYoutubeKey.isNotBlank()) {
+            // Recover from an interrupted previous migration: keep only the encrypted copy.
+            legacyPrefs.edit().remove("youtube_data_api_key").commit()
         }
 
         val savedPreset = prefs
