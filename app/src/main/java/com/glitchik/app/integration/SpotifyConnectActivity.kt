@@ -111,7 +111,7 @@ class SpotifyConnectActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val savedPresetName = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        val savedPresetName = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
