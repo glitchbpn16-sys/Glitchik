@@ -396,7 +396,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
                         val request = DownloadManager.Request(Uri.parse(url))
                             .addRequestHeader("Authorization", "Bearer " + accessToken)
                             .setTitle(track.title)
-                            .setDescription("SoundCloud · " + track.artist)
+                            .setDescription("Глитчик · SoundCloud · " + track.artist)
                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                         manager.enqueue(request)
