@@ -322,9 +322,19 @@ class SoundCloudOAuthClient(context: Context, gatewayUrl: String) {
     }
 
     private fun normalizeGatewayUrl(value: String): String {
-        val uri = Uri.parse(value.trim())
-        require(uri.scheme == "https" && !uri.host.isNullOrBlank()) {
-            "Для SoundCloud gateway нужен HTTPS-адрес."
+        val normalized = value.trim()
+        require(normalized.length in 1..2_048) {
+            "SoundCloud gateway URL должен быть длиной до 2048 символов."
+        }
+        val uri = Uri.parse(normalized)
+        require(
+            uri.scheme == "https" &&
+                !uri.host.isNullOrBlank() &&
+                uri.userInfo == null &&
+                uri.encodedQuery == null &&
+                uri.encodedFragment == null
+        ) {
+            "Для SoundCloud gateway нужен чистый HTTPS URL без логина, query-параметров и фрагмента."
         }
         return uri.toString().trimEnd('/')
     }
