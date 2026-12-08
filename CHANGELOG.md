@@ -1,4 +1,7 @@
 ## 0.26.0
+- Added a generic Android Keystore-backed AES/GCM store for user API credentials and migrated the legacy YouTube API key out of plaintext preferences.
+- Split non-secret UI preferences from legacy preference storage; excluded encrypted AI/OAuth credential stores and the legacy file from cloud backup and device transfer.
+- Hid the YouTube API key field by default in Settings.
 - Added an in-app downloads screen backed by Android DownloadManager.
 - The manager filters only Glitchik-tagged requests, displays progress/status and opens completed files.
 - Cancellation is available only for pending, running or paused tasks; completed downloads are intentionally preserved.
