@@ -16,6 +16,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".lyrics.LyricsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".integration.SpotifyConnectActivity"
             android:exported="false" />
 

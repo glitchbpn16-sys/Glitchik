@@ -1406,6 +1406,14 @@ private fun GlitchikApp(
                             onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
+                            onOpenLyrics = {
+                                startActivity(
+                                    Intent(
+                                        this@MainActivity,
+                                        com.glitchik.app.lyrics.LyricsActivity::class.java
+                                    )
+                                )
+                            },
                             onOpenSourceLink = onOpenProviderLink,
                         )
                         AppTab.SEARCH -> SearchScreen(
@@ -2117,6 +2125,7 @@ private fun PlayerScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
+    onOpenLyrics: () -> Unit,
     onOpenSourceLink: (String) -> Unit,
 ) {
     val isSoundCloudTrack = player?.currentMediaItem?.mediaId?.let { it.startsWith("soundcloud:") || it.startsWith("extractor:SOUNDCLOUD:") } == true
@@ -2276,6 +2285,17 @@ private fun PlayerScreen(
             Icon(Icons.Filled.FolderOpen, contentDescription = null)
             Spacer(Modifier.width(10.dp))
             Text("Добавить аудиофайлы", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onOpenLyrics,
+            enabled = hasTrack,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = if (isExpressive) RoundedCornerShape(20.dp, 28.dp, 20.dp, 28.dp) else RoundedCornerShape(18.dp)
+        ) {
+            Icon(Icons.Filled.LibraryMusic, contentDescription = null)
+            Spacer(Modifier.width(9.dp))
+            Text("Текст песни · синхронизация LRC", fontSize = 14.sp)
         }
         Spacer(Modifier.height(13.dp))
         Text(
