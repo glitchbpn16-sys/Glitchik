@@ -26,7 +26,7 @@ Native Android music player, package `com.glitchik.app`.
 
 Локальные Ollama/LM Studio endpoints допускают обычный HTTP только на `localhost` и `127.0.0.1`; Android Network Security Config запрещает cleartext для остальных адресов. Удалённые модели подключаются по HTTPS.
 
-AI Hub is an API client, not a bundled model. The user supplies the model ID and, for hosted services, their own provider key. Keys are encrypted with an AES/GCM key held by Android Keystore. Remote endpoints require HTTPS; plaintext HTTP is accepted only for loopback hosts for local Ollama/LM Studio. Requests are sent directly from the device to the selected provider; no Glitchik backend proxies prompts or credentials. Availability, model names, quotas and free tiers are controlled by each provider and can change. No provider key is committed to this repository.
+AI Hub is an API client, not a bundled model. The user supplies the model ID and, for hosted services, their own provider key. Keys are encrypted with an AES/GCM key held by Android Keystore. Spotify, SoundCloud, AI and YouTube credentials are excluded from Android cloud backup and device transfer because their Keystore encryption keys are device-bound; users reconnect or re-enter provider keys after restoring the app. Non-secret UI preferences are stored separately. Remote endpoints require HTTPS; plaintext HTTP is accepted only for loopback hosts for local Ollama/LM Studio. Requests are sent directly from the device to the selected provider; no Glitchik backend proxies prompts or credentials. Availability, model names, quotas and free tiers are controlled by each provider and can change. No provider key is committed to this repository.
 
 ## Реальные границы интеграций
 
