@@ -115,7 +115,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         gatewayUrl = intent.getStringExtra(EXTRA_GATEWAY_URL)
             ?.takeIf(String::isNotBlank)
-            ?: getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            ?: getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
                 .getString("soundcloud_gateway_url", "").orEmpty()
         if (gatewayUrl.isBlank()) {
             screenState.value = screenState.value.copy(
@@ -125,7 +125,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
             oauthClient = SoundCloudOAuthClient(applicationContext, gatewayUrl)
         }
 
-        val savedPresetName = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        val savedPresetName = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
@@ -234,7 +234,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
             return
         }
         if (gatewayUrl.isBlank()) {
-            gatewayUrl = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            gatewayUrl = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
                 .getString("soundcloud_gateway_url", "").orEmpty()
         }
         if (gatewayUrl.isBlank()) {
