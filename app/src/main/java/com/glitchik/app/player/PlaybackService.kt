@@ -70,6 +70,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            sharedPlaybackActive = isPlaying
             persistPlaybackState()
             if (isPlaying) {
                 recordCurrentTrack()
@@ -132,6 +133,7 @@ class PlaybackService : MediaSessionService() {
             }
 
         player = exoPlayer
+        sharedPlaybackActive = exoPlayer.isPlaying
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
         connectEqualizerToSession(exoPlayer.audioSessionId)
@@ -156,6 +158,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession = null
         player?.release()
         player = null
+        sharedPlaybackActive = false
         cacheManager?.close()
         if (sharedCacheManager === cacheManager) sharedCacheManager = null
         cacheManager = null
@@ -442,6 +445,20 @@ class PlaybackService : MediaSessionService() {
 
         @Volatile
         private var sharedCacheManager: CacheManager? = null
+
+        @Volatile
+        private var sharedPlaybackActive: Boolean = false
+
+        fun isPlaybackActive(): Boolean = sharedPlaybackActive
+
+        /**
+         * Clears only the bounded streaming cache. Call from a worker thread.
+         * The action is rejected while playback is active to avoid disrupting reads.
+         */
+        fun clearCache(): Long? {
+            check(!sharedPlaybackActive) { "Поставь воспроизведение на паузу перед очисткой кэша." }
+            return sharedCacheManager?.clearCache()
+        }
 
         /** True only when the complete HTTPS resource is present in the bounded disk cache. */
         fun isUriCached(uri: Uri): Boolean =
