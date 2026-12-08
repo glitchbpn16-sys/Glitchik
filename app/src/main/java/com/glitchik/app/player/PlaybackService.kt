@@ -424,7 +424,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private companion object {
+    companion object {
         const val PREFERENCES_NAME = "glitchik_playback_state"
         const val KEY_QUEUE = "queue_json"
         const val KEY_CURRENT_INDEX = "current_index"
@@ -439,8 +439,7 @@ class PlaybackService : MediaSessionService() {
         const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 15_000L
         const val MAX_EQUALIZER_BANDS = 32
-    }
-    companion object {
+
         @Volatile
         private var sharedCacheManager: CacheManager? = null
 
