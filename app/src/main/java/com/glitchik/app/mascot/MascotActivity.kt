@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,6 +38,8 @@ import androidx.media3.session.SessionToken
 import com.glitchik.app.DesignVisualPreset
 import com.glitchik.app.mascot.renderer.FullscreenMascotView
 import com.glitchik.app.mascot.renderer.MascotVoiceControl
+import com.glitchik.app.mascot.renderer.LocalBloobbyMascotMachine
+import com.glitchik.app.mascot.renderer.LocalBloobbyVoiceEngine
 import com.glitchik.app.mascot.state.MascotEvent
 import com.glitchik.app.mascot.state.MascotStateMachine
 import com.glitchik.app.mascot.voice.BloobbyVoiceEngine
@@ -156,8 +159,12 @@ class MascotActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(colorScheme = scheme) {
-                Scaffold(
+            CompositionLocalProvider(
+                LocalBloobbyMascotMachine provides machine,
+                LocalBloobbyVoiceEngine provides voiceEngine
+            ) {
+                MaterialTheme(colorScheme = scheme) {
+                    Scaffold(
                     topBar = {
                         TopAppBar(
                             title = {
@@ -213,6 +220,7 @@ class MascotActivity : ComponentActivity() {
                             lineHeight = 16.sp
                         )
                     }
+                    }
                 }
             }
         }
@@ -232,7 +240,7 @@ class MascotActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        voiceEngine.stop()
+        voiceEngine.close()
         machine.close()
         super.onDestroy()
     }
