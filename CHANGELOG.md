@@ -1,3 +1,9 @@
+## 0.26.0
+- Added an in-app downloads screen backed by Android DownloadManager.
+- The manager filters only Glitchik-tagged requests, displays progress/status and opens completed files.
+- Cancellation is available only for pending, running or paused tasks; completed downloads are intentionally preserved.
+- Tagged SoundCloud-authorized downloads consistently so they appear beside direct-file downloads.
+
 ## 0.25.0
 - Added a cache-management screen showing bounded Media3 streaming-cache usage and resource count.
 - Added explicit cache clearing with confirmation; downloaded user files, playlists, history and local library are not touched.
