@@ -3096,6 +3096,36 @@ private fun SettingsScreen(
             shape = RoundedCornerShape(22.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
         ) {
+            Text("Загрузки", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Прогресс прямых загрузок и разрешённых SoundCloud-файлов. Готовые файлы можно открыть, незавершённые — отменить.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(11.dp))
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(
+                        android.content.Intent(
+                            context,
+                            com.glitchik.app.downloads.DownloadsActivity::class.java
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Открыть загрузки")
+            }
+        }
+
+        Spacer(Modifier.height(15.dp))
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = selectedPreset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
             Text("Подключение Spotify", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
             Text(
