@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
 
         // Move non-secret UI options into their own backup-safe preferences file.
         // The legacy file may contain an old plaintext YouTube API key.
-        val legacyPrefs = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
+        val legacyPrefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
         val prefs = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
         if (!prefs.contains("visual_preset") && legacyPrefs.contains("visual_preset")) {
             prefs.edit().putString("visual_preset", legacyPrefs.getString("visual_preset", null)).apply()
