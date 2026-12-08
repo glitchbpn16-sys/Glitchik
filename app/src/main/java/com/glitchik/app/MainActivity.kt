@@ -2911,6 +2911,7 @@ private fun SettingsScreen(
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -2920,6 +2921,45 @@ private fun SettingsScreen(
         Text("22 встроенные темы и подключение музыкальных источников", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
 
+        GlitchPanel(
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            preset = selectedPreset,
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+        ) {
+            Text("Glitchik AI Hub", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Подключай OpenRouter, OpenAI, Claude, Gemini, Groq, DeepSeek, локальные Ollama/LM Studio и совместимые API. Переключение провайдера и ID модели доступны внутри отдельного AI-интерфейса.",
+                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(11.dp))
+            Button(
+                onClick = {
+                    context.startActivity(
+                        android.content.Intent(
+                            context,
+                            com.glitchik.app.ai.AiHubActivity::class.java
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+                Text("Открыть AI Hub")
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "API key вводится пользователем и сохраняется через Android Keystore. Бесплатные модели и лимиты зависят от провайдера.",
+                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
+        }
+
+        Spacer(Modifier.height(15.dp))
         GlitchPanel(
             modifier = Modifier.fillMaxWidth(),
             colors = colors,
