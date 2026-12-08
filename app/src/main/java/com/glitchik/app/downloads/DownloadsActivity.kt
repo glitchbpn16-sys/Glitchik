@@ -157,25 +157,30 @@ class DownloadsActivity : ComponentActivity() {
         if (!row.active) { status.value = "Завершённые загрузки из этого экрана не удаляются."; return }
         lifecycleScope.launch {
             busy.value = true
-            val removed = withContext(Dispatchers.IO) {
-                val cursor = manager.query(DownloadManager.Query().setFilterById(id))
-                    ?: return@withContext 0
-                val currentStatus = cursor.use { c ->
-                    if (c.moveToFirst()) {
-                        c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                    } else {
-                        -1
+            try {
+                val removed = withContext(Dispatchers.IO) {
+                    val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+                        ?: return@withContext 0
+                    val currentStatus = cursor.use { c ->
+                        if (c.moveToFirst()) {
+                            c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        } else {
+                            -1
+                        }
                     }
+                    val stillActive = currentStatus == DownloadManager.STATUS_PENDING ||
+                        currentStatus == DownloadManager.STATUS_RUNNING ||
+                        currentStatus == DownloadManager.STATUS_PAUSED
+                    if (stillActive) manager.remove(id) else 0
                 }
-                val stillActive = currentStatus == DownloadManager.STATUS_PENDING ||
-                    currentStatus == DownloadManager.STATUS_RUNNING ||
-                    currentStatus == DownloadManager.STATUS_PAUSED
-                if (stillActive) manager.remove(id) else 0
+                refresh()
+                status.value = if (removed > 0) "Незавершённая загрузка отменена."
+                    else "Задача уже завершена или отсутствует; готовый файл оставлен на месте."
+            } catch (error: Exception) {
+                status.value = error.message ?: "Не удалось отменить загрузку."
+            } finally {
+                busy.value = false
             }
-            refresh()
-            status.value = if (removed > 0) "Незавершённая загрузка отменена."
-                else "Задача уже завершена или отсутствует; готовый файл оставлен на месте."
-            busy.value = false
         }
     }
 }
