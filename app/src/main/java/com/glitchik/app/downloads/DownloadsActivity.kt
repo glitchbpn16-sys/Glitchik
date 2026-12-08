@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.glitchik.app.DesignVisualPreset
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ class DownloadsActivity : ComponentActivity() {
     private val status = mutableStateOf("Загружаю список задач…")
     private val confirmId = mutableStateOf<Long?>(null)
     private val manager by lazy { getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+    private var refreshJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,9 +84,20 @@ class DownloadsActivity : ComponentActivity() {
                 )
             }
         }
-        lifecycleScope.launch {
+    }
+
+    override fun onStart() {
+        super.onStart()
+        refreshJob?.cancel()
+        refreshJob = lifecycleScope.launch {
             while (isActive) { refresh(); delay(2_000L) }
         }
+    }
+
+    override fun onStop() {
+        refreshJob?.cancel()
+        refreshJob = null
+        super.onStop()
     }
 
     private fun requestRefresh() {
@@ -144,10 +157,24 @@ class DownloadsActivity : ComponentActivity() {
         if (!row.active) { status.value = "Завершённые загрузки из этого экрана не удаляются."; return }
         lifecycleScope.launch {
             busy.value = true
-            val removed = withContext(Dispatchers.IO) { manager.remove(id) }
+            val removed = withContext(Dispatchers.IO) {
+                val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+                    ?: return@withContext 0
+                val currentStatus = cursor.use { c ->
+                    if (c.moveToFirst()) {
+                        c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    } else {
+                        -1
+                    }
+                }
+                val stillActive = currentStatus == DownloadManager.STATUS_PENDING ||
+                    currentStatus == DownloadManager.STATUS_RUNNING ||
+                    currentStatus == DownloadManager.STATUS_PAUSED
+                if (stillActive) manager.remove(id) else 0
+            }
             refresh()
             status.value = if (removed > 0) "Незавершённая загрузка отменена."
-                else "Android не смог отменить эту загрузку."
+                else "Задача уже завершена или отсутствует; готовый файл оставлен на месте."
             busy.value = false
         }
     }
