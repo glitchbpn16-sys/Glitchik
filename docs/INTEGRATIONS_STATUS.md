@@ -1,4 +1,4 @@
-# Статус интеграций Glitchik 0.25.0
+# Статус интеграций Glitchik 0.26.0
 
 ## AI Hub
 - OpenAI-compatible Chat Completions, Anthropic Messages и Gemini generateContent.
@@ -18,6 +18,11 @@
 - Локальные file/content источники обходят дисковый сетевой кэш.
 - Страница Settings показывает использованный объём и число ресурсов.
 - Очистка требует паузы и удаляет только временные ресурсы кэша; пользовательские загрузки, плейлисты, история и медиатека не затрагиваются.
+
+## Загрузки
+- Внутренний список отображает только загрузки с маркером Glitchik из системного DownloadManager.
+- Обновление прогресса активно только пока экран открыт; завершённые файлы можно открыть, незавершённые — отменить.
+- SoundCloud OAuth downloads и прямые HTTPS media downloads используют общий маркер Glitchik.
 
 ## Spotify
 - OAuth Authorization Code + PKCE, профиль, Liked Songs metadata и команды Spotify Connect.
