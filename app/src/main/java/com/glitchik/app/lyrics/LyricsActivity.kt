@@ -116,6 +116,10 @@ class LyricsActivity : ComponentActivity() {
                     store = store,
                     revision = lyricsRevision.intValue,
                     onImport = ::pickLyrics,
+                    onDelete = { mediaId ->
+                        store.delete(mediaId)
+                        lyricsRevision.intValue++
+                    },
                     onBack = ::finish
                 )
             }
@@ -241,6 +245,7 @@ private fun LyricsScreen(
     store: LyricsStore,
     revision: Int,
     onImport: () -> Unit,
+    onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
     var mediaId by remember(controller) {
@@ -315,11 +320,7 @@ private fun LyricsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
-                    TextButton(onClick = {
-                        store.delete(mediaId!!)
-                        // The revision reloads this track's saved document.
-                        // A negative local revision is not used as a storage value.
-                    }) { Text("Удалить") }
+                    TextButton(onClick = { mediaId?.let(onDelete) }) { Text("Удалить") }
                 }
             }
 
