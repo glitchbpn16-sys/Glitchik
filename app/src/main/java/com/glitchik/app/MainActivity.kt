@@ -1458,11 +1458,8 @@ private fun GlitchikApp(
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
                             onOpenLyrics = {
-                                startActivity(
-                                    Intent(
-                                        this@MainActivity,
-                                        com.glitchik.app.lyrics.LyricsActivity::class.java
-                                    )
+                                context.startActivity(
+                                    Intent(context, com.glitchik.app.lyrics.LyricsActivity::class.java)
                                 )
                             },
                             onOpenSourceLink = onOpenProviderLink,
