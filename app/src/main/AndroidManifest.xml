@@ -12,6 +12,10 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
+            android:name=".ai.AiHubActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".integration.SpotifyConnectActivity"
             android:exported="false" />
 
