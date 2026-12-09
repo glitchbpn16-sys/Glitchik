@@ -155,6 +155,7 @@ import com.glitchik.app.playlists.StoredPlaylistTrack
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
+import com.glitchik.app.ui.FloatingPlaybackPanel
 import com.glitchik.app.ui.design.MetrolistCardItem
 import com.glitchik.app.ui.design.MetrolistCardsGroup
 import com.glitchik.app.ui.design.MetrolistFloatingTopAppBar
@@ -244,7 +245,8 @@ private enum class MiniPlayerPlacement(val title: String, val description: Strin
     TOP("Сверху", "Под шапкой приложения"),
     BOTTOM("Снизу", "Над нижней навигацией"),
     LEFT("Слева", "Узкая боковая панель"),
-    RIGHT("Справа", "Узкая боковая панель")
+    RIGHT("Справа", "Узкая боковая панель"),
+    FLOATING("Плавающий", "Перетаскиваемая панель на любом экране")
 }
 
 private enum class VisualPreset(val designPreset: DesignVisualPreset) {
@@ -392,7 +394,8 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { refreshEqualizerUiState() }
     }
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
-    private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
+    private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.FLOATING)
+    private val floatingPanelPositionState = mutableStateOf(FloatingPanelPosition(0.86f, 0.76f))
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var libraryScanThread: Thread? = null
@@ -482,8 +485,12 @@ class MainActivity : ComponentActivity() {
             ?: legacyYoutubeKey.takeIf { it.isNotBlank() }.orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
         miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
-            it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
-        } ?: MiniPlayerPlacement.BOTTOM
+            it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.FLOATING.name)
+        } ?: MiniPlayerPlacement.FLOATING
+        floatingPanelPositionState.value = normalizeFloatingPanelPosition(
+            prefs.getFloat("floating_panel_x", 0.86f),
+            prefs.getFloat("floating_panel_y", 0.76f)
+        )
 
         setContent {
             GlitchikApp(
@@ -497,6 +504,8 @@ class MainActivity : ComponentActivity() {
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
                 visualPreset = visualPresetState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
+                floatingPanelPosition = floatingPanelPositionState.value,
+                onFloatingPanelPositionChange = ::saveFloatingPanelPosition,
                 onVisualPresetChange = ::saveVisualPreset,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = ::downloadAuthorizedMedia,
@@ -590,6 +599,16 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = placement
         getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .edit().putString("mini_player_placement", placement.name).apply()
+    }
+
+    private fun saveFloatingPanelPosition(position: FloatingPanelPosition) {
+        val safePosition = normalizeFloatingPanelPosition(position.xFraction, position.yFraction)
+        floatingPanelPositionState.value = safePosition
+        getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
+            .edit()
+            .putFloat("floating_panel_x", safePosition.xFraction)
+            .putFloat("floating_panel_y", safePosition.yFraction)
+            .apply()
     }
 
     /**
@@ -1316,6 +1335,8 @@ private fun GlitchikApp(
     equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
     miniPlayerPlacement: MiniPlayerPlacement,
+    floatingPanelPosition: FloatingPanelPosition,
+    onFloatingPanelPositionChange: (FloatingPanelPosition) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
@@ -1706,6 +1727,28 @@ private fun GlitchikApp(
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                     }
+                }
+                if (
+                    hasTrack &&
+                    selectedTab != AppTab.NOW_PLAYING &&
+                    miniPlayerPlacement == MiniPlayerPlacement.FLOATING
+                ) {
+                    FloatingPlaybackPanel(
+                        title = trackTitle,
+                        artist = trackArtist,
+                        artworkUri = artworkUri,
+                        isPlaying = isPlaying,
+                        progressFraction = if (durationMs > 0f) {
+                            (positionMs / durationMs).coerceIn(0f, 1f)
+                        } else 0f,
+                        initialPosition = floatingPanelPosition,
+                        onPositionChanged = onFloatingPanelPositionChange,
+                        onOpenPlayer = { selectedTab = AppTab.NOW_PLAYING },
+                        onPrevious = { player?.seekToPreviousMediaItem() },
+                        onTogglePlay = { if (isPlaying) player?.pause() else player?.play() },
+                        onNext = { player?.seekToNextMediaItem() },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
         }
