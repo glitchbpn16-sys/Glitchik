@@ -329,6 +329,13 @@ private enum class LibrarySection {
     TRACKS, PLAYLISTS, HISTORY
 }
 
+private enum class SettingsSection(val title: String) {
+    APPEARANCE("Внешний вид"),
+    CONNECTIONS("Подключения"),
+    STORAGE("Хранилище"),
+    DOWNLOADS("Загрузки")
+}
+
 class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
@@ -2633,108 +2640,121 @@ private fun SearchScreen(
     onOpenProviderLink: (String) -> Unit
 ) {
     var selectedSources by remember { mutableStateOf(CatalogSource.entries.toSet()) }
-    Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Text("Поиск", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Поиск Spotify, YouTube Music и SoundCloud внутри Глитчика", color = colors.muted, fontSize = 12.sp)
-        Spacer(Modifier.height(14.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Название трека, исполнителя или видео") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            shape = RoundedCornerShape(preset.cornerRadiusDp.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = colors.text,
-                unfocusedTextColor = colors.text,
-                focusedBorderColor = colors.primary,
-                unfocusedBorderColor = colors.border,
-                cursorColor = colors.primary,
-                focusedLeadingIconColor = colors.primary,
-                unfocusedLeadingIconColor = colors.muted
-            )
-        )
-        Spacer(Modifier.height(10.dp))
-        Text("Искать в источниках", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CatalogSource.entries.forEach { source ->
-                FilterChip(
-                    selected = source in selectedSources,
-                    onClick = {
-                        selectedSources = if (source in selectedSources) {
-                            selectedSources - source
-                        } else {
-                            selectedSources + source
-                        }
-                    },
-                    label = { Text(source.label, fontSize = 10.sp) }
-                )
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Column {
+                Text("Поиск музыки", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("Одна выдача с понятным статусом каждого источника", color = colors.muted, fontSize = 12.sp)
             }
         }
-        Spacer(Modifier.height(7.dp))
-        Button(
-            onClick = { onSearch(query, selectedSources) },
-            enabled = query.isNotBlank() && selectedSources.isNotEmpty() && !state.loading,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Icon(Icons.Filled.Search, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(if (state.loading) "Ищу…" else if (selectedSources.size == CatalogSource.entries.size) "Искать везде" else "Искать выбранные")
+        item {
+            GlitchPanel(
+                modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
+                shape = RoundedCornerShape(22.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(13.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Трек, исполнитель или видео") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    shape = RoundedCornerShape(if (preset.expressive) 22.dp else 14.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("Искать в", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    CatalogSource.entries.forEach { source ->
+                        FilterChip(
+                            selected = source in selectedSources,
+                            onClick = {
+                                selectedSources = if (source in selectedSources) selectedSources - source
+                                    else selectedSources + source
+                            },
+                            label = { Text(source.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { onSearch(query.trim(), selectedSources) },
+                    enabled = query.isNotBlank() && selectedSources.isNotEmpty() && !state.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(if (preset.expressive) 18.dp else 13.dp)
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        when {
+                            state.loading -> "Ищем…"
+                            selectedSources.size == CatalogSource.entries.size -> "Искать во всех источниках"
+                            else -> "Искать в выбранных источниках"
+                        }
+                    )
+                }
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onOpenSpotify,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(15.dp)
-        ) { Text("Подключить или проверить Spotify") }
-
-        OutlinedButton(
-            onClick = onOpenSoundCloud,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(15.dp)
-        ) { Text("Подключить или проверить SoundCloud") }
-
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onOpenSpotify, modifier = Modifier.weight(1f)) { Text("Spotify") }
+                OutlinedButton(onClick = onOpenSoundCloud, modifier = Modifier.weight(1f)) { Text("SoundCloud") }
+            }
+        }
         if (state.loading) {
-            Text("Отправляю запросы к API…", color = colors.primary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.primary
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text("Запрашиваем подключённые каталоги…", color = colors.muted, fontSize = 12.sp)
+                }
+            }
         } else if (state.query.isNotBlank()) {
-            Text(state.message, color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
+            item { Text(state.message, color = colors.muted, fontSize = 12.sp) }
         }
-
-        state.spotifyMessage?.let {
-            ProviderStatusLine("Spotify", it, colors)
-        }
-        state.youtubeMessage?.let {
-            ProviderStatusLine("YouTube", it, colors)
-        }
-        state.soundCloudMessage?.let {
-            ProviderStatusLine("SoundCloud", it, colors)
-        }
-
+        state.spotifyMessage?.let { message -> item { ProviderStatusLine("Spotify", message, colors) } }
+        state.youtubeMessage?.let { message -> item { ProviderStatusLine("YouTube", message, colors) } }
+        state.soundCloudMessage?.let { message -> item { ProviderStatusLine("SoundCloud", message, colors) } }
         if (state.items.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text("Результаты", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            state.items.forEach { item ->
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Результаты", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text(state.items.size.toString(), color = colors.muted, fontSize = 11.sp)
+                }
+            }
+            items(state.items, key = { item -> item.source.name + ":" + item.id }) { item ->
                 CatalogResultCard(
-                    item = item,
-                    colors = colors,
+                    item = item, colors = colors,
                     onPlay = { onPlayItem(item) },
                     onOpenOriginal = { onOpenProviderLink(item.permalinkUrl) }
                 )
             }
-        } else if (state.query.isNotBlank() && !state.loading && state.spotifyMessage == null &&
-            state.youtubeMessage == null && state.soundCloudMessage == null
-        ) {
-            Text("Источники не вернули результатов.", color = colors.muted, fontSize = 12.sp)
+        } else if (state.query.isNotBlank() && !state.loading) {
+            item {
+                GlitchPanel(
+                    modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
+                ) {
+                    Text("Результатов пока нет", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Проверь выбранные источники и их подключение. Ошибки каждого сервиса показаны выше.",
+                        color = colors.muted, fontSize = 12.sp, lineHeight = 17.sp
+                    )
+                }
+            }
         }
-
-        Spacer(Modifier.height(18.dp))
     }
 }
 
@@ -3050,387 +3070,295 @@ private fun SettingsScreen(
     onOpenSoundCloud: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
+    var section by remember { mutableStateOf(SettingsSection.APPEARANCE) }
+    var themeQuery by remember { mutableStateOf("") }
+    var selectedStyle by remember { mutableStateOf<DesignSurfaceStyle?>(null) }
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
-    var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
-    var showYoutubeApiKey by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var directMediaUrl by remember { mutableStateOf("") }
+    var gatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
+    var showYoutubeKey by remember { mutableStateOf(false) }
+    var directUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
-    Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Text("Design Studio", color = colors.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(5.dp))
-        Text("73 темы, AI и музыкальные источники", color = colors.muted, fontSize = 12.sp)
-        Spacer(Modifier.height(16.dp))
-
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = selectedPreset,
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
-        ) {
-            Text("Glitchik AI Hub", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Подключай OpenRouter, OpenAI, Claude, Gemini, Groq, DeepSeek, локальные Ollama/LM Studio и совместимые API. Переключение провайдера и ID модели доступны внутри отдельного AI-интерфейса.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(11.dp))
-            Button(
-                onClick = {
-                    context.startActivity(
-                        android.content.Intent(
-                            context,
-                            com.glitchik.app.ai.AiHubActivity::class.java
-                        )
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary
-                )
-            ) {
-                Text("Открыть AI Hub")
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "API key вводится пользователем и сохраняется через Android Keystore. Бесплатные модели и лимиты зависят от провайдера.",
-                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
-            )
+    val context = LocalContext.current
+    val visiblePresets = remember(themeQuery, selectedStyle) {
+        VisualPreset.entries.filter { preset ->
+            (selectedStyle == null || preset.designPreset.surfaceStyle == selectedStyle) &&
+                (themeQuery.isBlank() || preset.title.contains(themeQuery.trim(), ignoreCase = true) ||
+                    preset.description.contains(themeQuery.trim(), ignoreCase = true))
         }
+    }
 
-        Spacer(Modifier.height(15.dp))
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = selectedPreset,
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
-        ) {
-            Text("Bloobby · музыкальный спутник", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Векторный 2D-компаньон реагирует на смену треков, состояние плеера, тему и касания. Оригинальные звуковые сигналы генерируются локально; звук можно отключить.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(11.dp))
-            Button(
-                onClick = {
-                    context.startActivity(
-                        android.content.Intent(context, com.glitchik.app.mascot.MascotActivity::class.java)
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary
-                )
-            ) {
-                Text("Открыть Bloobby")
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        item {
+            Column {
+                Text("Настройки", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("Внешний вид, подключения и управление данными", color = colors.muted, fontSize = 12.sp)
             }
         }
-
-        Spacer(Modifier.height(15.dp))
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = selectedPreset,
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
-        ) {
-            Text("Кэш и производительность", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Посмотри использование временного сетевого кэша Media3. Его лимит — 512 MiB; локальная музыка и скачанные файлы хранятся отдельно.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(11.dp))
-            OutlinedButton(
-                onClick = {
-                    context.startActivity(
-                        android.content.Intent(
-                            context,
-                            com.glitchik.app.cache.CacheManagementActivity::class.java
-                        )
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("Управление кэшем")
-            }
-        }
-
-        Spacer(Modifier.height(15.dp))
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = selectedPreset,
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
-        ) {
-            Text("Загрузки", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Прогресс прямых загрузок и разрешённых SoundCloud-файлов. Готовые файлы можно открыть, незавершённые — отменить.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(11.dp))
-            OutlinedButton(
-                onClick = {
-                    context.startActivity(
-                        android.content.Intent(
-                            context,
-                            com.glitchik.app.downloads.DownloadsActivity::class.java
-                        )
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Открыть загрузки")
-            }
-        }
-
-        Spacer(Modifier.height(15.dp))
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = selectedPreset,
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
-        ) {
-            Text("Подключение Spotify", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Вход через официальный экран Spotify. После подключения Глитчик сможет получать профиль и данные медиатеки в пределах выданных разрешений.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(11.dp))
-            Button(
-                onClick = onOpenSpotify,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary
-                )
-            ) {
-                Text("Настроить подключение")
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Глитчик отправляет команду Spotify Connect; аудио остаётся в Spotify и не передаётся Media3.",
-                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
-            )
-        }
-
-        Spacer(Modifier.height(15.dp))
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = selectedPreset,
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
-        ) {
-            Text("Подключение SoundCloud", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Официальный вход OAuth 2.1 + PKCE, личные лайки и разрешённые автором потоки. Client Secret остаётся на HTTPS gateway.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(11.dp))
-            OutlinedButton(onClick = onOpenSoundCloud, modifier = Modifier.fillMaxWidth()) {
-                Text("Подключить SoundCloud и открыть лайки")
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Для входа нужны собственные SoundCloud API credentials на сервере и зарегистрированный Redirect URI.",
-                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
-            )
-        }
-
-        Spacer(Modifier.height(15.dp))
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = selectedPreset,
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
-        ) {
-            Text("Онлайн-источники", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "API-ответы отображаются в нативном поиске Глитчика. Секреты сторонних сервисов не хранятся в APK.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = youtubeKeyInput,
-                onValueChange = { youtubeKeyInput = it.trim() },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = if (showYoutubeApiKey) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
-                trailingIcon = {
-                    TextButton(onClick = { showYoutubeApiKey = !showYoutubeApiKey }) {
-                        Text(if (showYoutubeApiKey) "Скрыть" else "Показать")
-                    }
-                },
-                label = { Text("YouTube Data API v3 key") },
-                placeholder = { Text("AIza…") },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    focusedBorderColor = colors.primary,
-                    unfocusedBorderColor = colors.border,
-                    focusedLabelColor = colors.primary,
-                    unfocusedLabelColor = colors.muted
-                )
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = soundCloudGatewayInput,
-                onValueChange = { soundCloudGatewayInput = it.trim() },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("SoundCloud gateway HTTPS URL") },
-                placeholder = { Text("https://…workers.dev") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    focusedBorderColor = colors.primary,
-                    unfocusedBorderColor = colors.border,
-                    focusedLabelColor = colors.primary,
-                    unfocusedLabelColor = colors.muted
-                )
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { onSaveOnlineSettings(youtubeKeyInput, soundCloudGatewayInput) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Сохранить источники") }
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "YouTube Data API v3 ищет видео категории «Музыка» и возвращает метаданные/ID, но не аудиофайлы. Отдельного публичного YouTube Music API для стороннего Android-плеера нет; просмотр остаётся в официальном YouTube player. Для SoundCloud нужен API-доступ (создание нового приложения сейчас может требовать Artist Pro) и отдельный HTTPS gateway: Client Secret хранится только на сервере, никогда не в APK.",
-                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
-            )
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Palette, contentDescription = null, tint = colors.primary)
-            Spacer(Modifier.width(9.dp))
-            Text("Основа интерфейса", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "73 независимые темы с собственными цветовыми системами. Акцент и материал поверхностей можно менять отдельно.",
-            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-        )
-        Spacer(Modifier.height(11.dp))
-        VisualPreset.entries.forEach { preset ->
-            PresetCard(preset = preset, selected = selectedPreset == preset, onClick = { onPresetSelected(preset) })
-            Spacer(Modifier.height(10.dp))
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Text("Положение мини-плеера", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Выбери, где панель управления будет находиться на главных экранах.", color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp)
-        Spacer(Modifier.height(8.dp))
-        MiniPlayerPlacement.entries.forEach { placement ->
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
-                    .clickable { onMiniPlayerPlacementSelected(placement) },
-                shape = RoundedCornerShape(17.dp),
-                color = if (placement == miniPlayerPlacement) colors.primary.copy(alpha = 0.13f) else colors.surface,
-                border = BorderStroke(1.dp, if (placement == miniPlayerPlacement) colors.primary.copy(alpha = 0.55f) else colors.border)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(placement.title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(placement.description, color = colors.muted, fontSize = 10.sp)
-                    }
-                    if (placement == miniPlayerPlacement) {
-                        Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
-                    }
+                SettingsSection.entries.forEach { tab ->
+                    FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab.title) })
                 }
             }
         }
-
-        Spacer(Modifier.height(17.dp))
-        Text("Загрузка аудио и видео", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Вставь прямую HTTPS-ссылку именно на файл, который разрешено сохранять. Глитчик скачивает исходные байты без перекодирования и искусственного ограничения размера. Доступное качество определяется самим файлом по ссылке.",
-            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Аудио: MP3, M4A, AAC, WAV, FLAC, OGG, OPUS. Видео: MP4, M4V, MKV, WEBM, MOV, AVI, 3GP, MPEG.",
-            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = directMediaUrl,
-            onValueChange = { directMediaUrl = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Прямая HTTPS-ссылка на аудио или видео") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = colors.text,
-                unfocusedTextColor = colors.text,
-                focusedBorderColor = colors.primary,
-                unfocusedBorderColor = colors.border,
-                focusedLabelColor = colors.primary,
-                unfocusedLabelColor = colors.muted
-            )
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = wifiOnly, onCheckedChange = { wifiOnly = it })
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Только Wi-Fi", color = colors.text, fontSize = 12.sp)
-                Text("Рекомендуется для больших файлов", color = colors.muted, fontSize = 10.sp)
+        when (section) {
+            SettingsSection.APPEARANCE -> {
+                item {
+                    GlitchPanel(
+                        modifier = Modifier.fillMaxWidth(), colors = colors, preset = selectedPreset,
+                        shape = RoundedCornerShape(24.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+                    ) {
+                        Text("Активное оформление", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(3.dp))
+                        Text(selectedPreset.title, color = colors.primary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(selectedPreset.description, color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf(colors.primary, colors.secondary, colors.surfaceStrong, colors.backgroundBottom).forEach { sample ->
+                                Box(
+                                    Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(sample).border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    OutlinedTextField(
+                        value = themeQuery, onValueChange = { themeQuery = it },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("Найти оформление") },
+                        placeholder = { Text("One UI, OLED, Paper…") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
+                    )
+                }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedStyle == null,
+                            onClick = { selectedStyle = null },
+                            label = { Text("Все стили") }
+                        )
+                        DesignSurfaceStyle.entries.forEach { style ->
+                            FilterChip(
+                                selected = selectedStyle == style,
+                                onClick = { selectedStyle = if (selectedStyle == style) null else style },
+                                label = { Text(style.name.lowercase().replace('_', ' ')) }
+                            )
+                        }
+                    }
+                }
+                item { Text(visiblePresets.size.toString() + " вариантов", color = colors.muted, fontSize = 11.sp) }
+                items(visiblePresets, key = { it.name }) { preset ->
+                    PresetCard(preset, selectedPreset == preset, onClick = { onPresetSelected(preset) })
+                }
+                item {
+                    GlitchPanel(
+                        modifier = Modifier.fillMaxWidth(), colors = colors, preset = selectedPreset,
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+                    ) {
+                        Text("Положение мини-плеера", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Настраивается независимо от основной компоновки.", color = colors.muted, fontSize = 11.sp)
+                        Spacer(Modifier.height(8.dp))
+                        MiniPlayerPlacement.entries.forEach { placement ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable {
+                                    onMiniPlayerPlacementSelected(placement)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (placement == miniPlayerPlacement) colors.primary.copy(alpha = 0.14f) else colors.surface,
+                                border = BorderStroke(1.dp, if (placement == miniPlayerPlacement) colors.primary else colors.border)
+                            ) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(placement.title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(placement.description, color = colors.muted, fontSize = 10.sp)
+                                    }
+                                    if (placement == miniPlayerPlacement) Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsSection.CONNECTIONS -> {
+                item {
+                    SettingsActionPanel(
+                        "Glitchik AI Hub",
+                        "OpenRouter, OpenAI, Claude, Gemini, локальные Ollama/LM Studio и совместимые API. Ключи хранятся через Android Keystore.",
+                        "Открыть AI Hub", colors, selectedPreset
+                    ) { context.startActivity(Intent(context, com.glitchik.app.ai.AiHubActivity::class.java)) }
+                }
+                item {
+                    SettingsActionPanel(
+                        "Bloobby",
+                        "Музыкальный компаньон с реакциями, анимациями и управлением звуковыми сигналами.",
+                        "Открыть Bloobby", colors, selectedPreset
+                    ) { context.startActivity(Intent(context, com.glitchik.app.mascot.MascotActivity::class.java)) }
+                }
+                item {
+                    SettingsActionPanel(
+                        "Spotify Connect",
+                        "Официальная авторизация и команды на активном Spotify-устройстве. Сам аудиопоток остаётся в Spotify.",
+                        "Подключить Spotify", colors, selectedPreset, onOpenSpotify
+                    )
+                }
+                item {
+                    SettingsActionPanel(
+                        "SoundCloud",
+                        "OAuth 2.1 + PKCE, личные лайки и доступные автором потоки. Нужен ваш HTTPS gateway и credentials на сервере.",
+                        "Подключить SoundCloud", colors, selectedPreset, onOpenSoundCloud
+                    )
+                }
+                item {
+                    GlitchPanel(
+                        modifier = Modifier.fillMaxWidth(), colors = colors, preset = selectedPreset,
+                        shape = RoundedCornerShape(21.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+                    ) {
+                        Text("Параметры источников", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(9.dp))
+                        OutlinedTextField(
+                            value = youtubeKeyInput, onValueChange = { youtubeKeyInput = it.trim() },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            visualTransformation = if (showYoutubeKey) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                TextButton(onClick = { showYoutubeKey = !showYoutubeKey }) {
+                                    Text(if (showYoutubeKey) "Скрыть" else "Показать")
+                                }
+                            },
+                            label = { Text("YouTube Data API v3 key") },
+                            placeholder = { Text("Ключ хранится зашифрованно") }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = gatewayInput, onValueChange = { gatewayInput = it.trim() },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text("SoundCloud gateway HTTPS URL") },
+                            placeholder = { Text("https://…workers.dev") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                        )
+                        Spacer(Modifier.height(9.dp))
+                        Button(onClick = { onSaveOnlineSettings(youtubeKeyInput, gatewayInput) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Сохранить параметры")
+                        }
+                        Text(
+                            "YouTube Data API возвращает метаданные, а не аудиофайл. Client Secret SoundCloud хранится только на сервере.",
+                            color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+                        )
+                    }
+                }
+            }
+            SettingsSection.STORAGE -> {
+                item {
+                    SettingsActionPanel(
+                        "Кэш Media3",
+                        "Временный HTTPS-кэш с ограничением 512 MiB. Локальные файлы и скачанные материалы хранятся отдельно.",
+                        "Управление кэшем", colors, selectedPreset
+                    ) {
+                        context.startActivity(Intent(context, com.glitchik.app.cache.CacheManagementActivity::class.java))
+                    }
+                }
+                item {
+                    SettingsActionPanel(
+                        "Загрузки",
+                        "Системные загрузки Glitchik: прогресс, открытие готовых файлов и отмена незавершённых задач.",
+                        "Открыть загрузки", colors, selectedPreset
+                    ) {
+                        context.startActivity(Intent(context, com.glitchik.app.downloads.DownloadsActivity::class.java))
+                    }
+                }
+                item {
+                    Text(
+                        "Очистка кэша отделена от медиатеки, истории и скачанных файлов. Данные пользователя не очищаются автоматически.",
+                        color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+                    )
+                }
+            }
+            SettingsSection.DOWNLOADS -> {
+                item {
+                    GlitchPanel(
+                        modifier = Modifier.fillMaxWidth(), colors = colors, preset = selectedPreset,
+                        shape = RoundedCornerShape(22.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+                    ) {
+                        Text("Загрузка прямого файла", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            "Укажи прямую HTTPS-ссылку на файл, который имеешь право сохранять. Системный DownloadManager выполняет загрузку в фоне.",
+                            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = directUrl, onValueChange = { directUrl = it.trim() },
+                            modifier = Modifier.fillMaxWidth(), label = { Text("Прямая HTTPS-ссылка") },
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = wifiOnly, onCheckedChange = { wifiOnly = it })
+                            Column(Modifier.weight(1f)) {
+                                Text("Только Wi-Fi", color = colors.text, fontSize = 12.sp)
+                                Text("Для больших файлов", color = colors.muted, fontSize = 10.sp)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = confirmsRights, onCheckedChange = { confirmsRights = it })
+                            Text("Подтверждаю право сохранить этот файл", color = colors.muted, fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = { onDownloadUrl(directUrl, wifiOnly) },
+                            enabled = confirmsRights && directUrl.startsWith("https://", ignoreCase = true),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Начать загрузку")
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        "Страницы Spotify, YouTube и других сервисов не подменяются прямыми файлами. Защищённые потоки и обход ограничений не поддерживаются.",
+                        color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+                    )
+                }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = confirmsRights, onCheckedChange = { confirmsRights = it })
-            Text("У меня есть право скачать и хранить этот файл", color = colors.muted, fontSize = 11.sp)
-        }
-        Button(
-            onClick = { onDownloadUrl(directMediaUrl.trim(), wifiOnly) },
-            enabled = confirmsRights && directMediaUrl.isNotBlank(),
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(7.dp))
-            Text("Скачать оригинальный файл")
-        }
-        Text(
-            "Spotify, YouTube, SoundCloud, Яндекс Музыка и VK: нельзя скачивать защищённые потоки или извлекать из них медиа. Официальные офлайн-функции сервиса остаются внутри самого сервиса.",
-            color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
-        )
+    }
+}
 
-        Spacer(Modifier.height(17.dp))
-        Text("Что дальше", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
-        InfoTile("Сервисы", "Подключения будут добавляться отдельными адаптерами с проверкой разрешённых функций", Icons.Filled.FolderOpen, colors)
-        InfoTile("YouTube", "Поиск и просмотр открываются в официальном приложении или браузере; фон и скачивание не обходятся", Icons.Filled.PlayCircle, colors)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Оформление сохраняется на устройстве. Названия и логотипы сторонних сервисов не копируются; будущие подключения будут обозначаться как независимые интеграции. Скачивание сервисных потоков и обход ограничений не выполняются.",
-            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-        )
-        Spacer(Modifier.height(22.dp))
+@Composable
+private fun SettingsActionPanel(
+    title: String,
+    description: String,
+    actionLabel: String,
+    colors: GlitchPalette,
+    preset: VisualPreset,
+    onClick: () -> Unit
+) {
+    GlitchPanel(
+        modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
+        shape = RoundedCornerShape(21.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
+    ) {
+        Text(title, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(description, color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Spacer(Modifier.height(11.dp))
+        Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(actionLabel) }
     }
 }
 
