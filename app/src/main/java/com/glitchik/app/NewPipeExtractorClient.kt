@@ -12,6 +12,8 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
@@ -220,7 +222,7 @@ private class AndroidExtractorDownloader : Downloader() {
             val body = if (request.httpMethod() == "HEAD") {
                 ""
             } else {
-                responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                responseStream?.use { ExtractorResponseReader.readUtf8Limited(it) }.orEmpty()
             }
 
             val headers = linkedMapOf<String, List<String>>()
@@ -238,5 +240,38 @@ private class AndroidExtractorDownloader : Downloader() {
         } finally {
             connection.disconnect()
         }
+    }
+}
+
+
+/**
+ * Reads extractor responses with a hard byte ceiling.
+ *
+ * Extractor pages are remote input; never materialize an unbounded response in memory.
+ * The reader probes at most one byte beyond the limit before aborting.
+ */
+internal object ExtractorResponseReader {
+    const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+
+    fun readUtf8Limited(input: InputStream, maxBytes: Int = MAX_RESPONSE_BYTES): String {
+        require(maxBytes >= 0) { "Response byte limit cannot be negative." }
+        val output = ByteArrayOutputStream(minOf(maxBytes, 8_192))
+        val buffer = ByteArray(8_192)
+        var total = 0
+
+        while (true) {
+            val readSize = minOf(buffer.size, maxBytes - total + 1)
+            val count = input.read(buffer, 0, readSize)
+            if (count < 0) break
+            if (count == 0) continue
+
+            total += count
+            check(total <= maxBytes) {
+                "Extractor response exceeds the " + maxBytes + "-byte limit."
+            }
+            output.write(buffer, 0, count)
+        }
+
+        return String(output.toByteArray(), Charsets.UTF_8)
     }
 }
