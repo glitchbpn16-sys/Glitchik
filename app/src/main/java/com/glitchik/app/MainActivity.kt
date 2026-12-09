@@ -16,6 +16,7 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import coil3.compose.AsyncImage
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -109,6 +110,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1301,8 +1303,12 @@ private fun GlitchikApp(
         } else base
     }
     val colors = baseColors
-    var selectedTab by remember { mutableStateOf(AppTab.HOME) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    BackHandler(enabled = selectedTab != AppTab.HOME) {
+        selectedTab = AppTab.HOME
+    }
     val launchSpotifyLibrary: () -> Unit = {
         context.startActivity(
             Intent(context, com.glitchik.app.integration.SpotifyConnectActivity::class.java)
@@ -2123,7 +2129,7 @@ private fun LibraryScreen(
     onPlayHistoryItem: (PlayedTrack) -> Unit,
     onClearHistory: () -> Unit
 ) {
-    var librarySection by remember { mutableStateOf(LibrarySection.TRACKS) }
+    var librarySection by rememberSaveable { mutableStateOf(LibrarySection.TRACKS) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
 
@@ -3179,9 +3185,9 @@ private fun SettingsScreen(
     onOpenSoundCloud: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit
 ) {
-    var section by remember { mutableStateOf(SettingsSection.APPEARANCE) }
-    var themeQuery by remember { mutableStateOf("") }
-    var selectedStyle by remember { mutableStateOf<DesignSurfaceStyle?>(null) }
+    var section by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
+    var themeQuery by rememberSaveable { mutableStateOf("") }
+    var selectedStyle by rememberSaveable { mutableStateOf<DesignSurfaceStyle?>(null) }
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var gatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
     var showYoutubeKey by remember { mutableStateOf(false) }
