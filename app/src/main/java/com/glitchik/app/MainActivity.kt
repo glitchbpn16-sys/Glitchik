@@ -2292,7 +2292,7 @@ private fun PlayerScreen(
                         modifier = Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(9.dp))
                     PlayerProgress(position, durationMs, hasTrack && player != null && durationMs > 0f,
-                        colors, onScrubStart, onScrub, onScrubEnd)
+                        isScrubbing, colors, onScrubStart, onScrub, onScrubEnd)
                     PlayerTransport(isPlaying, isShuffle, repeatMode, hasTrack, preset.expressive, colors,
                         onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = false)
                     Text(
@@ -2318,7 +2318,7 @@ private fun PlayerScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Далее в очереди", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("\${queue.size} композиций · \${upcoming.size} следующих", color = colors.muted, fontSize = 11.sp)
+                        Text("${queue.size} композиций · ${upcoming.size} следующих", color = colors.muted, fontSize = 11.sp)
                     }
                     TextButton(onClick = onPickAudio) { Text("Добавить") }
                 }
@@ -2363,14 +2363,14 @@ private fun PlayerScreen(
                 Text(artist, color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
                 PlayerProgress(position, durationMs, hasTrack && player != null && durationMs > 0f,
-                    colors, onScrubStart, onScrub, onScrubEnd)
+                    isScrubbing, colors, onScrubStart, onScrub, onScrubEnd)
                 PlayerTransport(isPlaying, isShuffle, repeatMode, hasTrack, preset.expressive, colors,
                     onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = true)
                 PlayerActions(hasTrack, onPickAudio, onOpenLyrics)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Далее", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f))
-                    Text("\${queue.size} в очереди", color = colors.muted, fontSize = 10.sp)
+                    Text("${queue.size} в очереди", color = colors.muted, fontSize = 10.sp)
                     soundCloudLink?.let { link -> TextButton(onClick = { onOpenSourceLink(link) }) { Text("Источник") } }
                 }
                 if (upcoming.isEmpty()) {
@@ -2412,12 +2412,12 @@ private fun PlayerArtwork(artworkUri: Uri?, colors: GlitchPalette, modifier: Mod
 
 @Composable
 private fun PlayerProgress(
-    position: Float, duration: Float, enabled: Boolean, colors: GlitchPalette,
+    position: Float, duration: Float, enabled: Boolean, isScrubbing: Boolean, colors: GlitchPalette,
     onStart: () -> Unit, onChange: (Float) -> Unit, onFinished: () -> Unit
 ) {
     Slider(
         value = position.coerceIn(0f, duration.coerceAtLeast(1f)),
-        onValueChange = { onStart(); onChange(it) },
+        onValueChange = { if (!isScrubbing) onStart(); onChange(it) },
         onValueChangeFinished = onFinished,
         valueRange = 0f..duration.coerceAtLeast(1f),
         enabled = enabled
