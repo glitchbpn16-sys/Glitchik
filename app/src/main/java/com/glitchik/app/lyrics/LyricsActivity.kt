@@ -252,6 +252,7 @@ private fun LyricsScreen(
         mutableStateOf(currentTrackId(controller?.currentMediaItem))
     }
     var positionMs by remember { mutableLongStateOf(controller?.currentPosition ?: 0L) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(controller) {
@@ -320,7 +321,7 @@ private fun LyricsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
-                    TextButton(onClick = { mediaId?.let(onDelete) }) { Text("Удалить") }
+                    TextButton(onClick = { confirmDelete = true }) { Text("Удалить") }
                 }
             }
 
@@ -421,4 +422,27 @@ private fun LyricsScreen(
             }
         }
     }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Удалить текст песни?") },
+            text = {
+                Text(
+                    "Будет удалён только импортированный LRC-файл для текущей композиции. Аудиофайл и другие тексты песен не затрагиваются."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mediaId?.let(onDelete)
+                        confirmDelete = false
+                    }
+                ) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }
+            }
+        )
+    }
+
 }
