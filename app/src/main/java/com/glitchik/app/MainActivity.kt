@@ -1701,46 +1701,89 @@ private fun GlitchPanel(
 ) {
     val style = preset.designPreset.surfaceStyle
     val panelShape = when (style) {
-        DesignSurfaceStyle.BRUTAL -> RoundedCornerShape(6.dp)
-        DesignSurfaceStyle.PIXEL -> RoundedCornerShape(3.dp)
-        DesignSurfaceStyle.INDUSTRIAL -> RoundedCornerShape(8.dp)
-        DesignSurfaceStyle.OUTLINE -> RoundedCornerShape(12.dp)
+        DesignSurfaceStyle.BRUTAL -> RoundedCornerShape(5.dp)
+        DesignSurfaceStyle.PIXEL -> RoundedCornerShape(2.dp)
+        DesignSurfaceStyle.INDUSTRIAL -> RoundedCornerShape(7.dp)
+        DesignSurfaceStyle.OUTLINE -> RoundedCornerShape(10.dp)
         DesignSurfaceStyle.EXPRESSIVE -> shape
         else -> RoundedCornerShape(preset.cornerRadiusDp.dp)
     }
     val panelColor = when (style) {
+        DesignSurfaceStyle.OUTLINE -> Color.Transparent
         DesignSurfaceStyle.GLASS, DesignSurfaceStyle.AURORA,
         DesignSurfaceStyle.HOLOGRAPHIC -> colors.surface
         else -> colors.surfaceStrong
     }
+    val panelBrush = when (style) {
+        DesignSurfaceStyle.GLASS -> Brush.linearGradient(
+            listOf(colors.surfaceStrong.copy(alpha = 0.72f), colors.surface.copy(alpha = 0.52f), colors.surfaceStrong.copy(alpha = 0.82f))
+        )
+        DesignSurfaceStyle.AURORA -> Brush.linearGradient(
+            listOf(colors.surfaceStrong, colors.coverEnd.copy(alpha = 0.30f), colors.surfaceStrong)
+        )
+        DesignSurfaceStyle.HOLOGRAPHIC -> Brush.linearGradient(
+            listOf(colors.surfaceStrong, colors.primary.copy(alpha = 0.20f), colors.secondary.copy(alpha = 0.13f), colors.surfaceStrong)
+        )
+        DesignSurfaceStyle.GRADIENT -> Brush.verticalGradient(
+            listOf(colors.surfaceStrong, colors.surface, colors.backgroundBottom.copy(alpha = 0.55f))
+        )
+        DesignSurfaceStyle.NEON -> Brush.verticalGradient(
+            listOf(colors.surfaceStrong, colors.surfaceStrong.copy(alpha = 0.90f))
+        )
+        DesignSurfaceStyle.PASTEL -> Brush.linearGradient(
+            listOf(colors.surfaceStrong, colors.secondary.copy(alpha = 0.12f), colors.surfaceStrong)
+        )
+        else -> Brush.linearGradient(listOf(panelColor, panelColor))
+    }
     val borderWidth = when (style) {
-        DesignSurfaceStyle.FLAT, DesignSurfaceStyle.NEUMORPHIC -> 0.dp
+        DesignSurfaceStyle.FLAT -> 0.dp
         DesignSurfaceStyle.BRUTAL, DesignSurfaceStyle.PIXEL,
         DesignSurfaceStyle.OUTLINE -> 2.dp
         DesignSurfaceStyle.NEON, DesignSurfaceStyle.HOLOGRAPHIC -> 1.5.dp
+        DesignSurfaceStyle.INDUSTRIAL -> 1.5.dp
         else -> 1.dp
     }
+    val borderColor = when (style) {
+        DesignSurfaceStyle.BRUTAL, DesignSurfaceStyle.PIXEL -> colors.text
+        DesignSurfaceStyle.NEON -> colors.primary.copy(alpha = 0.82f)
+        DesignSurfaceStyle.HOLOGRAPHIC, DesignSurfaceStyle.AURORA -> colors.secondary.copy(alpha = 0.65f)
+        else -> colors.border
+    }
     val shadow = when (style) {
-        DesignSurfaceStyle.NEUMORPHIC -> 5.dp
-        DesignSurfaceStyle.NEON, DesignSurfaceStyle.HOLOGRAPHIC -> 4.dp
+        DesignSurfaceStyle.NEUMORPHIC -> 6.dp
+        DesignSurfaceStyle.NEON -> 5.dp
+        DesignSurfaceStyle.HOLOGRAPHIC -> 3.dp
         DesignSurfaceStyle.GRADIENT, DesignSurfaceStyle.AURORA -> 2.dp
+        DesignSurfaceStyle.BRUTAL -> 3.dp
         else -> 0.dp
     }
-    val border = if (borderWidth == 0.dp) null else BorderStroke(borderWidth, colors.border)
+    val hasAccentRail = style == DesignSurfaceStyle.INDUSTRIAL || style == DesignSurfaceStyle.NEON
     Surface(
         modifier = modifier,
         shape = panelShape,
-        color = panelColor,
-        border = border,
+        color = if (style == DesignSurfaceStyle.OUTLINE) Color.Transparent else panelColor,
+        border = if (borderWidth == 0.dp) null else BorderStroke(borderWidth, borderColor),
         shadowElevation = shadow,
         tonalElevation = if (style == DesignSurfaceStyle.EXPRESSIVE) 2.dp else 0.dp
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(contentPadding)
+            modifier = Modifier.fillMaxWidth().background(panelBrush)
         ) {
-            content()
+            if (hasAccentRail) {
+                Box(
+                    Modifier.fillMaxWidth().height(if (style == DesignSurfaceStyle.NEON) 2.dp else 3.dp)
+                        .background(
+                            if (style == DesignSurfaceStyle.NEON) {
+                                Brush.horizontalGradient(listOf(colors.primary.copy(alpha = 0.25f), colors.primary, colors.secondary))
+                            } else {
+                                Brush.horizontalGradient(listOf(colors.primary, colors.secondary))
+                            }
+                        )
+                )
+            }
+            Column(modifier = Modifier.fillMaxWidth().padding(contentPadding)) {
+                content()
+            }
         }
     }
 }
@@ -1906,96 +1949,157 @@ private fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSpotify: () -> Unit,
-    onOpenSoundCloud: () -> Unit,
+    onOpenSoundCloud: () -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Твоя музыка", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Одна библиотека. Разные источники.", color = colors.muted, fontSize = 12.sp)
+            }
             Surface(
-                modifier = Modifier.size(58.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = colors.surfaceStrong,
-                border = BorderStroke(1.dp, colors.border)
+                border = BorderStroke(1.dp, colors.border),
+                modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.MusicNote, contentDescription = "Глитчик", tint = colors.primary, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Filled.GraphicEq, contentDescription = "Glitchik", tint = colors.primary, modifier = Modifier.size(25.dp))
                 }
-            }
-            Spacer(Modifier.width(13.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Главная", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                Text("Онлайн-музыка и твои источники", color = colors.muted, fontSize = 12.sp)
             }
         }
         GlitchPanel(
             modifier = Modifier.fillMaxWidth(),
             colors = colors,
             preset = preset,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(if (preset.expressive) 34.dp else 24.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
         ) {
-            Text("Найди, что послушать", color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("Слушай по-своему", color = colors.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Открывай онлайн-источники через поиск. Локальные файлы, плейлисты и история находятся отдельно в медиатеке.",
+                "Ищи музыку в доступных каталогах или открывай собственную локальную медиатеку. Сервисы остаются отдельными источниками.",
                 color = colors.muted, fontSize = 12.sp, lineHeight = 17.sp
             )
-            Spacer(Modifier.height(13.dp))
-            Button(
-                onClick = onOpenSearch,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(15.dp)
-            ) {
-                Icon(Icons.Filled.Search, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Перейти к поиску")
+            Spacer(Modifier.height(15.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenSearch, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.Search, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Поиск")
+                }
+                OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.LibraryMusic, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Медиатека")
+                }
             }
         }
-        MetrolistCardsGroup(
-            title = "Музыкальные источники",
-            items = listOf(
-                MetrolistCardItem(
-                    icon = Icons.Filled.PlayCircle,
-                    title = "YouTube Music",
-                    description = "Публичный каталог и доступные потоки внутри Глитчика",
-                    onClick = onOpenSearch
-                ),
-                MetrolistCardItem(
-                    icon = Icons.Filled.GraphicEq,
-                    title = "Spotify",
-                    description = "Официальный вход и метаданные; воспроизведение через Spotify",
-                    onClick = onOpenSpotify
-                ),
-                MetrolistCardItem(
-                    icon = Icons.Filled.MusicNote,
-                    title = "SoundCloud",
-                    description = "Вход, личные лайки и разрешённые автором загрузки",
-                    onClick = onOpenSoundCloud
-                )
+        Text("ИСТОЧНИКИ", color = colors.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            HomeSourceTile(
+                modifier = Modifier.weight(1f),
+                title = "YouTube",
+                subtitle = "Каталог и доступные потоки",
+                icon = Icons.Filled.PlayCircle,
+                colors = colors,
+                onClick = onOpenSearch
             )
+            HomeSourceTile(
+                modifier = Modifier.weight(1f),
+                title = "Spotify",
+                subtitle = "Connect и медиатека",
+                icon = Icons.Filled.GraphicEq,
+                colors = colors,
+                onClick = onOpenSpotify
+            )
+        }
+        HomeSourceTile(
+            modifier = Modifier.fillMaxWidth(),
+            title = "SoundCloud",
+            subtitle = "Авторизация, лайки и доступные автором треки",
+            icon = Icons.Filled.MusicNote,
+            colors = colors,
+            onClick = onOpenSoundCloud,
+            horizontal = true
         )
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.surface.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, colors.border.copy(alpha = 0.75f))
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary),
+            shape = RoundedCornerShape(if (preset.expressive) 26.dp else 18.dp),
+            color = colors.surfaceStrong,
+            border = BorderStroke(1.dp, colors.border)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary).padding(15.dp),
+                modifier = Modifier.padding(15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(27.dp))
+                Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(25.dp))
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Локальная музыка", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Отдельная библиотека файлов, альбомов и плейлистов", color = colors.muted, fontSize = 11.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("Локальная коллекция", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Файлы, плейлисты и история прослушивания", color = colors.muted, fontSize = 11.sp)
                 }
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть медиатеку", tint = colors.primary)
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть", tint = colors.primary)
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun HomeSourceTile(
+    modifier: Modifier,
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    colors: GlitchPalette,
+    onClick: () -> Unit,
+    horizontal: Boolean = false
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(19.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border)
+    ) {
+        if (horizontal) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(43.dp).clip(RoundedCornerShape(13.dp))
+                        .background(colors.surfaceStrong),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(23.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(subtitle, color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp)
+                }
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Открыть", tint = colors.primary,
+                    modifier = Modifier.graphicsLayer { rotationZ = 180f })
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceStrong),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
+                }
+                Text(title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp, minLines = 2)
+            }
+        }
     }
 }
 
