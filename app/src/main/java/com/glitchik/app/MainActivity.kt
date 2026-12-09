@@ -2451,7 +2451,7 @@ private fun PlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
-                modifier = Modifier.weight(0.95f).fillMaxHeight(),
+                modifier = Modifier.weight(if (expandedLandscape) 1.08f else 0.95f).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 PlayerArtwork(artworkUri, colors, Modifier.weight(1f).fillMaxWidth())
@@ -2463,7 +2463,7 @@ private fun PlayerScreen(
             }
             Box(Modifier.width(1.dp).fillMaxHeight(0.82f).background(colors.border))
             Column(
-                modifier = Modifier.weight(1.05f).fillMaxHeight(),
+                modifier = Modifier.weight(if (expandedLandscape) 0.98f else 1.05f).fillMaxHeight(),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text("СЕЙЧАС ИГРАЕТ", color = colors.muted, fontSize = 9.sp,
