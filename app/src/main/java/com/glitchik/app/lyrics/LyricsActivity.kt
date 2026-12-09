@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.lifecycle.lifecycleScope
@@ -82,7 +83,7 @@ class LyricsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val themeName = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        val themeName = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val preset = DesignVisualPreset.entries.firstOrNull { it.name == themeName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
@@ -95,7 +96,7 @@ class LyricsActivity : ComponentActivity() {
         val surface = Color(colors.surfaceStrong)
         val onPrimary = Color(colors.onPrimary)
         val outline = Color(colors.border)
-        val scheme = if (background.luminance() > 0.5f) {
+        val scheme = if (background.luminance() >= 0.45f) {
             lightColorScheme(
                 primary = primary, onPrimary = onPrimary, secondary = secondary,
                 background = background, surface = surface, onSurface = foreground,
@@ -138,6 +139,7 @@ class LyricsActivity : ComponentActivity() {
         super.onStop()
     }
 
+    @OptIn(UnstableApi::class)
     private fun connectController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -252,6 +254,7 @@ private fun LyricsScreen(
         mutableStateOf(currentTrackId(controller?.currentMediaItem))
     }
     var positionMs by remember { mutableLongStateOf(controller?.currentPosition ?: 0L) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(controller) {
@@ -320,7 +323,7 @@ private fun LyricsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
-                    TextButton(onClick = { mediaId?.let(onDelete) }) { Text("Удалить") }
+                    TextButton(onClick = { confirmDelete = true }) { Text("Удалить") }
                 }
             }
 
@@ -421,4 +424,27 @@ private fun LyricsScreen(
             }
         }
     }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Удалить текст песни?") },
+            text = {
+                Text(
+                    "Будет удалён только импортированный LRC-файл для текущей композиции. Аудиофайл и другие тексты песен не затрагиваются."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mediaId?.let(onDelete)
+                        confirmDelete = false
+                    }
+                ) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }
+            }
+        )
+    }
+
 }

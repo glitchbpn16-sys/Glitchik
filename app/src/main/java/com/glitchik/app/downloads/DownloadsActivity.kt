@@ -62,7 +62,7 @@ class DownloadsActivity : ComponentActivity() {
         val onPrimary = Color(colors.onPrimary)
         val secondary = Color(colors.secondary)
         val muted = Color(colors.muted)
-        val scheme = if (background.luminance() > 0.5f) lightColorScheme(
+        val scheme = if (background.luminance() >= 0.45f) lightColorScheme(
             primary = primary, onPrimary = onPrimary, secondary = secondary,
             background = background, surface = surface, onSurface = foreground,
             onSurfaceVariant = muted

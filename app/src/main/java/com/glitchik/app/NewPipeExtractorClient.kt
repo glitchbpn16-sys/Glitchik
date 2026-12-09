@@ -1,7 +1,5 @@
 package com.glitchik.app
 
-import android.net.Uri
-import androidx.media3.common.MimeTypes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.InfoItem
@@ -10,7 +8,6 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -19,21 +16,11 @@ import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * NewPipe Extractor adapter for public catalogue metadata and provider-returned audio streams.
+ * Metadata-only fallback for public YouTube search when the user has not
+ * configured the official YouTube Data API key.
  *
- * This is a third-party extractor, not an authorization client. Spotify remains on its
- * official OAuth/Web API + Spotify Connect path. Provider stream URLs are short-lived and are
- * never persisted. Saving a service stream as a file is intentionally not inferred from
- * streamability; only sources that explicitly expose a download permission may be saved.
+ * This adapter is not used for authentication, playback or downloads.
  */
-data class ExtractedAudioStream(
-    val url: String,
-    val mimeType: String,
-    val format: String,
-    val bitrate: Int,
-    val deliveryMethod: String
-)
-
 object NewPipeExtractorClient {
     private val initialized = AtomicBoolean(false)
 
@@ -61,16 +48,6 @@ object NewPipeExtractorClient {
             contentFilter = listOf("videos"),
             kind = CatalogItemKind.VIDEO,
             attribution = "YouTube · поиск NewPipe Extractor"
-        )
-
-    suspend fun searchSoundCloud(query: String): List<OnlineCatalogItem> =
-        search(
-            query = query,
-            source = CatalogSource.SOUNDCLOUD,
-            service = ServiceList.SoundCloud,
-            contentFilter = emptyList(),
-            kind = CatalogItemKind.TRACK,
-            attribution = "SoundCloud · поиск NewPipe Extractor"
         )
 
     private suspend fun search(
@@ -105,8 +82,8 @@ object NewPipeExtractorClient {
                     artworkUrl = thumbnail,
                     durationMs = item.duration.takeIf { it > 0L }?.times(1_000L),
                     permalinkUrl = url,
-                    playable = true,
-                    attribution = attribution
+                    playable = false,
+                    attribution = attribution + " · метаданные без извлечения аудио"
                 )
             }
             .distinctBy { it.permalinkUrl }
@@ -114,75 +91,7 @@ object NewPipeExtractorClient {
             .toList()
     }
 
-    suspend fun resolveAudioStreams(permalinkUrl: String): List<ExtractedAudioStream> =
-        withContext(Dispatchers.IO) {
-            initialize()
-            val uri = Uri.parse(permalinkUrl)
-            val host = uri.host?.lowercase().orEmpty()
-            require(uri.scheme == "https" && isSupportedHost(host)) {
-                "Поддерживаются только HTTPS-ссылки YouTube, YouTube Music и SoundCloud."
-            }
 
-            val service = NewPipe.getServiceByUrl(permalinkUrl)
-            val extractor = service.getStreamExtractor(permalinkUrl)
-            extractor.fetchPage()
-
-            val streams = extractor.audioStreams
-                .asSequence()
-                .filter { it.isUrl }
-                .mapNotNull { stream ->
-                    val streamUri = Uri.parse(stream.content)
-                    if (streamUri.scheme != "https" || streamUri.host.isNullOrBlank()) {
-                        return@mapNotNull null
-                    }
-                    val format = stream.format
-                    val mimeType = if (stream.deliveryMethod == DeliveryMethod.HLS) {
-                        MimeTypes.APPLICATION_M3U8
-                    } else {
-                        format?.mimeType ?: "audio/*"
-                    }
-                    ExtractedAudioStream(
-                        url = stream.content,
-                        mimeType = mimeType,
-                        format = format?.suffix ?: "unknown",
-                        bitrate = stream.averageBitrate,
-                        deliveryMethod = stream.deliveryMethod.name
-                    )
-                }
-                .distinctBy { it.url }
-                .sortedWith(
-                    compareByDescending<ExtractedAudioStream> {
-                        it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP.name
-                    }.thenByDescending { it.bitrate }
-                )
-                .toList()
-
-            if (streams.isNotEmpty()) {
-                streams
-            } else {
-                val dashUrl = extractor.dashMpdUrl
-                if (dashUrl.startsWith("https://")) {
-                    listOf(
-                        ExtractedAudioStream(
-                            url = dashUrl,
-                            mimeType = "application/dash+xml",
-                            format = "DASH",
-                            bitrate = 0,
-                            deliveryMethod = DeliveryMethod.DASH.name
-                        )
-                    )
-                } else {
-                    emptyList()
-                }
-            }
-        }
-
-    private fun isSupportedHost(host: String): Boolean =
-        host == "youtube.com" ||
-            host.endsWith(".youtube.com") ||
-            host == "youtu.be" ||
-            host == "soundcloud.com" ||
-            host.endsWith(".soundcloud.com")
 }
 
 /**

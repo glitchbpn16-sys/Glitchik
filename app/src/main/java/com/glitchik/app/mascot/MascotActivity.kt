@@ -110,7 +110,7 @@ class MascotActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         voiceEngine = BloobbyVoiceEngine()
 
-        val preferences = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        val preferences = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
         val savedPresetName = preferences.getString(
             "visual_preset",
             DesignVisualPreset.MATERIAL3_EXPRESSIVE.name
@@ -119,7 +119,7 @@ class MascotActivity : ComponentActivity() {
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
         val colors = preset.colors
         val background = Color(colors.backgroundBottom)
-        val scheme = if (background.luminance() > 0.5f) {
+        val scheme = if (background.luminance() >= 0.45f) {
             lightColorScheme(
                 primary = Color(colors.primary),
                 onPrimary = Color(colors.onPrimary),

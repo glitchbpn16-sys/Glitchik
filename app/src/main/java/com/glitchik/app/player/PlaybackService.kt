@@ -29,7 +29,7 @@ import org.json.JSONObject
  * The saved queue is restored paused: reopening the app never starts audio
  * unexpectedly. SAF document permissions are persisted when files are picked.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var cacheManager: CacheManager? = null

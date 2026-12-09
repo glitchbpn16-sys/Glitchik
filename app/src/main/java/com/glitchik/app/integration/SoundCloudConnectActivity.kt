@@ -59,7 +59,7 @@ private fun SoundCloudGlitchikTheme(
     val colors = preset.colors
     val background = Color(colors.backgroundTop)
     val foreground = Color(colors.text)
-    val scheme = if (background.luminance() > 0.5f) {
+    val scheme = if (background.luminance() >= 0.45f) {
         lightColorScheme(
             primary = Color(colors.primary),
             onPrimary = Color(colors.onPrimary),

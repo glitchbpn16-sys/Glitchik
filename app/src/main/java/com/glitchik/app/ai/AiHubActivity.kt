@@ -69,7 +69,7 @@ class AiHubActivity : ComponentActivity() {
         val muted = Color(colors.muted)
         val outline = Color(colors.border)
 
-        val scheme = if (background.luminance() > 0.5f) {
+        val scheme = if (background.luminance() >= 0.45f) {
             lightColorScheme(
                 primary = primary,
                 onPrimary = onPrimary,
@@ -477,7 +477,7 @@ private fun AiHubScreen(
 
             item {
                 Text(
-                    "Протоколы: OpenAI-compatible, Anthropic Messages и Gemini generateContent. Локальные HTTP endpoint разрешены только на localhost/127.0.0.1/::1; удалённые серверы обязаны использовать HTTPS. Бесплатные лимиты, модели и цены устанавливает сам провайдер.",
+                    "Протоколы: OpenAI-compatible, Anthropic Messages и Gemini generateContent. Локальные HTTP endpoint разрешены только на localhost/127.0.0.1; удалённые серверы обязаны использовать HTTPS. Бесплатные лимиты, модели и цены устанавливает сам провайдер.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                     lineHeight = 16.sp

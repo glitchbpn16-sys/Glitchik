@@ -4,6 +4,8 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -64,10 +66,9 @@ class YouTubeDataApi {
                 .appendQueryParameter("videoCategoryId", "10")
                 .appendQueryParameter("maxResults", "20")
                 .appendQueryParameter("q", query.trim())
-                .appendQueryParameter("key", apiKey.trim())
                 .build()
 
-            val json = getJson(uri.toString())
+            val json = getJson(uri.toString(), headers = mapOf("x-goog-api-key" to apiKey.trim()))
             val items = json.optJSONArray("items") ?: return@withContext emptyList()
             buildList {
                 for (index in 0 until items.length()) {
@@ -170,18 +171,46 @@ class SoundCloudGatewayApi(baseUrl: String) {
     }
 }
 
-private fun getJson(rawUrl: String): JSONObject {
+private const val MAX_PROVIDER_JSON_BYTES = 2 * 1024 * 1024
+
+private fun readProviderJsonLimited(input: InputStream): String {
+    val output = ByteArrayOutputStream(minOf(MAX_PROVIDER_JSON_BYTES, 8_192))
+    val buffer = ByteArray(8_192)
+    var total = 0
+
+    while (true) {
+        val readSize = minOf(buffer.size, MAX_PROVIDER_JSON_BYTES - total + 1)
+        val count = input.read(buffer, 0, readSize)
+        if (count < 0) break
+        if (count == 0) continue
+        total += count
+        require(total <= MAX_PROVIDER_JSON_BYTES) {
+            "Ответ музыкального источника превышает допустимый размер 2 MiB."
+        }
+        output.write(buffer, 0, count)
+    }
+
+    return String(output.toByteArray(), Charsets.UTF_8)
+}
+
+private fun getJson(
+    rawUrl: String,
+    headers: Map<String, String> = emptyMap()
+): JSONObject {
     val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 15_000
         readTimeout = 20_000
         setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Glitchik-Android/0.20")
+        setRequestProperty("User-Agent", "Glitchik-Android/0.27")
+        headers.forEach { (name, value) ->
+            if (value.isNotBlank()) setRequestProperty(name, value)
+        }
     }
     try {
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        val body = stream?.use(::readProviderJsonLimited).orEmpty()
         if (status !in 200..299) {
             val detail = runCatching { JSONObject(body).optString("error_description") }.getOrNull()
                 ?.takeIf(String::isNotBlank)

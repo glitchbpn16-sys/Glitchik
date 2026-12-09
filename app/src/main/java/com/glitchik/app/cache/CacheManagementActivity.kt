@@ -53,7 +53,8 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.concurrent.Executor
 
-@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+@UnstableApi
+@OptIn(ExperimentalMaterial3Api::class)
 class CacheManagementActivity : ComponentActivity() {
     private val snapshotState = mutableStateOf<CacheManager.CacheSnapshot?>(null)
     private val playbackActiveState = mutableStateOf(false)
@@ -91,7 +92,7 @@ class CacheManagementActivity : ComponentActivity() {
         val muted = Color(colors.muted)
         val outline = Color(colors.border)
 
-        val scheme = if (background.luminance() > 0.5f) {
+        val scheme = if (background.luminance() >= 0.45f) {
             lightColorScheme(
                 primary = primary,
                 onPrimary = onPrimary,
@@ -206,6 +207,7 @@ class CacheManagementActivity : ComponentActivity() {
     }
 }
 
+@UnstableApi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CacheManagementScreen(
