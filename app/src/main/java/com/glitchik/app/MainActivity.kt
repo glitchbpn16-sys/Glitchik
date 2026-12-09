@@ -3600,6 +3600,14 @@ private fun SettingsScreen(
                     )
                 }
                 item {
+                    Text(
+                        "Glitchik не вставляет собственную рекламу и не требует подписки на приложение. Реклама и офлайн-ограничения внутри Spotify, YouTube и SoundCloud управляются самими сервисами и не обходятся.",
+                        color = colors.muted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+                item {
                     GlitchPanel(
                         modifier = Modifier.fillMaxWidth(), colors = colors, preset = selectedPreset,
                         shape = RoundedCornerShape(21.dp),
