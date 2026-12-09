@@ -91,7 +91,7 @@ class CacheManagementActivity : ComponentActivity() {
         val muted = Color(colors.muted)
         val outline = Color(colors.border)
 
-        val scheme = if (background.luminance() > 0.5f) {
+        val scheme = if (background.luminance() >= 0.45f) {
             lightColorScheme(
                 primary = primary,
                 onPrimary = onPrimary,
