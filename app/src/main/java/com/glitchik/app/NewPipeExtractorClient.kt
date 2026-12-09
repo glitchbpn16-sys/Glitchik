@@ -82,8 +82,8 @@ object NewPipeExtractorClient {
                     artworkUrl = thumbnail,
                     durationMs = item.duration.takeIf { it > 0L }?.times(1_000L),
                     permalinkUrl = url,
-                    playable = true,
-                    attribution = attribution
+                    playable = false,
+                    attribution = attribution + " · метаданные без извлечения аудио"
                 )
             }
             .distinctBy { it.permalinkUrl }
