@@ -42,6 +42,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import com.glitchik.app.player.PlaybackService
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -92,7 +93,7 @@ private fun SoundCloudGlitchikTheme(
         large = RoundedCornerShape(radius * 1.15f),
         extraLarge = RoundedCornerShape(radius * 1.3f)
     )
-    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+    GlitchikMaterialTheme(preset = preset, colorScheme = scheme, shapes = shapes, content = content)
 }
 
 private data class SoundCloudScreenState(
