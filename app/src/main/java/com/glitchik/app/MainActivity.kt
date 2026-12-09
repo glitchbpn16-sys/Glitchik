@@ -127,6 +127,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -2779,7 +2781,15 @@ private fun SearchScreen(
                     singleLine = true,
                     placeholder = { Text("Трек, исполнитель или видео") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    shape = RoundedCornerShape(if (preset.expressive) 22.dp else 14.dp)
+                    shape = RoundedCornerShape(if (preset.expressive) 22.dp else 14.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            if (query.isNotBlank() && selectedSources.isNotEmpty() && !state.loading) {
+                                onSearch(query.trim(), selectedSources)
+                            }
+                        }
+                    )
                 )
                 Spacer(Modifier.height(12.dp))
                 Text("Искать в", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
