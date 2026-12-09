@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.26.0
+# Глитчик (Glitchik) — 0.27.0
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -10,12 +10,15 @@ Native Android music player, package `com.glitchik.app`.
 - Системный эквалайзер Android, подключаемый к текущей аудиосессии.
 - Экономное обновление прогресса: UI опрашивает позицию раз в секунду только во время воспроизведения; сохранение позиции в службе выполняется раз в 15 секунд и только пока плеер играет.
 - Запрос аппаратного audio offload в Media3. Android использует его только для совместимых устройств и аудиоформатов; это не гарантирует одинаковую экономию батареи на всех телефонах.
-- Поиск публичных каталогов YouTube Music, YouTube и SoundCloud через NewPipe Extractor v0.27.1. Метаданные результатов отображаются в приложении.
-- Публичные аудиопотоки, которые extractor смог разрешить, передаются в Media3 и воспроизводятся внутри Глитчика. URL потоков временные и не сохраняются как локальные файлы.
+- Поиск Spotify, YouTube и SoundCloud выполняется независимыми адаптерами параллельно. Запросы к YouTube используют YouTube Data API v3 при наличии ключа; без него доступен резервный поиск публичных метаданных через NewPipe Extractor. Ответы старых запросов не могут перезаписать новые.
+- YouTube не передаёт аудио в Media3: результаты поиска открываются в официальном приложении YouTube или браузере. SoundCloud-потоки разрешаются только настроенным HTTPS gateway; временные URL не сохраняются как локальные файлы.
 - Spotify OAuth Authorization Code + PKCE, профиль, Liked Songs metadata, запуск выбранной композиции и команды «назад / пауза / play / далее» через официальный Web API на активном Spotify Connect-устройстве. Аудио остаётся в Spotify.
 - SoundCloud OAuth 2.1 + PKCE через собственный HTTPS gateway, зашифрованное хранение токенов Android Keystore, постраничная загрузка личных лайков, получение похожих треков и воспроизведение доступных композиций в Media3.
 - Загрузка прямых HTTPS-ссылок на аудио- и видеофайлы через Android DownloadManager. Для SoundCloud отдельный OAuth-маршрут скачивает только треки, у которых официальный API возвращает `downloadable=true` и `download_url`; имя файла берётся из ответа сервиса.
-- Поддержка портретной и альбомной ориентации: нижняя навигация в портретном режиме, NavigationRail в альбомном. Мини-плеер можно размещать сверху, снизу или сбоку.
+- Адаптивный интерфейс: нижняя навигация в портретном режиме, NavigationRail в альбомном; Now Playing перестраивается в двухколоночный экран с очередью рядом с обложкой и контролами. Мини-плеер можно размещать сверху, снизу или сбоку.
+- Главная, поиск и настройки переработаны по задачам; длинные каталоги работают через LazyColumn. Настройки разделены на «Внешний вид», «Подключения», «Хранилище» и «Загрузки».
+- Design Studio содержит 73 независимых пресета с отдельной геометрией, материалами поверхностей, глубиной, контурами и цветовыми системами; темы можно искать и фильтровать по типу поверхности.
+- Светлые и тёмные темы выбираются по фактической яркости ARGB-поверхности. Настройка оформления едина для основного интерфейса, AI Hub, кэша, загрузок, LRC, Bloobby и экранов авторизации.
 - AI Hub: OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, Mistral, Together AI, локальные Ollama/LM Studio и пользовательские endpoint;
 - Кэш Media3: ограниченный 512 MiB HTTPS-кэш потоков, предварительная загрузка следующего фрагмента, просмотр размера и количества ресурсов, безопасная очистка при остановленном воспроизведении. Очистка кэша не удаляет файлы пользователя;
 - Менеджер загрузок: список задач Glitchik из системного DownloadManager, отслеживание прогресса, открытие завершённых файлов и отмена незавершённых задач. Готовые файлы нельзя удалить из интерфейса менеджера;
@@ -30,9 +33,9 @@ AI Hub is an API client, not a bundled model. The user supplies the model ID and
 
 ## Реальные границы интеграций
 
-**YouTube / YouTube Music.** NewPipe Extractor используется для публичного поиска, метаданных и разрешения потоков для воспроизведения. Это не вход в Google-аккаунт и не синхронизация личной истории, подписок или рекомендаций. Обычные YouTube-видео открываются в официальном приложении или браузере.
+**YouTube / YouTube Music.** При наличии пользовательского YouTube Data API v3 key приложение запрашивает только метаданные. Без ключа резервный NewPipe-адаптер используется только для публичного поиска метаданных. Ни один результат YouTube не превращается в аудиопоток для Media3: просмотр открывается в официальном приложении YouTube или браузере. Это не вход в Google-аккаунт и не синхронизация личной истории, подписок или рекомендаций.
 
-**SoundCloud.** Вход в личный аккаунт использует официальный OAuth 2.1 + PKCE через Cloudflare Worker. После подключения приложение загружает `/me` и постраничный `/me/likes/tracks`, воспроизводит доступные композиции в Media3 и включает скачивание только при `downloadable=true` и наличии `download_url` в ответе API. Публичный поиск без входа остаётся на NewPipe Extractor или использует gateway. Для работы нужны серверные `SC_CLIENT_ID` и `SC_CLIENT_SECRET`, а также зарегистрированный redirect URI; текущая регистрация новых API приложений SoundCloud может требовать Artist Pro. Не покупай подписку ради проекта: gateway можно использовать, если API credentials уже законно выданы.
+**SoundCloud.** Поиск, получение разрешённого потока и личные лайки проходят через настроенный HTTPS gateway. Android-клиент не использует NewPipe как fallback для SoundCloud. Вход в личный аккаунт использует официальный OAuth 2.1 + PKCE через Cloudflare Worker; `SC_CLIENT_SECRET` остаётся на сервере. Скачивание включается только при `downloadable=true` и наличии `download_url` в ответе API. Для работы нужны серверные `SC_CLIENT_ID` и `SC_CLIENT_SECRET`, а также зарегистрированный redirect URI; условия выдачи новых API credentials определяет SoundCloud.
 
 **Spotify.** Вход, профиль, Liked Songs, выбор треков и кнопки управления отправляют официальные Web API-команды на активное Spotify Connect-устройство. Для этого нужны Premium/активное устройство и scope `user-modify-playback-state`. Spotify остаётся аудиодвижком: Web API не предоставляет стороннему приложению raw-аудио для Media3.
 
@@ -43,7 +46,7 @@ AI Hub is an API client, not a bundled model. The user supplies the model ID and
 ## Сторонний код и лицензии
 
 Glitchik распространяется под GPL-3.0. В проект включены:
-- NewPipe Extractor v0.27.1 — GPL-3.0-or-later, поиск и извлечение публичных метаданных/потоков YouTube и SoundCloud.
+- NewPipe Extractor v0.27.1 — GPL-3.0-or-later; используется как резервный адаптер публичного поиска YouTube metadata, без извлечения YouTube/SoundCloud аудиопотоков.
 - `DesignPresets22.kt` и `design-system/tokens.json` — собственные токены и темы Glitchik; код не переносит чужие логотипы и изображения.
 - Паттерны Material 3 app bar и grouped cards из Metrolist — GPL-3.0.
 
@@ -59,11 +62,13 @@ gradle --no-daemon :app:assembleDebug
 
 Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions собирает debug APK при push в ветки `integration/**`, `feature/**`, `fix/**` и другие заданные шаблоны, а также при pull request и ручном запуске workflow. Артефакт публикуется как `Glitchik-debug-apk`.
+GitHub Actions собирает debug APK при push в ветки `integration/**`, `feature/**`, `fix/**`, `refactor/**` и другие заданные шаблоны, а также при pull request и ручном запуске workflow. Артефакт публикуется как `Glitchik-debug-apk`.
 
 ## Основные файлы
 
-- `app/src/main/java/com/glitchik/app/MainActivity.kt` — UI, поиск, маршрутизация источников и локальная медиатека.
+- `app/src/main/java/com/glitchik/app/MainActivity.kt` — адаптивный UI, поиск, маршрутизация источников и локальная медиатека.
+- `app/src/main/java/com/glitchik/app/UiLayoutPolicy.kt` — политика адаптивного плеера и классификация яркости поверхностей.
+- `app/src/main/java/com/glitchik/app/CatalogSearchRequestGate.kt` — защита поиска от устаревших ответов.
 - `app/src/main/java/com/glitchik/app/NewPipeExtractorClient.kt` — NewPipe Extractor адаптер и HTTP downloader.
 - `app/src/main/java/com/glitchik/app/integration/SpotifyOAuthClient.kt` — официальный Spotify OAuth/Web API.
 - `app/src/main/java/com/glitchik/app/integration/SoundCloudOAuthClient.kt` — OAuth 2.1 + PKCE, Keystore token storage, лайки и streams.
