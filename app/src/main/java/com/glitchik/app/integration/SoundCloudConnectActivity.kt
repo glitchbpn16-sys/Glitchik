@@ -451,7 +451,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
                 .onFailure { error ->
                     libraryStore.clearSoundCloudTracks()
                     screenState.value = SoundCloudScreenState(
-                        status = "Локальные токены удалены, но серверный отзыв доступа не подтверждён: "
+                        status = "Локальные токены удалены, но серверный отзыв доступа не подтверждён: " +
                             (error.message ?: "ошибка gateway")
                     )
                 }
