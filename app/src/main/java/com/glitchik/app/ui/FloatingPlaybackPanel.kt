@@ -3,19 +3,18 @@ package com.glitchik.app.ui
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.onSizeChanged
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +47,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.glitchik.FloatingPanelPosition
-import com.glitchik.normalizeFloatingPanelPosition
-import com.glitchik.resolveFloatingPanelOffset
-import kotlin.math.roundToInt
+import com.glitchik.app.FloatingPanelPosition
+import com.glitchik.app.normalizeFloatingPanelPosition
+import com.glitchik.app.resolveFloatingPanelOffset
 
 @Composable
 internal fun FloatingPlaybackPanel(
@@ -75,15 +71,12 @@ internal fun FloatingPlaybackPanel(
         val containerHeightPx = constraints.maxHeight
         var measuredSize by remember { mutableStateOf(IntSize.Zero) }
         var position by remember(initialPosition) {
-            val normalized = normalizeFloatingPanelPosition(
-                initialPosition.xFraction,
-                initialPosition.yFraction
+            mutableStateOf(
+                normalizeFloatingPanelPosition(
+                    initialPosition.xFraction,
+                    initialPosition.yFraction
+                )
             )
-            mutableFloatStateOf(normalized.xFraction) to mutableFloatStateOf(normalized.yFraction)
-        }.let { pair ->
-            val x by pair.first
-            val y by pair.second
-            remember { mutableStateOf(FloatingPanelPosition(x, y)) }
         }
 
         val offset = resolveFloatingPanelOffset(
@@ -103,8 +96,7 @@ internal fun FloatingPlaybackPanel(
                     detectDragGestures(
                         onDragEnd = { onPositionChanged(position) },
                         onDragCancel = { onPositionChanged(position) },
-                        onDrag = { change: PointerInputChange, dragAmount ->
-                            change.consume()
+                        onDrag = { change, dragAmount ->
                             val freeWidth = (containerWidthPx - measuredSize.width).coerceAtLeast(0)
                             val freeHeight = (containerHeightPx - measuredSize.height).coerceAtLeast(0)
                             val currentOffset = resolveFloatingPanelOffset(
@@ -162,7 +154,7 @@ internal fun FloatingPlaybackPanel(
                         }
                     }
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).clickable(onClick = onOpenPlayer),
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
@@ -202,7 +194,7 @@ internal fun FloatingPlaybackPanel(
                 }
                 LinearProgressIndicator(
                     progress = { progressFraction.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxSize().height(2.dp),
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
