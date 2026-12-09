@@ -101,6 +101,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1339,10 +1341,15 @@ private fun GlitchikApp(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
-    val baseColors = remember(visualPreset, context) {
+    val systemDarkTheme = isSystemInDarkTheme()
+    val baseColors = remember(visualPreset, context, systemDarkTheme) {
         val base = paletteFor(visualPreset)
         if (visualPreset.expressive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val wallpaper = dynamicDarkColorScheme(context)
+            val wallpaper = if (systemDarkTheme) {
+                dynamicDarkColorScheme(context)
+            } else {
+                dynamicLightColorScheme(context)
+            }
             base.copy(
                 backgroundTop = wallpaper.surface,
                 backgroundBottom = wallpaper.surfaceVariant,
