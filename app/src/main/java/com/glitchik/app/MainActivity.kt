@@ -2853,7 +2853,13 @@ private fun SearchScreen(
     onPlayItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit
 ) {
-    var selectedSources by remember { mutableStateOf(CatalogSource.entries.toSet()) }
+    var selectedSourceNames by rememberSaveable {
+        mutableStateOf(CatalogSource.entries.joinToString(",") { it.name })
+    }
+    val selectedSources = selectedSourceNames
+        .split(",")
+        .mapNotNull { name -> CatalogSource.entries.firstOrNull { it.name == name } }
+        .toSet()
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 22.dp),
@@ -2882,7 +2888,7 @@ private fun SearchScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
-                            if (query.isNotBlank() && selectedSources.isNotEmpty() && !state.loading) {
+                            if (query.isNotBlank() && selectedSources.isNotEmpty()) {
                                 onSearch(query.trim(), selectedSources)
                             }
                         }
@@ -2898,8 +2904,10 @@ private fun SearchScreen(
                         FilterChip(
                             selected = source in selectedSources,
                             onClick = {
-                                selectedSources = if (source in selectedSources) selectedSources - source
-                                    else selectedSources + source
+                                selectedSourceNames = (if (source in selectedSources) selectedSources - source
+                                    else selectedSources + source)
+                                    .sortedBy { it.ordinal }
+                                    .joinToString(",") { it.name }
                             },
                             label = { Text(source.label) }
                         )
@@ -2908,7 +2916,7 @@ private fun SearchScreen(
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onSearch(query.trim(), selectedSources) },
-                    enabled = query.isNotBlank() && selectedSources.isNotEmpty() && !state.loading,
+                    enabled = query.isNotBlank() && selectedSources.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(if (preset.expressive) 18.dp else 13.dp)
                 ) {
@@ -2916,7 +2924,7 @@ private fun SearchScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         when {
-                            state.loading -> "Ищем…"
+                            state.loading -> "Повторить поиск"
                             selectedSources.size == CatalogSource.entries.size -> "Искать во всех источниках"
                             else -> "Искать в выбранных источниках"
                         }
@@ -2928,6 +2936,16 @@ private fun SearchScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onOpenSpotify, modifier = Modifier.weight(1f)) { Text("Spotify") }
                 OutlinedButton(onClick = onOpenSoundCloud, modifier = Modifier.weight(1f)) { Text("SoundCloud") }
+            }
+        }
+        if (state.query.isNotBlank() && state.query != query.trim()) {
+            item {
+                Text(
+                    "Показана предыдущая выдача для: " + state.query + ". Нажми поиск, чтобы обновить её.",
+                    color = colors.muted,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
+                )
             }
         }
         if (state.loading) {
@@ -2961,7 +2979,7 @@ private fun SearchScreen(
                     onOpenOriginal = { onOpenProviderLink(item.permalinkUrl) }
                 )
             }
-        } else if (state.query.isNotBlank() && !state.loading) {
+        } else if (state.query.isNotBlank() && state.query == query.trim() && !state.loading) {
             item {
                 GlitchPanel(
                     modifier = Modifier.fillMaxWidth(), colors = colors, preset = preset,
