@@ -46,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @androidx.compose.runtime.Composable
 private fun SpotifyGlitchikTheme(
@@ -102,6 +103,7 @@ private fun SpotifyGlitchikTheme(
 class SpotifyConnectActivity : ComponentActivity() {
     private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val oauthClient by lazy { SpotifyOAuthClient(applicationContext) }
+    private val libraryStore by lazy { ProviderLibraryStore(applicationContext) }
 
     private var account by mutableStateOf<SpotifyAccount?>(null)
     private var savedTracks by mutableStateOf<List<SpotifySavedTrack>>(emptyList())
@@ -116,6 +118,7 @@ class SpotifyConnectActivity : ComponentActivity() {
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
+        savedTracks = libraryStore.loadSpotifyTracks()
         setContent {
             SpotifyGlitchikTheme(selectedPreset) {
                 Surface(
@@ -181,6 +184,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                                                 oauthClient.disconnect()
                                                 account = null
                                                 savedTracks = emptyList()
+                                                libraryStore.clearSpotifyTracks()
                                                 loadedCount = 0
                                                 totalCount = 0
                                                 status = "Spotify отключён."
@@ -326,8 +330,9 @@ class SpotifyConnectActivity : ComponentActivity() {
                     status = if (saved == null) {
                         "Spotify пока не подключён."
                     } else {
-                        "Подключение сохранено. Каталог и Liked Songs доступны через официальный API."
+                        "Подключение сохранено. Обновляю сохранённую медиатеку через официальный API…"
                     }
+                    if (saved != null) syncSavedTracks()
                 }
                 .onFailure {
                     account = null
@@ -343,7 +348,6 @@ class SpotifyConnectActivity : ComponentActivity() {
             runCatching { oauthClient.connect(this@SpotifyConnectActivity) }
                 .onSuccess { connected ->
                     account = connected
-                    savedTracks = emptyList()
                     status = "Spotify подключён. Поиск доступен в общей вкладке «Поиск»."
                 }
                 .onFailure { error ->
@@ -351,6 +355,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ?: "Не удалось подключить Spotify. Попробуй ещё раз."
                 }
             busy = false
+            if (account != null) syncSavedTracks()
         }
     }
 
@@ -408,7 +413,14 @@ class SpotifyConnectActivity : ComponentActivity() {
             }
                 .onSuccess { tracks ->
                     savedTracks = tracks
-                    status = "Получены сведения о композициях: ${tracks.size}. Аудиофайлы Spotify не передаются API."
+                    val cacheSaved = runCatching {
+                        withContext(Dispatchers.IO) { libraryStore.saveSpotifyTracks(tracks) }
+                    }.isSuccess
+                    status = if (cacheSaved) {
+                        "Синхронизировано ${tracks.size} треков. Метаданные сохранены локально; аудио Spotify API не передаёт."
+                    } else {
+                        "Получено ${tracks.size} треков, но локальный кэш не удалось обновить."
+                    }
                 }
                 .onFailure { error ->
                     status = error.message?.takeIf { it.isNotBlank() }
