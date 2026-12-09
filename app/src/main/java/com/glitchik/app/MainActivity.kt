@@ -117,6 +117,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
@@ -160,6 +161,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -191,6 +195,28 @@ private data class TrackEntry(
         playbackMimeType?.let(builder::setMimeType)
         return builder.build()
     }
+}
+
+private data class CatalogSearchSourceResult(
+    val source: CatalogSource,
+    val items: List<OnlineCatalogItem>,
+    val error: String? = null
+)
+
+private suspend fun captureCatalogSource(
+    source: CatalogSource,
+    fallbackMessage: String,
+    request: suspend () -> List<OnlineCatalogItem>
+): CatalogSearchSourceResult = try {
+    CatalogSearchSourceResult(source = source, items = request())
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Exception) {
+    CatalogSearchSourceResult(
+        source = source,
+        items = emptyList(),
+        error = error.message?.takeIf(String::isNotBlank) ?: fallbackMessage
+    )
 }
 
 private data class GlitchPalette(
@@ -350,6 +376,8 @@ class MainActivity : ComponentActivity() {
     private val youtubeApiKeyState = mutableStateOf("")
     private val soundCloudGatewayUrlState = mutableStateOf("")
     private val onlineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val catalogSearchRequestGate = CatalogSearchRequestGate()
+    private var onlineSearchJob: Job? = null
     private lateinit var spotifyOAuthClient: com.glitchik.app.integration.SpotifyOAuthClient
     private lateinit var playlistStore: LocalPlaylistStore
     private lateinit var historyStore: ListeningHistoryStore
@@ -633,59 +661,80 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        val sourceNames = selectedSources.joinToString(" + ") { it.label }
+        val requestId = catalogSearchRequestGate.begin()
+        onlineSearchJob?.cancel()
+
+        val sourceNames = selectedSources.sortedBy { it.ordinal }.joinToString(" + ") { it.label }
         onlineSearchState.value = OnlineSearchState(
             query = normalizedQuery,
             loading = true,
-            message = "Ищу: $sourceNames…"
+            message = "Ищу параллельно: $sourceNames…"
         )
 
-        onlineScope.launch {
-            val results = mutableListOf<OnlineCatalogItem>()
-            var spotifyMessage: String? = null
-            var youtubeMessage: String? = null
-            var soundCloudMessage: String? = null
-
-            if (CatalogSource.SPOTIFY in selectedSources) {
-                runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
-                    .onSuccess { results.addAll(it) }
-                    .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
-            }
-
-            if (CatalogSource.YOUTUBE in selectedSources) {
-                runCatching {
-                    val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
-                    val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
-                    tracks + videos
-                }.onSuccess { results.addAll(it) }
-                    .onFailure { youtubeMessage = it.message ?: "YouTube Music extractor недоступен." }
-            }
-
-            if (CatalogSource.SOUNDCLOUD in selectedSources) {
-                val configuredGateway = soundCloudGatewayUrlState.value.trim()
-                runCatching {
-                    if (configuredGateway.isNotBlank()) {
-                        SoundCloudGatewayApi(configuredGateway).searchTracks(normalizedQuery)
-                    } else {
-                        NewPipeExtractorClient.searchSoundCloud(normalizedQuery)
+        onlineSearchJob = onlineScope.launch {
+            val spotifyTask = if (CatalogSource.SPOTIFY in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.SPOTIFY, "Spotify search недоступен.") {
+                        spotifyOAuthClient.searchCatalogTracks(normalizedQuery)
                     }
-                }.onSuccess { results.addAll(it) }
-                    .onFailure { soundCloudMessage = it.message ?: "SoundCloud search недоступен." }
-            }
+                }
+            } else null
+
+            val youtubeTask = if (CatalogSource.YOUTUBE in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.YOUTUBE, "YouTube Music search недоступен.") {
+                        val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
+                        val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
+                        tracks + videos
+                    }
+                }
+            } else null
+
+            val soundCloudTask = if (CatalogSource.SOUNDCLOUD in selectedSources) {
+                val configuredGateway = soundCloudGatewayUrlState.value.trim()
+                async {
+                    captureCatalogSource(CatalogSource.SOUNDCLOUD, "SoundCloud search недоступен.") {
+                        if (configuredGateway.isNotBlank()) {
+                            SoundCloudGatewayApi(configuredGateway).searchTracks(normalizedQuery)
+                        } else {
+                            NewPipeExtractorClient.searchSoundCloud(normalizedQuery)
+                        }
+                    }
+                }
+            } else null
+
+            // All selected sources start before the first await, so the slowest
+            // provider no longer makes every other request wait in sequence.
+            val sourceResults = listOfNotNull(
+                spotifyTask?.await(),
+                youtubeTask?.await(),
+                soundCloudTask?.await()
+            )
+            if (!catalogSearchRequestGate.isCurrent(requestId)) return@launch
+
+            val items = sourceResults.flatMap { it.items }
+                .distinctBy { it.source.name + ":" + it.permalinkUrl }
+            val failures = sourceResults.count { it.error != null }
 
             onlineSearchState.value = OnlineSearchState(
                 query = normalizedQuery,
-                items = results.distinctBy { it.source.name + ":" + it.permalinkUrl },
+                items = items,
                 loading = false,
-                message = if (results.isEmpty()) "По выбранным источникам результатов нет." else "Получено результатов: ${results.size}",
-                spotifyMessage = spotifyMessage,
-                youtubeMessage = youtubeMessage,
-                soundCloudMessage = soundCloudMessage
+                message = when {
+                    items.isNotEmpty() && failures > 0 ->
+                        "Частичная выдача: " + items.size + " результатов. Один или несколько источников недоступны."
+                    items.isNotEmpty() -> "Получено результатов: " + items.size
+                    failures == sourceResults.size -> "Не удалось получить данные ни от одного выбранного источника."
+                    else -> "По выбранным источникам результатов нет."
+                },
+                spotifyMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.SPOTIFY }?.error,
+                youtubeMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.YOUTUBE }?.error,
+                soundCloudMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.SOUNDCLOUD }?.error
             )
         }
     }
 
-    private fun playCatalogItem(item: OnlineCatalogItem) {
+private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
             CatalogSource.SPOTIFY -> {
                 onlineScope.launch {
@@ -1660,7 +1709,7 @@ private fun GlitchikTheme(
         large = RoundedCornerShape(radius * 1.15f),
         extraLarge = RoundedCornerShape(radius * 1.3f)
     )
-    val lightSurface = isLightSurface(colors.backgroundBottom.value.toLong())
+    val lightSurface = isLightSurface(colors.backgroundBottom.toArgb().toLong())
     val scheme = if (lightSurface) {
         lightColorScheme(
             primary = colors.primary,
