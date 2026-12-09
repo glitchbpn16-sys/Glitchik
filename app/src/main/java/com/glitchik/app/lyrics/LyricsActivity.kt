@@ -82,7 +82,7 @@ class LyricsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val themeName = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        val themeName = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val preset = DesignVisualPreset.entries.firstOrNull { it.name == themeName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
@@ -95,7 +95,7 @@ class LyricsActivity : ComponentActivity() {
         val surface = Color(colors.surfaceStrong)
         val onPrimary = Color(colors.onPrimary)
         val outline = Color(colors.border)
-        val scheme = if (background.luminance() > 0.5f) {
+        val scheme = if (background.luminance() >= 0.45f) {
             lightColorScheme(
                 primary = primary, onPrimary = onPrimary, secondary = secondary,
                 background = background, surface = surface, onSurface = foreground,
