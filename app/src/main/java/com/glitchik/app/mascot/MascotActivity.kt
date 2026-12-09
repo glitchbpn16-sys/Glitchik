@@ -37,6 +37,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import com.glitchik.app.mascot.renderer.FullscreenMascotView
 import com.glitchik.app.mascot.renderer.MascotVoiceControl
 import com.glitchik.app.mascot.renderer.LocalBloobbyMascotMachine
@@ -165,7 +166,7 @@ class MascotActivity : ComponentActivity() {
                 LocalBloobbyMascotMachine provides machine,
                 LocalBloobbyVoiceEngine provides voiceEngine
             ) {
-                MaterialTheme(colorScheme = scheme) {
+                GlitchikMaterialTheme(preset = preset, colorScheme = scheme) {
                     Scaffold(
                     topBar = {
                         TopAppBar(
