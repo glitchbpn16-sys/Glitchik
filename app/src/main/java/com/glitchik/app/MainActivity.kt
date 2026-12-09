@@ -123,6 +123,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
@@ -3168,6 +3169,8 @@ private fun EqualizerScreen(
     onEnabledChange: (Boolean) -> Unit,
     onBandLevelChange: (Int, Int) -> Unit
 ) {
+    val locale = LocalLocale.current.platformLocale
+
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())
     ) {
@@ -3241,11 +3244,11 @@ private fun EqualizerScreen(
             Spacer(Modifier.height(5.dp))
             state.bands.forEach { band ->
                 val frequencyLabel = if (band.centerFrequencyHz >= 1_000) {
-                    String.format(Locale.getDefault(), "%.1f kHz", band.centerFrequencyHz / 1_000f)
+                    String.format(locale, "%.1f kHz", band.centerFrequencyHz / 1_000f)
                 } else {
                     band.centerFrequencyHz.toString() + " Hz"
                 }
-                val gainLabel = String.format(Locale.getDefault(), "%+.1f dB", band.levelMb / 100f)
+                val gainLabel = String.format(locale, "%+.1f dB", band.levelMb / 100f)
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
                 ) {
