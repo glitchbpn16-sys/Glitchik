@@ -3,6 +3,7 @@ package com.glitchik.app.ui
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,8 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -97,6 +97,7 @@ internal fun FloatingPlaybackPanel(
                         onDragEnd = { onPositionChanged(position) },
                         onDragCancel = { onPositionChanged(position) },
                         onDrag = { change, dragAmount ->
+                            change.consume()
                             val freeWidth = (containerWidthPx - measuredSize.width).coerceAtLeast(0)
                             val freeHeight = (containerHeightPx - measuredSize.height).coerceAtLeast(0)
                             val currentOffset = resolveFloatingPanelOffset(
@@ -135,7 +136,8 @@ internal fun FloatingPlaybackPanel(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(RoundedCornerShape(13.dp)),
+                            .clip(RoundedCornerShape(13.dp))
+                            .clickable(onClick = onOpenPlayer),
                         contentAlignment = Alignment.Center
                     ) {
                         if (artworkUri != null) {
@@ -200,12 +202,5 @@ internal fun FloatingPlaybackPanel(
                 )
             }
         }
-        // The title/artwork area remains a clear tap target for opening the full player.
-        Box(
-            modifier = Modifier
-                .offset { IntOffset(offset.xPx, offset.yPx) }
-                .widthIn(max = 290.dp)
-                .height(1.dp)
-        )
     }
 }
