@@ -2356,6 +2356,7 @@ private fun LibraryScreen(
                 TextButton(onClick = { showCreateDialog = false }) { Text("Отмена") }
             }
         )
+    }
     val pendingPlaylist = playlists.firstOrNull { it.id == pendingDeletePlaylistId }
     if (pendingDeletePlaylistId != null) {
         AlertDialog(
@@ -2401,7 +2402,6 @@ private fun LibraryScreen(
                 TextButton(onClick = { confirmClearHistory = false }) { Text("Отмена") }
             }
         )
-    }
     }
 }
 
