@@ -947,17 +947,20 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
         controllerFuture = future
         future.addListener(
             {
-                try {
-                    val controller = future.get()
-                    controllerState.value = controller
-                    syncQueueFromController(controller)
-                    if (pendingTracks.isNotEmpty()) {
-                        val waiting = pendingTracks
-                        pendingTracks = emptyList()
-                        addTracks(waiting)
+                // A released future may finish after a replacement connection has started.
+                if (controllerFuture === future && !isFinishing && !isDestroyed) {
+                    try {
+                        val controller = future.get()
+                        controllerState.value = controller
+                        syncQueueFromController(controller)
+                        if (pendingTracks.isNotEmpty()) {
+                            val waiting = pendingTracks
+                            pendingTracks = emptyList()
+                            addTracks(waiting)
+                        }
+                    } catch (_: Exception) {
+                        if (controllerFuture === future) controllerState.value = null
                     }
-                } catch (_: Exception) {
-                    controllerState.value = null
                 }
             },
             Executor { command -> this@MainActivity.runOnUiThread(command) }
