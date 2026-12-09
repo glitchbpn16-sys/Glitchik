@@ -516,6 +516,7 @@ class MainActivity : ComponentActivity() {
                 onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
+                onRemoveQueueItem = ::removeQueueItem,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
             )
         }
@@ -1282,6 +1283,15 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
         }
     }
 
+    private fun removeQueueItem(index: Int) {
+        val controller = controllerState.value ?: return
+        val currentQueue = queueState.value
+        if (index !in currentQueue.indices || index >= controller.mediaItemCount) return
+
+        controller.removeMediaItem(index)
+        queueState.value = currentQueue.toMutableList().apply { removeAt(index) }
+    }
+
     private fun clearQueue() {
         controllerState.value?.clearMediaItems()
         queueState.value = emptyList()
@@ -1323,6 +1333,7 @@ private fun GlitchikApp(
     onScanLibrary: () -> Unit,
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
+    onRemoveQueueItem: (Int) -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -1585,6 +1596,7 @@ private fun GlitchikApp(
                             modifier = Modifier.weight(1f), player = player,
                             queue = queue, currentIndex = currentIndex,
                             onQueueItemSelected = onPlayQueueItem,
+                            onRemoveQueueItem = onRemoveQueueItem,
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri, isPlaying = isPlaying,
                             isShuffle = isShuffle, repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
@@ -1639,7 +1651,10 @@ private fun GlitchikApp(
                         AppTab.QUEUE -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
                             currentIndex = currentIndex, colors = colors, preset = visualPreset,
-                            onPlay = onPlayQueueItem, onAdd = onAddAudio, onClear = onClearQueue,
+                            onPlay = onPlayQueueItem,
+                            onAdd = onAddAudio,
+                            onClear = onClearQueue,
+                            onRemove = onRemoveQueueItem,
                             title = "Очередь воспроизведения"
                         )
                         AppTab.SETTINGS -> SettingsScreen(
@@ -2453,7 +2468,8 @@ private fun PlayerScreen(
     isPlaying: Boolean, isShuffle: Boolean, repeatMode: Int, positionMs: Float, durationMs: Float,
     isScrubbing: Boolean, scrubPosition: Float, colors: GlitchPalette, preset: VisualPreset,
     hasTrack: Boolean, queue: List<TrackEntry>, currentIndex: Int,
-    onQueueItemSelected: (Int) -> Unit, onScrubStart: () -> Unit, onScrub: (Float) -> Unit,
+    onQueueItemSelected: (Int) -> Unit, onRemoveQueueItem: (Int) -> Unit,
+    onScrubStart: () -> Unit, onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit, onTogglePlay: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onPickAudio: () -> Unit,
     onOpenLyrics: () -> Unit, onOpenSourceLink: (String) -> Unit
@@ -2530,7 +2546,25 @@ private fun PlayerScreen(
                 }
             } else {
                 items(upcoming, key = { index -> "$index:${queue[index].uri}" }) { index ->
-                    TrackRow(queue[index], index, false, colors, onClick = { onQueueItemSelected(index) })
+                    TrackRow(
+                        track = queue[index],
+                        index = index,
+                        selected = false,
+                        colors = colors,
+                        onClick = { onQueueItemSelected(index) },
+                        trailing = {
+                            IconButton(
+                                onClick = { onRemoveQueueItem(index) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.DeleteOutline,
+                                    contentDescription = "Убрать " + queue[index].title + " из очереди",
+                                    tint = colors.muted
+                                )
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -2579,7 +2613,25 @@ private fun PlayerScreen(
                 } else {
                     LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         items(upcoming, key = { index -> "$index:${queue[index].uri}" }) { index ->
-                            TrackRow(queue[index], index, false, colors, onClick = { onQueueItemSelected(index) })
+                            TrackRow(
+                                track = queue[index],
+                                index = index,
+                                selected = false,
+                                colors = colors,
+                                onClick = { onQueueItemSelected(index) },
+                                trailing = {
+                                    IconButton(
+                                        onClick = { onRemoveQueueItem(index) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.DeleteOutline,
+                                            contentDescription = "Убрать " + queue[index].title + " из очереди",
+                                            tint = colors.muted
+                                        )
+                                    }
+                                }
+                            )
                         }
                     }
                 }
@@ -3235,6 +3287,7 @@ private fun QueueScreen(
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
     onClear: () -> Unit,
+    onRemove: (Int) -> Unit,
     title: String = "Очередь"
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -3274,13 +3327,25 @@ private fun QueueScreen(
                         colors = colors,
                         onClick = { onPlay(index) },
                         trailing = {
-                            Text(
-                                "${index + 1}",
-                                color = if (index == currentIndex) colors.primary else colors.muted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    (index + 1).toString(),
+                                    color = if (index == currentIndex) colors.primary else colors.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 5.dp)
+                                )
+                                IconButton(
+                                    onClick = { onRemove(index) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.DeleteOutline,
+                                        contentDescription = "Убрать " + track.title + " из очереди",
+                                        tint = colors.muted
+                                    )
+                                }
+                            }
                         }
                     )
                 }
