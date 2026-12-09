@@ -51,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun SoundCloudGlitchikTheme(
@@ -106,6 +107,7 @@ private data class SoundCloudScreenState(
 
 class SoundCloudConnectActivity : ComponentActivity() {
     private val screenState = mutableStateOf(SoundCloudScreenState())
+    private val libraryStore by lazy { ProviderLibraryStore(applicationContext) }
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var oauthClient: SoundCloudOAuthClient
     private var gatewayUrl: String = ""
@@ -130,6 +132,13 @@ class SoundCloudConnectActivity : ComponentActivity() {
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
+        val cachedTracks = libraryStore.loadSoundCloudTracks()
+        if (cachedTracks.isNotEmpty()) {
+            screenState.value = screenState.value.copy(
+                tracks = cachedTracks,
+                status = "Показан сохранённый список: ${cachedTracks.size} треков. Проверяю синхронизацию…"
+            )
+        }
         setContent {
             SoundCloudGlitchikTheme(selectedPreset) {
                 SoundCloudLibraryScreen(
@@ -277,7 +286,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
                         status = if (account == null) "SoundCloud пока не подключён."
                         else "Подключён аккаунт " + account.username + "."
                     )
-                    if (account != null && screenState.value.tracks.isEmpty()) loadLikedTracks()
+                    if (account != null) loadLikedTracks()
                 }
                 .onFailure { error ->
                     screenState.value = screenState.value.copy(
@@ -300,10 +309,17 @@ class SoundCloudConnectActivity : ComponentActivity() {
                     }
                 }
             }.onSuccess { tracks ->
+                val cacheSaved = runCatching {
+                    withContext(Dispatchers.IO) { libraryStore.saveSoundCloudTracks(tracks) }
+                }.isSuccess
                 screenState.value = screenState.value.copy(
                     busy = false,
                     tracks = tracks,
-                    status = "Загружено " + tracks.size + " треков из понравившихся."
+                    status = if (cacheSaved) {
+                        "Синхронизировано ${tracks.size} треков SoundCloud. Список сохранён на устройстве."
+                    } else {
+                        "Получено ${tracks.size} треков SoundCloud, но локальный кэш не удалось обновить."
+                    }
                 )
             }.onFailure { error ->
                 screenState.value = screenState.value.copy(
@@ -427,13 +443,15 @@ class SoundCloudConnectActivity : ComponentActivity() {
             screenState.value = screenState.value.copy(busy = true, status = "Отключаю SoundCloud…")
             runCatching { oauthClient.disconnect() }
                 .onSuccess {
+                    libraryStore.clearSoundCloudTracks()
                     screenState.value = SoundCloudScreenState(
-                        status = "SoundCloud отключён; локальные токены удалены. Локальные аудиофайлы не затронуты."
+                        status = "SoundCloud отключён; локальные токены и кэш библиотеки удалены. Локальные аудиофайлы не затронуты."
                     )
                 }
                 .onFailure { error ->
+                    libraryStore.clearSoundCloudTracks()
                     screenState.value = SoundCloudScreenState(
-                        status = "Локальные токены удалены, но серверный отзыв доступа не подтверждён: " +
+                        status = "Локальные токены удалены, но серверный отзыв доступа не подтверждён: "
                             (error.message ?: "ошибка gateway")
                     )
                 }
