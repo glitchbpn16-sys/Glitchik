@@ -31,6 +31,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,6 +98,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1643,15 +1645,32 @@ private fun GlitchikTheme(
         large = RoundedCornerShape(radius * 1.15f),
         extraLarge = RoundedCornerShape(radius * 1.3f)
     )
-    val scheme = darkColorScheme(
-        primary = colors.primary,
-        onPrimary = colors.onPrimary,
-        secondary = colors.secondary,
-        background = colors.backgroundBottom,
-        surface = colors.surfaceStrong,
-        onSurface = colors.text,
-        onSurfaceVariant = colors.muted
-    )
+    val lightSurface = isLightSurface(colors.backgroundBottom.value.toLong())
+    val scheme = if (lightSurface) {
+        lightColorScheme(
+            primary = colors.primary,
+            onPrimary = colors.onPrimary,
+            secondary = colors.secondary,
+            background = colors.backgroundBottom,
+            surface = colors.surfaceStrong,
+            onSurface = colors.text,
+            onSurfaceVariant = colors.muted,
+            outline = colors.border,
+            surfaceVariant = colors.surface
+        )
+    } else {
+        darkColorScheme(
+            primary = colors.primary,
+            onPrimary = colors.onPrimary,
+            secondary = colors.secondary,
+            background = colors.backgroundBottom,
+            surface = colors.surfaceStrong,
+            onSurface = colors.text,
+            onSurfaceVariant = colors.muted,
+            outline = colors.border,
+            surfaceVariant = colors.surface
+        )
+    }
     if (expressive) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
@@ -1660,11 +1679,7 @@ private fun GlitchikTheme(
             content = content
         )
     } else {
-        MaterialTheme(
-            colorScheme = scheme,
-            shapes = componentShapes,
-            content = content
-        )
+        MaterialTheme(colorScheme = scheme, shapes = componentShapes, content = content)
     }
 }
 
