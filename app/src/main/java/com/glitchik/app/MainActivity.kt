@@ -144,6 +144,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
@@ -932,6 +933,7 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
         }
     }
 
+    @OptIn(UnstableApi::class)
     private fun connectController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -3385,6 +3387,7 @@ private fun QueueScreen(
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun SettingsScreen(
     modifier: Modifier,
