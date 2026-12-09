@@ -681,11 +681,16 @@ class MainActivity : ComponentActivity() {
             } else null
 
             val youtubeTask = if (CatalogSource.YOUTUBE in selectedSources) {
+                val configuredApiKey = youtubeApiKeyState.value.trim()
                 async {
-                    captureCatalogSource(CatalogSource.YOUTUBE, "YouTube Music search недоступен.") {
-                        val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
-                        val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
-                        tracks + videos
+                    captureCatalogSource(CatalogSource.YOUTUBE, "YouTube search недоступен.") {
+                        if (configuredApiKey.isNotBlank()) {
+                            YouTubeDataApi().searchVideos(normalizedQuery, configuredApiKey)
+                        } else {
+                            val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
+                            val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
+                            tracks + videos
+                        }
                     }
                 }
             } else null
@@ -756,11 +761,9 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
                 }
             }
             CatalogSource.YOUTUBE -> {
-                if (item.kind == CatalogItemKind.VIDEO) {
-                    openProviderLink(item.permalinkUrl)
-                } else {
-                    playExtractedCatalogItem(item)
-                }
+                // YouTube metadata results are opened in the official YouTube player.
+                // The app does not extract audio streams from YouTube pages.
+                openProviderLink(item.permalinkUrl)
             }
             CatalogSource.SOUNDCLOUD -> playExtractedCatalogItem(item)
         }
@@ -3096,7 +3099,7 @@ private fun CatalogResultCard(
                     Text(
                         when (item.source) {
                             CatalogSource.SPOTIFY -> "Играть в Spotify"
-                            CatalogSource.YOUTUBE -> if (item.kind == CatalogItemKind.TRACK) "Играть" else "Смотреть"
+                            CatalogSource.YOUTUBE -> "Открыть YouTube"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
                         },
                         fontSize = 11.sp
