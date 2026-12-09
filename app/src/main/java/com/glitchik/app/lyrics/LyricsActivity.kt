@@ -57,6 +57,7 @@ import androidx.media3.session.SessionToken
 import androidx.lifecycle.lifecycleScope
 import com.google.common.util.concurrent.ListenableFuture
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import com.glitchik.app.player.PlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -111,7 +112,7 @@ class LyricsActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(colorScheme = scheme) {
+            GlitchikMaterialTheme(preset = preset, colorScheme = scheme) {
                 LyricsScreen(
                     controller = controllerState.value,
                     store = store,
