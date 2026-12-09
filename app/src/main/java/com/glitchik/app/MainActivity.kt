@@ -2367,6 +2367,8 @@ private fun PlayerScreen(
     val configuration = LocalConfiguration.current
     val layoutMode = resolvePlayerLayoutMode(configuration.screenWidthDp, configuration.screenHeightDp)
     val position = if (isScrubbing) scrubPosition else positionMs
+    val compactLandscape = layoutMode == PlayerLayoutMode.COMPACT_LANDSCAPE
+    val expandedLandscape = layoutMode == PlayerLayoutMode.EXPANDED_LANDSCAPE
     val upcoming = queue.indices.filter { it > currentIndex }.take(12)
     val soundCloudLink = player?.currentMediaItem
         ?.takeIf { it.mediaId.startsWith("soundcloud:") || it.mediaId.startsWith("extractor:SOUNDCLOUD:") }
@@ -2469,7 +2471,7 @@ private fun PlayerScreen(
                 PlayerProgress(position, durationMs, hasTrack && player != null && durationMs > 0f,
                     isScrubbing, colors, onScrubStart, onScrub, onScrubEnd)
                 PlayerTransport(isPlaying, isShuffle, repeatMode, hasTrack, preset.expressive, colors,
-                    onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = true)
+                    onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = compactLandscape)
                 PlayerActions(hasTrack, onPickAudio, onOpenLyrics)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Далее", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -2539,6 +2541,11 @@ private fun PlayerTransport(
     onTogglePlay: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, compact: Boolean
 ) {
+    val playScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1.04f else 1f,
+        animationSpec = spring<Float>(dampingRatio = 0.78f, stiffness = 520f),
+        label = "player-transport-scale"
+    )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
             Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать",
@@ -2550,7 +2557,9 @@ private fun PlayerTransport(
         Surface(
             shape = if (expressive) RoundedCornerShape(22.dp, 32.dp, 22.dp, 32.dp) else CircleShape,
             color = colors.primary,
-            modifier = Modifier.size(if (compact) 60.dp else 74.dp).clickable(enabled = hasTrack, onClick = onTogglePlay)
+            modifier = Modifier.size(if (compact) 60.dp else 74.dp)
+                .graphicsLayer { scaleX = playScale; scaleY = playScale }
+                .clickable(enabled = hasTrack, onClick = onTogglePlay)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
