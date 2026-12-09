@@ -11,7 +11,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.glitchik.app.history.ListeningHistoryStore
@@ -30,6 +32,7 @@ import org.json.JSONObject
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
+    private var cacheManager: CacheManager? = null
     private var mediaSession: MediaSession? = null
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettings: EqualizerSettingsStore
@@ -67,6 +70,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            sharedPlaybackActive = isPlaying
             persistPlaybackState()
             if (isPlaying) {
                 recordCurrentTrack()
@@ -101,10 +105,24 @@ class PlaybackService : MediaSessionService() {
         equalizerSettings = EqualizerSettingsStore(applicationContext)
         equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
+        val audioOffloadPreferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
+            .setAudioOffloadMode(
+                TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+            )
+            .build()
+
+        val audioCache = CacheManager(applicationContext)
+        cacheManager = audioCache
+        sharedCacheManager = audioCache
+
         val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(audioCache.playbackDataSourceFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setAudioOffloadPreferences(audioOffloadPreferences)
+                    .build()
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
@@ -115,6 +133,7 @@ class PlaybackService : MediaSessionService() {
             }
 
         player = exoPlayer
+        sharedPlaybackActive = exoPlayer.isPlaying
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
         connectEqualizerToSession(exoPlayer.audioSessionId)
@@ -139,6 +158,10 @@ class PlaybackService : MediaSessionService() {
         mediaSession = null
         player?.release()
         player = null
+        sharedPlaybackActive = false
+        cacheManager?.close()
+        if (sharedCacheManager === cacheManager) sharedCacheManager = null
+        cacheManager = null
         super.onDestroy()
     }
 
@@ -256,6 +279,7 @@ class PlaybackService : MediaSessionService() {
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
+        if (item.mediaId.startsWith("extractor:")) return
         val uri = item.localConfiguration?.uri ?: return
         historyStore.record(
             PlayedTrack(
@@ -282,6 +306,8 @@ class PlaybackService : MediaSessionService() {
                     val entry = json.optJSONObject(index) ?: continue
                     val uriText = entry.optString(FIELD_URI).takeIf { it.isNotBlank() } ?: continue
                     val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: continue
+                    // Discard temporary remote stream URLs left by older versions.
+                    if (uri.scheme != "content" && uri.scheme != "file") continue
                     val title = entry.optString(FIELD_TITLE).ifBlank { uri.lastPathSegment ?: "Аудиофайл" }
                     val artist = entry.optString(FIELD_ARTIST).ifBlank { "Локальный файл" }
                     val album = entry.optString(FIELD_ALBUM).takeIf { it.isNotBlank() }
@@ -331,9 +357,10 @@ class PlaybackService : MediaSessionService() {
      */
     private fun persistPlaybackPosition() {
         val activePlayer = player ?: return
+        val currentIsPersistable = activePlayer.currentMediaItem?.let(::isPersistableQueueItem) == true
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, persistedIndexFor(activePlayer))
+            .putLong(KEY_POSITION_MS, if (currentIsPersistable) activePlayer.currentPosition.coerceAtLeast(0L) else 0L)
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
             .apply()
@@ -346,9 +373,8 @@ class PlaybackService : MediaSessionService() {
 
         for (index in 0 until activePlayer.mediaItemCount) {
             val item = activePlayer.getMediaItemAt(index)
-            // SoundCloud stream URLs are short-lived. Never persist them as a
-            // local/offline queue; the catalog item can be searched again later.
-            if (item.mediaId.startsWith("soundcloud:")) continue
+            // Provider streams expire; only durable local URIs belong in saved state.
+            if (!isPersistableQueueItem(item)) continue
             val uri = item.localConfiguration?.uri ?: continue
             queue.put(
                 JSONObject()
@@ -360,10 +386,11 @@ class PlaybackService : MediaSessionService() {
             )
         }
 
+        val currentIsPersistable = activePlayer.currentMediaItem?.let(::isPersistableQueueItem) == true
         val editor = preferences.edit()
             .putString(KEY_QUEUE, queue.toString())
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, persistedIndexFor(activePlayer))
+            .putLong(KEY_POSITION_MS, if (currentIsPersistable) activePlayer.currentPosition.coerceAtLeast(0L) else 0L)
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
 
@@ -373,7 +400,34 @@ class PlaybackService : MediaSessionService() {
         editor.apply()
     }
 
-    private companion object {
+    private fun isPersistableQueueItem(item: MediaItem): Boolean {
+        if (item.mediaId.startsWith("extractor:") || item.mediaId.startsWith("soundcloud:")) return false
+        val uri = item.localConfiguration?.uri ?: return false
+        return uri.scheme == "content" || uri.scheme == "file"
+    }
+
+    /** Map the live mixed queue index to the filtered local-only queue. */
+    private fun persistedIndexFor(activePlayer: ExoPlayer): Int {
+        val currentIndex = activePlayer.currentMediaItemIndex.coerceAtLeast(0)
+        var retainedBefore = 0
+        var firstRetainedAfter: Int? = null
+
+        for (index in 0 until activePlayer.mediaItemCount) {
+            if (!isPersistableQueueItem(activePlayer.getMediaItemAt(index))) continue
+            if (index < currentIndex) retainedBefore++
+            else if (index > currentIndex && firstRetainedAfter == null) {
+                firstRetainedAfter = retainedBefore
+            }
+        }
+
+        return if (activePlayer.currentMediaItem?.let(::isPersistableQueueItem) == true) {
+            retainedBefore
+        } else {
+            firstRetainedAfter ?: (retainedBefore - 1).coerceAtLeast(0)
+        }
+    }
+
+    companion object {
         const val PREFERENCES_NAME = "glitchik_playback_state"
         const val KEY_QUEUE = "queue_json"
         const val KEY_CURRENT_INDEX = "current_index"
@@ -388,5 +442,30 @@ class PlaybackService : MediaSessionService() {
         const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 15_000L
         const val MAX_EQUALIZER_BANDS = 32
+
+        @Volatile
+        private var sharedCacheManager: CacheManager? = null
+
+        @Volatile
+        private var sharedPlaybackActive: Boolean = false
+
+        fun isPlaybackActive(): Boolean = sharedPlaybackActive
+
+        /**
+         * Clears only the bounded streaming cache. Call from a worker thread.
+         * The action is rejected while playback is active to avoid disrupting reads.
+         */
+        fun clearCache(): Long? {
+            check(!sharedPlaybackActive) { "Поставь воспроизведение на паузу перед очисткой кэша." }
+            return sharedCacheManager?.clearCache()
+        }
+
+        /** True only when the complete HTTPS resource is present in the bounded disk cache. */
+        fun isUriCached(uri: Uri): Boolean =
+            sharedCacheManager?.isFullyCached(uri) == true
+
+        fun cacheSnapshot(): CacheManager.CacheSnapshot? =
+            sharedCacheManager?.snapshot()
     }
+
 }

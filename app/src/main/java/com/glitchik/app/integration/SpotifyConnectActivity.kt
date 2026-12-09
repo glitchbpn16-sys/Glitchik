@@ -3,6 +3,7 @@ package com.glitchik.app.integration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,23 +33,70 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.glitchik.app.DesignVisualPreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+@androidx.compose.runtime.Composable
+private fun SpotifyGlitchikTheme(
+    preset: DesignVisualPreset,
+    content: @androidx.compose.runtime.Composable () -> Unit
+) {
+    val colors = preset.colors
+    val background = Color(colors.backgroundTop)
+    val foreground = Color(colors.text)
+    val scheme = if (background.luminance() > 0.5f) {
+        lightColorScheme(
+            primary = Color(colors.primary),
+            onPrimary = Color(colors.onPrimary),
+            secondary = Color(colors.secondary),
+            background = background,
+            surface = Color(colors.surfaceStrong),
+            surfaceVariant = Color(colors.surface),
+            onSurface = foreground,
+            onSurfaceVariant = Color(colors.muted),
+            outline = Color(colors.border)
+        )
+    } else {
+        darkColorScheme(
+            primary = Color(colors.primary),
+            onPrimary = Color(colors.onPrimary),
+            secondary = Color(colors.secondary),
+            background = background,
+            surface = Color(colors.surfaceStrong),
+            surfaceVariant = Color(colors.surface),
+            onSurface = foreground,
+            onSurfaceVariant = Color(colors.muted),
+            outline = Color(colors.border)
+        )
+    }
+    val radius = preset.radiusDp.dp
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(radius * 0.35f),
+        small = RoundedCornerShape(radius * 0.55f),
+        medium = RoundedCornerShape(radius),
+        large = RoundedCornerShape(radius * 1.15f),
+        extraLarge = RoundedCornerShape(radius * 1.3f)
+    )
+    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+}
+
 /**
  * Native Spotify account connection and saved-library metadata screen.
  *
  * This Activity deliberately contains no WebView and no fake playback controls.
  * Search results are rendered in Glitchik's native Search tab. Spotify catalog
- * metadata is not an audio stream; native playback is only possible when a
- * matching local file exists.
+ * metadata is not an audio stream. Track selection and transport commands are
+ * sent to an active official Spotify Connect device; Spotify renders the audio.
  */
 class SpotifyConnectActivity : ComponentActivity() {
     private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -60,8 +111,12 @@ class SpotifyConnectActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val savedPresetName = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
+            .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
+        val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
+            ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
         setContent {
-            MaterialTheme {
+            SpotifyGlitchikTheme(selectedPreset) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -136,6 +191,32 @@ class SpotifyConnectActivity : ComponentActivity() {
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("previous") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Назад") }
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("pause") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Пауза") }
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("resume") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Play") }
+                                OutlinedButton(
+                                    onClick = { runPlaybackCommand("next") },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Далее") }
+                            }
                         }
 
                         Spacer(Modifier.height(12.dp))
@@ -169,7 +250,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Spotify Web API возвращает названия, исполнителей, альбомы и обложки, но не аудиофайлы. Поиск Spotify доступен в общей вкладке «Поиск». Глитчик воспроизведёт совпадающий локальный файл, если он есть; защищённый поток Spotify не выдаётся в Media3.",
+                            "Spotify Web API возвращает метаданные, а не аудиофайлы. Выбор композиции и команды паузы/переключения отправляются на активное устройство Spotify Connect; звук воспроизводит Spotify, а не Media3.",
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -191,7 +272,9 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ) {
                             items(savedTracks, key = { it.id }) { track ->
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                                        playSavedTrack(track)
+                                    },
                                     shape = RoundedCornerShape(15.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
@@ -266,6 +349,46 @@ class SpotifyConnectActivity : ComponentActivity() {
                     status = error.message?.takeIf { it.isNotBlank() }
                         ?: "Не удалось подключить Spotify. Попробуй ещё раз."
                 }
+            busy = false
+        }
+    }
+
+    private fun playSavedTrack(track: SpotifySavedTrack) {
+        screenScope.launch {
+            busy = true
+            status = "Запускаю «${track.title}» на активном Spotify Connect-устройстве…"
+            runCatching { oauthClient.playTrack("spotify:track:${track.id}") }
+                .onSuccess {
+                    status = "Команда отправлена: ${track.title} · ${track.artists}"
+                }
+                .onFailure { error ->
+                    status = error.message ?: "Не удалось запустить композицию Spotify."
+                }
+            busy = false
+        }
+    }
+
+    private fun runPlaybackCommand(action: String) {
+        screenScope.launch {
+            busy = true
+            status = when (action) {
+                "previous" -> "Переключаю на предыдущую композицию…"
+                "pause" -> "Ставлю Spotify на паузу…"
+                "resume" -> "Возобновляю Spotify…"
+                else -> "Переключаю на следующую композицию…"
+            }
+            runCatching {
+                when (action) {
+                    "previous" -> oauthClient.skipToPrevious()
+                    "pause" -> oauthClient.pausePlayback()
+                    "resume" -> oauthClient.resumePlayback()
+                    else -> oauthClient.skipToNext()
+                }
+            }.onSuccess {
+                status = "Команда Spotify выполнена."
+            }.onFailure { error ->
+                status = error.message ?: "Не удалось выполнить команду Spotify."
+            }
             busy = false
         }
     }

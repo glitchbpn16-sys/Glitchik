@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Credential ciphertext cannot be restored without the original Android Keystore key. -->
+    <exclude domain="sharedpref" path="glitchik_secure_values.xml" />
+    <exclude domain="sharedpref" path="glitchik_ai_secure_config.xml" />
+    <exclude domain="sharedpref" path="soundcloud_secure_tokens.xml" />
+    <exclude domain="sharedpref" path="spotify_tokens.xml" />
+    <exclude domain="sharedpref" path="glitchik_oauth_vault.xml" />
+    <!-- Legacy file may contain an old plaintext YouTube API key. New UI settings are separate. -->
+    <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+</full-backup-content>

@@ -1,3 +1,51 @@
+## 0.26.0
+- Added a generic Android Keystore-backed AES/GCM store for user API credentials and migrated the legacy YouTube API key out of plaintext preferences.
+- Split non-secret UI preferences from legacy preference storage; excluded encrypted AI/OAuth credential stores and the legacy file from cloud backup and device transfer.
+- Hid the YouTube API key field by default in Settings.
+- Added an in-app downloads screen backed by Android DownloadManager.
+- The manager filters only Glitchik-tagged requests, displays progress/status and opens completed files.
+- Cancellation is available only for pending, running or paused tasks; completed downloads are intentionally preserved.
+- Tagged SoundCloud-authorized downloads consistently so they appear beside direct-file downloads.
+
+## 0.25.0
+- Added a cache-management screen showing bounded Media3 streaming-cache usage and resource count.
+- Added explicit cache clearing with confirmation; downloaded user files, playlists, history and local library are not touched.
+- Cache clearing is blocked while playback is active and runs off the main thread.
+- Added the cache screen to Settings and corrected the visible design catalogue count to 73.
+
+## 0.24.0
+- Expanded the active design selector from 22 to 73 independent visual presets; retained the 22 current presets and restored 51 distinct palettes from the earlier theme catalogue.
+- Added user-imported, per-track LRC lyrics with position-synchronized highlighting, auto-scroll and tap-to-seek.
+- Added Android Network Security Config: cleartext is disabled globally and enabled only for localhost / 127.0.0.1 local model servers.
+- Restricted app-level local HTTP endpoint policy to the same loopback hosts.
+- Fixed missing Compose setContent import in the SoundCloud library activity.
+- Added unit tests for LRC parsing and theme catalogue integrity.
+
+## 0.23.0
+- Added an in-app AI Hub for OpenRouter, OpenAI-compatible providers, Anthropic, Gemini and local Ollama/LM Studio endpoints.
+- Added multi-turn chat with bounded history and explicit API connection test.
+- Encrypted provider configuration and API keys using AES/GCM with an Android Keystore key.
+- Required HTTPS for remote AI endpoints; HTTP is limited to loopback addresses.
+- Added endpoint policy unit tests and made Android CI run `:app:testDebugUnitTest` before building the APK.
+- Fixed Android 17 / API 37 SDK package installation in GitHub Actions.
+
+## 0.22.0
+- Integrated 22 design presets and per-theme component corner radii; removed the old mascot renderer.
+- Added portable 22-theme design tokens in JSON.
+- Routed configured SoundCloud gateway for public search and official HLS stream resolution.
+- Added SoundCloud OAuth 2.1 + PKCE, encrypted Android Keystore tokens, paginated personal liked tracks and custom-scheme callback.
+- Added in-app SoundCloud Media3 playback and official creator-authorized downloads checked by `downloadable=true` and `download_url`.
+- Added Spotify Connect pause, resume, previous, next and tap-to-play saved tracks.
+- Kept expiring provider streams out of local playback queue, library and playlists.
+- Updated integration and third-party licensing documentation.
+
+- Integrated 22 theme presets and per-theme component corner radii; no mascot renderer is included.
+- Added the 22-theme design tokens as a portable JSON file.
+- Wired configured SoundCloud API gateway into public catalogue search and playable HLS stream resolution.
+- Added Spotify Connect pause, resume, previous, next and tap-to-play saved tracks.
+- Kept expiring provider streams out of the persisted local queue, listening library and local playlists.
+- Updated integration and third-party license documentation.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.
