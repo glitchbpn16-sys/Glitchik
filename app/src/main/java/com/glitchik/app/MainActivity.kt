@@ -699,11 +699,10 @@ class MainActivity : ComponentActivity() {
                 val configuredGateway = soundCloudGatewayUrlState.value.trim()
                 async {
                     captureCatalogSource(CatalogSource.SOUNDCLOUD, "SoundCloud search недоступен.") {
-                        if (configuredGateway.isNotBlank()) {
-                            SoundCloudGatewayApi(configuredGateway).searchTracks(normalizedQuery)
-                        } else {
-                            NewPipeExtractorClient.searchSoundCloud(normalizedQuery)
+                        require(configuredGateway.isNotBlank()) {
+                            "Сначала настрой SoundCloud HTTPS gateway в разделе «Подключения»."
                         }
+                        SoundCloudGatewayApi(configuredGateway).searchTracks(normalizedQuery)
                     }
                 }
             } else null
@@ -765,65 +764,53 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
                 // The app does not extract audio streams from YouTube pages.
                 openProviderLink(item.permalinkUrl)
             }
-            CatalogSource.SOUNDCLOUD -> playExtractedCatalogItem(item)
+            CatalogSource.SOUNDCLOUD -> playSoundCloudItem(item)
         }
     }
 
-    private fun playExtractedCatalogItem(item: OnlineCatalogItem) {
+    private fun playSoundCloudItem(item: OnlineCatalogItem) {
         val controller = controllerState.value
         if (controller == null) {
             Toast.makeText(this, "Плеер ещё подключается. Повтори нажатие через секунду.", Toast.LENGTH_SHORT).show()
             return
         }
+        val configuredGateway = soundCloudGatewayUrlState.value.trim()
+        if (configuredGateway.isBlank()) {
+            Toast.makeText(
+                this,
+                "Для воспроизведения SoundCloud сначала настрой HTTPS gateway в разделе «Подключения».",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
 
         onlineScope.launch {
             runCatching {
-                val configuredGateway = soundCloudGatewayUrlState.value.trim()
-                if (item.source == CatalogSource.SOUNDCLOUD && configuredGateway.isNotBlank()) {
-                    val resolved = SoundCloudGatewayApi(configuredGateway).resolveStream(item.id)
-                    listOf(
-                        ExtractedAudioStream(
-                            url = resolved.url,
-                            mimeType = resolved.mimeType,
-                            format = "HLS",
-                            bitrate = 0,
-                            deliveryMethod = "HLS"
-                        )
-                    )
-                } else {
-                    NewPipeExtractorClient.resolveAudioStreams(item.permalinkUrl)
-                }
+                SoundCloudGatewayApi(configuredGateway).resolveStream(item.id)
+            }.onSuccess { stream ->
+                val track = TrackEntry(
+                    uri = Uri.parse(stream.url),
+                    title = item.title,
+                    artist = item.creator + " · SoundCloud",
+                    album = item.permalinkUrl,
+                    artworkUri = item.artworkUrl?.let(Uri::parse),
+                    sourceId = "soundcloud:" + item.id,
+                    playbackMimeType = stream.mimeType
+                )
+                queueState.value = listOf(track)
+                controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                controller.prepare()
+                controller.play()
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Не удалось получить разрешённый SoundCloud-поток.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
-                .onSuccess { streams ->
-                    val selectedStream = streams.firstOrNull()
-                    if (selectedStream == null) {
-                        Toast.makeText(this@MainActivity, "Источник не предоставил доступный аудиопоток.", Toast.LENGTH_LONG).show()
-                        return@onSuccess
-                    }
-
-                    val track = TrackEntry(
-                        uri = Uri.parse(selectedStream.url),
-                        title = item.title,
-                        artist = "${item.creator} · ${item.source.label}",
-                        album = item.permalinkUrl,
-                        artworkUri = item.artworkUrl?.let(Uri::parse),
-                        sourceId = "extractor:${item.source.name}:${item.id}",
-                        playbackMimeType = selectedStream.mimeType
-                    )
-                    queueState.value = listOf(track)
-                    controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
-                    controller.prepare()
-                    controller.play()
-                }
-                .onFailure { error ->
-                    Toast.makeText(
-                        this@MainActivity,
-                        error.message ?: "Не удалось получить поток из источника.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
         }
     }
+
     private fun openProviderLink(rawUrl: String) {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
         val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
