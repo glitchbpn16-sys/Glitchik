@@ -64,10 +64,9 @@ class YouTubeDataApi {
                 .appendQueryParameter("videoCategoryId", "10")
                 .appendQueryParameter("maxResults", "20")
                 .appendQueryParameter("q", query.trim())
-                .appendQueryParameter("key", apiKey.trim())
                 .build()
 
-            val json = getJson(uri.toString())
+            val json = getJson(uri.toString(), headers = mapOf("x-goog-api-key" to apiKey.trim()))
             val items = json.optJSONArray("items") ?: return@withContext emptyList()
             buildList {
                 for (index in 0 until items.length()) {
@@ -170,13 +169,19 @@ class SoundCloudGatewayApi(baseUrl: String) {
     }
 }
 
-private fun getJson(rawUrl: String): JSONObject {
+private fun getJson(
+    rawUrl: String,
+    headers: Map<String, String> = emptyMap()
+): JSONObject {
     val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 15_000
         readTimeout = 20_000
         setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Glitchik-Android/0.20")
+        setRequestProperty("User-Agent", "Glitchik-Android/0.27")
+        headers.forEach { (name, value) ->
+            if (value.isNotBlank()) setRequestProperty(name, value)
+        }
     }
     try {
         val status = connection.responseCode
