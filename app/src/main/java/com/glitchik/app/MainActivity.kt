@@ -2134,6 +2134,8 @@ private fun LibraryScreen(
     var librarySection by rememberSaveable { mutableStateOf(LibrarySection.TRACKS) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
+    var pendingDeletePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmClearHistory by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2226,7 +2228,7 @@ private fun LibraryScreen(
                                 IconButton(onClick = { onAddQueueToPlaylist(playlist.id) }, enabled = queueCount > 0) {
                                     Icon(Icons.Filled.Add, contentDescription = "Добавить очередь в " + playlist.name, tint = colors.text)
                                 }
-                                IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
+                                IconButton(onClick = { pendingDeletePlaylistId = playlist.id }) {
                                     Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить " + playlist.name, tint = colors.muted)
                                 }
                             }
@@ -2240,7 +2242,7 @@ private fun LibraryScreen(
                     Text("Недавно прослушано", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("${listeningHistory.size} записей · только на этом устройстве", color = colors.muted, fontSize = 11.sp)
                 }
-                IconButton(onClick = onClearHistory, enabled = listeningHistory.isNotEmpty()) {
+                IconButton(onClick = { confirmClearHistory = true }, enabled = listeningHistory.isNotEmpty()) {
                     Icon(Icons.Filled.DeleteOutline, contentDescription = "Очистить историю", tint = if (listeningHistory.isNotEmpty()) colors.primary else colors.muted)
                 }
             }
@@ -2354,6 +2356,52 @@ private fun LibraryScreen(
                 TextButton(onClick = { showCreateDialog = false }) { Text("Отмена") }
             }
         )
+    val pendingPlaylist = playlists.firstOrNull { it.id == pendingDeletePlaylistId }
+    if (pendingDeletePlaylistId != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeletePlaylistId = null },
+            title = { Text("Удалить плейлист?") },
+            text = {
+                Text(
+                    "Плейлист «" + (pendingPlaylist?.name ?: "без названия") +
+                        "» будет удалён из локальной медиатеки. Файлы и музыка на устройстве не затрагиваются.",
+                    color = colors.muted
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeletePlaylistId?.let(onDeletePlaylist)
+                        pendingDeletePlaylistId = null
+                    }
+                ) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletePlaylistId = null }) { Text("Отмена") }
+            }
+        )
+    }
+    if (confirmClearHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHistory = false },
+            title = { Text("Очистить историю?") },
+            text = {
+                Text("Будут удалены только записи истории прослушивания. Музыкальные файлы, плейлисты и очередь останутся без изменений.",
+                    color = colors.muted)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onClearHistory()
+                        confirmClearHistory = false
+                    }
+                ) { Text("Очистить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearHistory = false }) { Text("Отмена") }
+            }
+        )
+    }
     }
 }
 
@@ -3129,6 +3177,7 @@ private fun QueueScreen(
     onClear: () -> Unit,
     title: String = "Очередь"
 ) {
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -3136,7 +3185,7 @@ private fun QueueScreen(
                 Text("${queue.size} ${trackWord(queue.size)}", color = colors.muted, fontSize = 12.sp)
             }
             IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Добавить", tint = colors.text) }
-            IconButton(onClick = onClear, enabled = queue.isNotEmpty()) { Icon(Icons.Filled.DeleteOutline, contentDescription = "Очистить очередь", tint = colors.primary) }
+            IconButton(onClick = { confirmClear = true }, enabled = queue.isNotEmpty()) { Icon(Icons.Filled.DeleteOutline, contentDescription = "Очистить очередь", tint = colors.primary) }
         }
         Spacer(Modifier.height(10.dp))
         if (queue.isEmpty()) {
@@ -3177,6 +3226,27 @@ private fun QueueScreen(
                 }
             }
         }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Очистить очередь?") },
+            text = {
+                Text("Все элементы будут удалены из текущей очереди. Сами музыкальные файлы и сохранённые плейлисты не изменятся.",
+                    color = colors.muted)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onClear()
+                        confirmClear = false
+                    }
+                ) { Text("Очистить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Отмена") }
+            }
+        )
     }
 }
 
