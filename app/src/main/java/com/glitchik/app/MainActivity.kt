@@ -2147,15 +2147,11 @@ private fun LibraryScreen(
                 LibrarySection.PLAYLISTS to "Плейлисты",
                 LibrarySection.HISTORY to "История"
             ).forEach { (section, label) ->
-                Button(
+                FilterChip(
+                    selected = librarySection == section,
                     onClick = { librarySection = section },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 9.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (librarySection == section) colors.primary else colors.surfaceStrong,
-                        contentColor = if (librarySection == section) colors.onPrimary else colors.text
-                    )
-                ) { Text(label, maxLines = 1, fontSize = 12.sp) }
+                    label = { Text(label, maxLines = 1, fontSize = 12.sp) }
+                )
             }
         }
         Spacer(Modifier.height(10.dp))
