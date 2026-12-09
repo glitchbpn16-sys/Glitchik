@@ -2439,7 +2439,7 @@ private fun PlayerScreen(
                         color = colors.muted, fontSize = 12.sp)
                 }
             } else {
-                items(upcoming, key = { queue[it].uri.toString() }) { index ->
+                items(upcoming, key = { index -> "$index:${queue[index].uri}" }) { index ->
                     TrackRow(queue[index], index, false, colors, onClick = { onQueueItemSelected(index) })
                 }
             }
@@ -2488,7 +2488,7 @@ private fun PlayerScreen(
                         color = colors.muted, fontSize = 11.sp)
                 } else {
                     LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        items(upcoming, key = { queue[it].uri.toString() }) { index ->
+                        items(upcoming, key = { index -> "$index:${queue[index].uri}" }) { index ->
                             TrackRow(queue[index], index, false, colors, onClick = { onQueueItemSelected(index) })
                         }
                     }
