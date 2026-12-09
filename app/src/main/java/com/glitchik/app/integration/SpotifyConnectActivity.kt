@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -87,7 +88,7 @@ private fun SpotifyGlitchikTheme(
         large = RoundedCornerShape(radius * 1.15f),
         extraLarge = RoundedCornerShape(radius * 1.3f)
     )
-    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+    GlitchikMaterialTheme(preset = preset, colorScheme = scheme, shapes = shapes, content = content)
 }
 
 /**
