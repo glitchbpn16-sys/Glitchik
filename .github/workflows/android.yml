@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep push and pull_request validation independent; they must not cancel one another.
+  group: android-apk-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -118,7 +119,7 @@ jobs:
   emulator-smoke:
     name: Android emulator smoke test and screenshots
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
