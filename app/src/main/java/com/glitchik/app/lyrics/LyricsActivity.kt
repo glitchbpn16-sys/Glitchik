@@ -140,7 +140,7 @@ class LyricsActivity : ComponentActivity() {
         super.onStop()
     }
 
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     private fun connectController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
