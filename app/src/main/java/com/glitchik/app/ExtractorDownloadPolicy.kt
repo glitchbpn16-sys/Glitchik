@@ -18,4 +18,4 @@ internal data class ExtractedAudioStream(
  * Public Domain Dedication. A default/no-licence value is intentionally denied.
  */
 internal fun peerTubeDownloadAllowed(downloadEnabled: Boolean, licenceId: Int): Boolean =
-    downloadEnabled && licenceId in 1..7
+    downloadEnabled && licenceId in setOf(1, 2, 4, 5, 7)
