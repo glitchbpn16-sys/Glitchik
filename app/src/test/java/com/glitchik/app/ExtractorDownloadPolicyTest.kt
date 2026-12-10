@@ -14,14 +14,14 @@ class ExtractorDownloadPolicyTest {
 
     @Test
     fun peerTubeDownloadAcceptsOnlyItsStandardCreativeCommonsAndPublicDomainLicences() {
-        for (licenceId in 1..7) {
+        for (licenceId in listOf(1, 2, 4, 5, 7)) {
             assertTrue(peerTubeDownloadAllowed(downloadEnabled = true, licenceId = licenceId))
         }
     }
 
     @Test
     fun peerTubeDownloadRejectsMissingAllRightsReservedAndUnknownLicences() {
-        val rejectedLicences = listOf(-1, 0, 8, 99)
+        val rejectedLicences = listOf(-1, 0, 3, 6, 8, 99)
         for (licenceId in rejectedLicences) {
             assertFalse(peerTubeDownloadAllowed(downloadEnabled = true, licenceId = licenceId))
         }
