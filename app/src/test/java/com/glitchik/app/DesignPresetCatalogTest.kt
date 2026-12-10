@@ -6,10 +6,10 @@ import org.junit.Test
 
 class DesignPresetCatalogTest {
     @Test
-    fun keepsAtLeastSeventyIndependentPresets() {
+    fun keepsCuratedIndependentPresetsAfterRemovingCyberpunkVariants() {
         assertTrue(
-            "Expected the full multi-style catalogue, found ${DesignVisualPreset.entries.size}",
-            DesignVisualPreset.entries.size >= 70
+            "Expected the curated multi-style catalogue, found ${DesignVisualPreset.entries.size}",
+            DesignVisualPreset.entries.size >= 65
         )
     }
 
