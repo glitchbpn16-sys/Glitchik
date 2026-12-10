@@ -1041,8 +1041,7 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
             "wav" to "audio/wav",
             "flac" to "audio/flac",
             "ogg" to "audio/ogg",
-            "opus" to "audio/opus",
-            "webm" to "audio/webm"
+            "opus" to "audio/opus"
         )
         val videoMimeTypes = mapOf(
             "mp4" to "video/mp4",
@@ -3398,7 +3397,7 @@ private fun CatalogResultCard(
                 } ?: Spacer(Modifier.weight(1f))
                 if (onDownload != null) {
                     TextButton(onClick = onDownload) {
-                        Text("Скачать CC-аудио")
+                        Text("Проверить загрузку")
                     }
                 }
                 if (item.source != CatalogSource.YOUTUBE_MUSIC && item.source != CatalogSource.YOUTUBE) {
@@ -3414,8 +3413,8 @@ private fun CatalogResultCard(
                     Text(
                         when (item.source) {
                             CatalogSource.SPOTIFY -> "Воспроизвести через Spotify"
-                            CatalogSource.YOUTUBE_MUSIC -> "Открыть YouTube Music"
-                            CatalogSource.YOUTUBE -> "Открыть YouTube"
+                            CatalogSource.YOUTUBE_MUSIC -> "Играть здесь"
+                            CatalogSource.YOUTUBE -> "Играть здесь"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
                             CatalogSource.PEERTUBE,
                             CatalogSource.BANDCAMP,
