@@ -2,6 +2,9 @@ package com.glitchik.app
 
 import kotlin.math.pow
 
+internal fun shouldUseSpotifyNowPlayingShell(preset: DesignVisualPreset, isNowPlaying: Boolean): Boolean =
+    isNowPlaying && preset == DesignVisualPreset.SPOTIFY
+
 internal enum class PlayerLayoutMode {
     PORTRAIT,
     COMPACT_LANDSCAPE,
