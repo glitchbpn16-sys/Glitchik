@@ -67,6 +67,14 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Create source archive
+        run: git archive --format=zip --prefix=Glitchik-source/ HEAD -o Glitchik-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glitchik-source-code
+          path: Glitchik-source.zip
+          if-no-files-found: error
+          retention-days: 14
 
   lint:
     name: Android Lint
