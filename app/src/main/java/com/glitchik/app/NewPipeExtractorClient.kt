@@ -204,10 +204,8 @@ object NewPipeExtractorClient {
         }
     }
 
-    companion object {
-        private const val MAX_PROVIDER_METADATA_BYTES = 2 * 1024 * 1024
-        private val PEERTUBE_AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "webm")
-    }
+    private const val MAX_PROVIDER_METADATA_BYTES = 2 * 1024 * 1024
+    private val PEERTUBE_AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "webm")
 
     private suspend fun search(
         query: String,
