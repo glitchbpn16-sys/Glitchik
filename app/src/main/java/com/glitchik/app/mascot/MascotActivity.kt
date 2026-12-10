@@ -55,6 +55,7 @@ import java.util.concurrent.Executor
  * Bloobby companion, driven by the active Media3 session. All listeners and
  * audio resources are owned by this Activity and released with its lifecycle.
  */
+@UnstableApi
 @OptIn(ExperimentalMaterial3Api::class)
 class MascotActivity : ComponentActivity() {
     private val machine = MascotStateMachine()
