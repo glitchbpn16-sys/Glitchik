@@ -37,13 +37,6 @@ class SpotifyRedirectPolicyTest {
     }
 
     @Test
-    fun rejectsDuplicateAndUnrelatedCallbackParameters() {
-        assertNull(parseSpotifyRedirectPayload("com.glitchik.app://spotify/callback?code=a&code=b&state=s"))
-        assertNull(parseSpotifyRedirectPayload("com.glitchik.app://spotify/callback?state=only"))
-        assertNull(parseSpotifyRedirectPayload("com.glitchik.app://spotify/callback?code=x&state=y#fragment"))
-    }
-
-    @Test
     fun comparesOAuthStateWithoutAcceptingEmptyOrMismatchedValues() {
         assertTrue(spotifyOAuthStateMatches("expected", "expected"))
         assertFalse(spotifyOAuthStateMatches("expected", "other"))

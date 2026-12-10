@@ -38,11 +38,14 @@
             android:name=".YouTubeEmbeddedPlayerActivity"
             android:exported="false" />
 
-        <!-- Deliver Spotify OAuth directly to the singleTask connection screen. -->
         <activity
             android:name=".integration.SpotifyConnectActivity"
-            android:exported="true"
-            android:launchMode="singleTask">
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".integration.SpotifyRedirectActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

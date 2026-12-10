@@ -28,8 +28,7 @@ class ProviderLibraryStore(context: Context) {
             artists = item.optString("artists"),
             album = item.optString("album"),
             spotifyUrl = item.optString("spotifyUrl"),
-            addedAt = item.optString("addedAt").takeIf(String::isNotBlank),
-            artworkUrl = item.optString("artworkUrl").takeIf { it.startsWith("https://") }
+            addedAt = item.optString("addedAt").takeIf(String::isNotBlank)
         )
     }
 
@@ -43,7 +42,6 @@ class ProviderLibraryStore(context: Context) {
                 .put("album", track.album)
                 .put("spotifyUrl", track.spotifyUrl)
                 .put("addedAt", track.addedAt)
-                .put("artworkUrl", track.artworkUrl)
         })
     }
 
