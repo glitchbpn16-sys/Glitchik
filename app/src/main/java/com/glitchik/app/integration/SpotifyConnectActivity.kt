@@ -40,11 +40,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @androidx.compose.runtime.Composable
 private fun SpotifyGlitchikTheme(
@@ -87,7 +89,7 @@ private fun SpotifyGlitchikTheme(
         large = RoundedCornerShape(radius * 1.15f),
         extraLarge = RoundedCornerShape(radius * 1.3f)
     )
-    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+    GlitchikMaterialTheme(preset = preset, colorScheme = scheme, shapes = shapes, content = content)
 }
 
 /**
@@ -101,6 +103,7 @@ private fun SpotifyGlitchikTheme(
 class SpotifyConnectActivity : ComponentActivity() {
     private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val oauthClient by lazy { SpotifyOAuthClient(applicationContext) }
+    private val libraryStore by lazy { ProviderLibraryStore(applicationContext) }
 
     private var account by mutableStateOf<SpotifyAccount?>(null)
     private var savedTracks by mutableStateOf<List<SpotifySavedTrack>>(emptyList())
@@ -115,6 +118,7 @@ class SpotifyConnectActivity : ComponentActivity() {
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
+        savedTracks = libraryStore.loadSpotifyTracks()
         setContent {
             SpotifyGlitchikTheme(selectedPreset) {
                 Surface(
@@ -180,6 +184,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                                                 oauthClient.disconnect()
                                                 account = null
                                                 savedTracks = emptyList()
+                                                libraryStore.clearSpotifyTracks()
                                                 loadedCount = 0
                                                 totalCount = 0
                                                 status = "Spotify отключён."
@@ -318,6 +323,20 @@ class SpotifyConnectActivity : ComponentActivity() {
             }
         }
 
+        if (intent?.action == ACTION_AUTH_CALLBACK) {
+            handleAuthorizationIntent(intent)
+        } else {
+            loadStoredAccount()
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthorizationIntent(intent)
+    }
+
+    private fun loadStoredAccount() {
         screenScope.launch {
             runCatching { oauthClient.getStoredAccount() }
                 .onSuccess { saved ->
@@ -325,8 +344,9 @@ class SpotifyConnectActivity : ComponentActivity() {
                     status = if (saved == null) {
                         "Spotify пока не подключён."
                     } else {
-                        "Подключение сохранено. Каталог и Liked Songs доступны через официальный API."
+                        "Подключение сохранено. Обновляю сохранённую медиатеку через официальный API…"
                     }
+                    if (saved != null) syncSavedTracks()
                 }
                 .onFailure {
                     account = null
@@ -338,18 +358,58 @@ class SpotifyConnectActivity : ComponentActivity() {
     private fun connectSpotify() {
         screenScope.launch {
             busy = true
-            status = "Открой страницу Spotify и подтверди доступ…"
-            runCatching { oauthClient.connect(this@SpotifyConnectActivity) }
-                .onSuccess { connected ->
-                    account = connected
-                    savedTracks = emptyList()
-                    status = "Spotify подключён. Поиск доступен в общей вкладке «Поиск»."
+            status = "Открываю страницу Spotify для подтверждения доступа…"
+            runCatching { oauthClient.beginAuthorization(this@SpotifyConnectActivity) }
+                .onSuccess {
+                    status = "Подтверди доступ в Spotify. После согласия Glitchik откроется автоматически."
                 }
                 .onFailure { error ->
+                    oauthClient.cancelPendingAuthorization()
                     status = error.message?.takeIf { it.isNotBlank() }
-                        ?: "Не удалось подключить Spotify. Попробуй ещё раз."
+                        ?: "Не удалось начать вход Spotify. Проверь Redirect URI в настройках приложения."
                 }
             busy = false
+        }
+    }
+
+    private fun handleAuthorizationIntent(callbackIntent: android.content.Intent?) {
+        if (callbackIntent?.action != ACTION_AUTH_CALLBACK) return
+        val error = callbackIntent.getStringExtra(EXTRA_ERROR).orEmpty()
+        val code = callbackIntent.getStringExtra(EXTRA_CODE).orEmpty()
+        val state = callbackIntent.getStringExtra(EXTRA_STATE).orEmpty()
+        callbackIntent.action = null
+
+        if (error.isNotBlank()) {
+            oauthClient.cancelPendingAuthorization()
+            status = if (error == "access_denied") {
+                "Вход Spotify отменён. Можно повторить подключение."
+            } else {
+                "Spotify вернул ошибку авторизации: " + error
+            }
+            busy = false
+            return
+        }
+        if (code.isBlank() || state.isBlank()) {
+            oauthClient.cancelPendingAuthorization()
+            status = "Spotify вернул неполный ответ авторизации. Повтори вход."
+            busy = false
+            return
+        }
+
+        screenScope.launch {
+            busy = true
+            status = "Проверяю ответ Spotify и завершаю защищённый вход…"
+            runCatching { oauthClient.completeAuthorization(code, state) }
+                .onSuccess { connected ->
+                    account = connected
+                    status = "Spotify подключён: ${connected.displayName}. Синхронизирую Liked Songs…"
+                }
+                .onFailure { failure ->
+                    status = failure.message?.takeIf(String::isNotBlank)
+                        ?: "Не удалось завершить вход Spotify. Проверь зарегистрированный Redirect URI."
+                }
+            busy = false
+            if (account != null) syncSavedTracks()
         }
     }
 
@@ -407,7 +467,14 @@ class SpotifyConnectActivity : ComponentActivity() {
             }
                 .onSuccess { tracks ->
                     savedTracks = tracks
-                    status = "Получены сведения о композициях: ${tracks.size}. Аудиофайлы Spotify не передаются API."
+                    val cacheSaved = runCatching {
+                        withContext(Dispatchers.IO) { libraryStore.saveSpotifyTracks(tracks) }
+                    }.isSuccess
+                    status = if (cacheSaved) {
+                        "Синхронизировано ${tracks.size} треков. Метаданные сохранены локально; аудио Spotify API не передаёт."
+                    } else {
+                        "Получено ${tracks.size} треков, но локальный кэш не удалось обновить."
+                    }
                 }
                 .onFailure { error ->
                     status = error.message?.takeIf { it.isNotBlank() }
@@ -420,5 +487,12 @@ class SpotifyConnectActivity : ComponentActivity() {
     override fun onDestroy() {
         screenScope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_AUTH_CALLBACK = "com.glitchik.app.action.SPOTIFY_AUTH_CALLBACK"
+        const val EXTRA_CODE = "com.glitchik.app.extra.SPOTIFY_CODE"
+        const val EXTRA_STATE = "com.glitchik.app.extra.SPOTIFY_STATE"
+        const val EXTRA_ERROR = "com.glitchik.app.extra.SPOTIFY_ERROR"
     }
 }

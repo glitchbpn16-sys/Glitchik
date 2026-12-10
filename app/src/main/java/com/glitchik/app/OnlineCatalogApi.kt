@@ -11,8 +11,12 @@ import java.net.URL
 
 enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
+    YOUTUBE_MUSIC("YouTube Music"),
     YOUTUBE("YouTube"),
-    SOUNDCLOUD("SoundCloud")
+    SOUNDCLOUD("SoundCloud"),
+    PEERTUBE("PeerTube"),
+    BANDCAMP("Bandcamp"),
+    MEDIA_CCC("media.ccc.de")
 }
 
 enum class CatalogItemKind {
@@ -45,8 +49,12 @@ data class OnlineSearchState(
     val loading: Boolean = false,
     val message: String = "",
     val spotifyMessage: String? = null,
+    val youtubeMusicMessage: String? = null,
     val youtubeMessage: String? = null,
-    val soundCloudMessage: String? = null
+    val soundCloudMessage: String? = null,
+    val peerTubeMessage: String? = null,
+    val bandcampMessage: String? = null,
+    val mediaCccMessage: String? = null
 )
 
 /**
@@ -55,18 +63,29 @@ data class OnlineSearchState(
  */
 class YouTubeDataApi {
     suspend fun searchVideos(query: String, apiKey: String): List<OnlineCatalogItem> =
-        withContext(Dispatchers.IO) {
+        searchVideosForSource(query, apiKey, CatalogSource.YOUTUBE)
+
+    suspend fun searchMusicVideos(query: String, apiKey: String): List<OnlineCatalogItem> =
+        searchVideosForSource(query, apiKey, CatalogSource.YOUTUBE_MUSIC)
+
+    private suspend fun searchVideosForSource(
+        query: String,
+        apiKey: String,
+        source: CatalogSource
+    ): List<OnlineCatalogItem> = withContext(Dispatchers.IO) {
             require(query.isNotBlank()) { "Введи название трека или исполнителя." }
             require(apiKey.isNotBlank()) { "Добавь YouTube Data API key в Настройках." }
 
-            val uri = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
+            val requestBuilder = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
                 .appendQueryParameter("part", "snippet")
                 .appendQueryParameter("type", "video")
                 .appendQueryParameter("videoEmbeddable", "true")
-                .appendQueryParameter("videoCategoryId", "10")
                 .appendQueryParameter("maxResults", "20")
                 .appendQueryParameter("q", query.trim())
-                .build()
+            if (source == CatalogSource.YOUTUBE_MUSIC) {
+                requestBuilder.appendQueryParameter("videoCategoryId", "10")
+            }
+            val uri = requestBuilder.build()
 
             val json = getJson(uri.toString(), headers = mapOf("x-goog-api-key" to apiKey.trim()))
             val items = json.optJSONArray("items") ?: return@withContext emptyList()
@@ -83,7 +102,7 @@ class YouTubeDataApi {
                         ?: thumbnails?.optJSONObject("medium")?.optString("url")
                     add(
                         OnlineCatalogItem(
-                            source = CatalogSource.YOUTUBE,
+                            source = source,
                             kind = CatalogItemKind.VIDEO,
                             id = id,
                             title = title,
@@ -91,7 +110,11 @@ class YouTubeDataApi {
                             artworkUrl = image,
                             permalinkUrl = "https://www.youtube.com/watch?v=$id",
                             playable = false,
-                            attribution = "Видео YouTube · просмотр через официальный плеер"
+                            attribution = if (source == CatalogSource.YOUTUBE_MUSIC) {
+                                "YouTube Music · метаданные YouTube Data API · официальный встроенный плеер"
+                            } else {
+                                "YouTube · метаданные YouTube Data API · официальный встроенный плеер"
+                            }
                         )
                     )
                 }

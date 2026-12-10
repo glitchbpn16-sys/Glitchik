@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -73,7 +74,7 @@ class DownloadsActivity : ComponentActivity() {
         )
 
         setContent {
-            MaterialTheme(colorScheme = scheme) {
+            GlitchikMaterialTheme(preset = preset, colorScheme = scheme) {
                 DownloadsScreen(
                     rows = rows.value, busy = busy.value, status = status.value,
                     confirmId = confirmId.value, onBack = { finish() },

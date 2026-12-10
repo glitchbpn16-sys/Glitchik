@@ -37,4 +37,26 @@ class UiLayoutPolicyTest {
         assertFalse(isLightSurface(0xFF080C16L))
         assertFalse(isLightSurface(0xFF000000L))
     }
+
+    @Test
+    fun spotifyNowPlayingUsesDedicatedShellOnlyForSpotifyPreset() {
+        assertTrue(
+            shouldUseSpotifyNowPlayingShell(
+                DesignVisualPreset.SPOTIFY,
+                isNowPlaying = true
+            )
+        )
+        assertFalse(
+            shouldUseSpotifyNowPlayingShell(
+                DesignVisualPreset.SPOTIFY,
+                isNowPlaying = false
+            )
+        )
+        assertFalse(
+            shouldUseSpotifyNowPlayingShell(
+                DesignVisualPreset.MATERIAL3_EXPRESSIVE,
+                isNowPlaying = true
+            )
+        )
+    }
 }

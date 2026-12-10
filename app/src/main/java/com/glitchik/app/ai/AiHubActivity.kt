@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import kotlinx.coroutines.launch
 
 class AiHubActivity : ComponentActivity() {
@@ -94,7 +95,7 @@ class AiHubActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(colorScheme = scheme) {
+            GlitchikMaterialTheme(preset = preset, colorScheme = scheme) {
                 AiHubScreen(
                     store = AiProviderStore(applicationContext),
                     onBack = { finish() }

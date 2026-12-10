@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep push and pull_request validation independent; they must not cancel one another.
+  group: android-apk-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -65,6 +66,14 @@ jobs:
         with:
           name: Glitchik-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Create source archive
+        run: git archive --format=zip --prefix=Glitchik-source/ HEAD -o Glitchik-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glitchik-source-code
+          path: Glitchik-source.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -110,7 +119,7 @@ jobs:
   emulator-smoke:
     name: Android emulator smoke test and screenshots
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4

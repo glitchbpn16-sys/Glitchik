@@ -44,6 +44,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.common.util.UnstableApi
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import com.glitchik.app.player.CacheManager
 import com.glitchik.app.player.PlaybackService
 import com.google.common.util.concurrent.ListenableFuture
@@ -117,7 +118,7 @@ class CacheManagementActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(colorScheme = scheme) {
+            GlitchikMaterialTheme(preset = preset, colorScheme = scheme) {
                 CacheManagementScreen(
                     snapshot = snapshotState.value,
                     playbackActive = playbackActiveState.value,

@@ -155,6 +155,8 @@ import com.glitchik.app.playlists.StoredPlaylistTrack
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
+import com.glitchik.app.ui.FloatingPlaybackPanel
+import com.glitchik.app.ui.SpotifyNowPlayingScreen
 import com.glitchik.app.ui.design.MetrolistCardItem
 import com.glitchik.app.ui.design.MetrolistCardsGroup
 import com.glitchik.app.ui.design.MetrolistFloatingTopAppBar
@@ -244,7 +246,8 @@ private enum class MiniPlayerPlacement(val title: String, val description: Strin
     TOP("Сверху", "Под шапкой приложения"),
     BOTTOM("Снизу", "Над нижней навигацией"),
     LEFT("Слева", "Узкая боковая панель"),
-    RIGHT("Справа", "Узкая боковая панель")
+    RIGHT("Справа", "Узкая боковая панель"),
+    FLOATING("Плавающий", "Перетаскиваемая панель на любом экране")
 }
 
 private enum class VisualPreset(val designPreset: DesignVisualPreset) {
@@ -252,7 +255,6 @@ private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     MATERIAL3_EXPRESSIVE(DesignVisualPreset.MATERIAL3_EXPRESSIVE),
     NEO_BRUTALISM(DesignVisualPreset.NEO_BRUTALISM),
     SOFT_MINIMAL(DesignVisualPreset.SOFT_MINIMAL),
-    CYBERPUNK(DesignVisualPreset.CYBERPUNK),
     Y2K(DesignVisualPreset.Y2K),
     NEUMORPHISM(DesignVisualPreset.NEUMORPHISM),
     AURORA(DesignVisualPreset.AURORA),
@@ -287,9 +289,7 @@ private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     PIXEL_LAVENDER(DesignVisualPreset.PIXEL_LAVENDER),
     MONO_TYPE(DesignVisualPreset.MONO_TYPE),
     TEAL_MINIMAL(DesignVisualPreset.TEAL_MINIMAL),
-    NEON_CORAL(DesignVisualPreset.NEON_CORAL),
     SQUARE_AMBER(DesignVisualPreset.SQUARE_AMBER),
-    MATRIX_GREEN(DesignVisualPreset.MATRIX_GREEN),
     PORCELAIN_DAY(DesignVisualPreset.PORCELAIN_DAY),
     SAKURA_PAPER(DesignVisualPreset.SAKURA_PAPER),
     CREAM_PAPER(DesignVisualPreset.CREAM_PAPER),
@@ -312,10 +312,7 @@ private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     CRT_PHOSPHOR(DesignVisualPreset.CRT_PHOSPHOR),
     DOS_AMBER(DesignVisualPreset.DOS_AMBER),
     TERMINAL_VIOLET(DesignVisualPreset.TERMINAL_VIOLET),
-    PIXEL_ARCADE(DesignVisualPreset.PIXEL_ARCADE),
-    SYNTHWAVE(DesignVisualPreset.SYNTHWAVE),
     VAPOR_DUSK(DesignVisualPreset.VAPOR_DUSK),
-    ELECTRIC_LIME(DesignVisualPreset.ELECTRIC_LIME),
     RUBY_NIGHT(DesignVisualPreset.RUBY_NIGHT),
     LAVENDER_FOG(DesignVisualPreset.LAVENDER_FOG),
     AURORA_POLAR(DesignVisualPreset.AURORA_POLAR),
@@ -370,6 +367,7 @@ private enum class SettingsSection(val title: String) {
     DOWNLOADS("Загрузки")
 }
 
+@UnstableApi
 class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
@@ -392,7 +390,8 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { refreshEqualizerUiState() }
     }
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
-    private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
+    private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.FLOATING)
+    private val floatingPanelPositionState = mutableStateOf(FloatingPanelPosition(0.86f, 0.76f))
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var libraryScanThread: Thread? = null
@@ -473,7 +472,7 @@ class MainActivity : ComponentActivity() {
             "MUSIC_AXS_CHALK" -> VisualPreset.SOFT_MINIMAL.name
             "MUSIC_AXS_SOLEIL" -> VisualPreset.Y2K.name
             "MUSIC_AXS_BORDO" -> VisualPreset.NEO_BRUTALISM.name
-            "MUSIC_AXS_VOID" -> VisualPreset.CYBERPUNK.name
+            "MUSIC_AXS_VOID" -> VisualPreset.STUDIO_GRAPHITE.name
             else -> savedPreset
         }
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == migratedPreset }
@@ -482,8 +481,12 @@ class MainActivity : ComponentActivity() {
             ?: legacyYoutubeKey.takeIf { it.isNotBlank() }.orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
         miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
-            it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
-        } ?: MiniPlayerPlacement.BOTTOM
+            it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.FLOATING.name)
+        } ?: MiniPlayerPlacement.FLOATING
+        floatingPanelPositionState.value = normalizeFloatingPanelPosition(
+            prefs.getFloat("floating_panel_x", 0.86f),
+            prefs.getFloat("floating_panel_y", 0.76f)
+        )
 
         setContent {
             GlitchikApp(
@@ -497,9 +500,12 @@ class MainActivity : ComponentActivity() {
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
                 visualPreset = visualPresetState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
+                floatingPanelPosition = floatingPanelPositionState.value,
+                onFloatingPanelPositionChange = ::saveFloatingPanelPosition,
                 onVisualPresetChange = ::saveVisualPreset,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
-                onDownloadUrl = ::downloadAuthorizedMedia,
+                onDownloadUrl = { url, wifiOnly -> downloadAuthorizedMedia(url, wifiOnly) },
+                onDownloadCatalogItem = ::downloadCatalogItem,
                 onSaveOnlineSettings = ::saveOnlineSettings,
                 onSearchOnline = ::searchOnline,
                 onPlayCatalogItem = ::playCatalogItem,
@@ -590,6 +596,16 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = placement
         getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
             .edit().putString("mini_player_placement", placement.name).apply()
+    }
+
+    private fun saveFloatingPanelPosition(position: FloatingPanelPosition) {
+        val safePosition = normalizeFloatingPanelPosition(position.xFraction, position.yFraction)
+        floatingPanelPositionState.value = safePosition
+        getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
+            .edit()
+            .putFloat("floating_panel_x", safePosition.xFraction)
+            .putFloat("floating_panel_y", safePosition.yFraction)
+            .apply()
     }
 
     /**
@@ -685,6 +701,22 @@ class MainActivity : ComponentActivity() {
                 }
             } else null
 
+            val youtubeMusicTask = if (CatalogSource.YOUTUBE_MUSIC in selectedSources) {
+                val configuredApiKey = youtubeApiKeyState.value.trim()
+                async {
+                    captureCatalogSource(
+                        CatalogSource.YOUTUBE_MUSIC,
+                        "Поиск YouTube Music недоступен."
+                    ) {
+                        if (configuredApiKey.isNotBlank()) {
+                            YouTubeDataApi().searchMusicVideos(normalizedQuery, configuredApiKey)
+                        } else {
+                            NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
+                        }
+                    }
+                }
+            } else null
+
             val youtubeTask = if (CatalogSource.YOUTUBE in selectedSources) {
                 val configuredApiKey = youtubeApiKeyState.value.trim()
                 async {
@@ -692,9 +724,7 @@ class MainActivity : ComponentActivity() {
                         if (configuredApiKey.isNotBlank()) {
                             YouTubeDataApi().searchVideos(normalizedQuery, configuredApiKey)
                         } else {
-                            val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
-                            val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
-                            tracks + videos
+                            NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(20)
                         }
                     }
                 }
@@ -712,12 +742,40 @@ class MainActivity : ComponentActivity() {
                 }
             } else null
 
+            val peerTubeTask = if (CatalogSource.PEERTUBE in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.PEERTUBE, "PeerTube search недоступен.") {
+                        NewPipeExtractorClient.searchPeerTube(normalizedQuery)
+                    }
+                }
+            } else null
+
+            val bandcampTask = if (CatalogSource.BANDCAMP in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.BANDCAMP, "Bandcamp search недоступен.") {
+                        NewPipeExtractorClient.searchBandcamp(normalizedQuery)
+                    }
+                }
+            } else null
+
+            val mediaCccTask = if (CatalogSource.MEDIA_CCC in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.MEDIA_CCC, "media.ccc.de search недоступен.") {
+                        NewPipeExtractorClient.searchMediaCcc(normalizedQuery)
+                    }
+                }
+            } else null
+
             // All selected sources start before the first await, so the slowest
             // provider no longer makes every other request wait in sequence.
             val sourceResults = listOfNotNull(
                 spotifyTask?.await(),
+                youtubeMusicTask?.await(),
                 youtubeTask?.await(),
-                soundCloudTask?.await()
+                soundCloudTask?.await(),
+                peerTubeTask?.await(),
+                bandcampTask?.await(),
+                mediaCccTask?.await()
             )
             if (!catalogSearchRequestGate.isCurrent(requestId)) return@launch
 
@@ -737,8 +795,24 @@ class MainActivity : ComponentActivity() {
                     else -> "По выбранным источникам результатов нет."
                 },
                 spotifyMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.SPOTIFY }?.error,
-                youtubeMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.YOUTUBE }?.error,
-                soundCloudMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.SOUNDCLOUD }?.error
+                youtubeMusicMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.YOUTUBE_MUSIC
+                }?.error,
+                youtubeMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.YOUTUBE
+                }?.error,
+                soundCloudMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.SOUNDCLOUD
+                }?.error,
+                peerTubeMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.PEERTUBE
+                }?.error,
+                bandcampMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.BANDCAMP
+                }?.error,
+                mediaCccMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.MEDIA_CCC
+                }?.error
             )
         }
     }
@@ -746,6 +820,7 @@ class MainActivity : ComponentActivity() {
 private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
             CatalogSource.SPOTIFY -> {
+                controllerState.value?.pause()
                 onlineScope.launch {
                     runCatching {
                         spotifyOAuthClient.playTrack("spotify:track:${item.id}")
@@ -764,16 +839,41 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
                     }
                 }
             }
-            CatalogSource.YOUTUBE -> {
-                // YouTube metadata results are opened in the official YouTube player.
-                // The app does not extract audio streams from YouTube pages.
-                openProviderLink(item.permalinkUrl)
-            }
+            CatalogSource.YOUTUBE_MUSIC,
+            CatalogSource.YOUTUBE -> playYouTubeItem(item)
             CatalogSource.SOUNDCLOUD -> playSoundCloudItem(item)
+            CatalogSource.PEERTUBE,
+            CatalogSource.BANDCAMP,
+            CatalogSource.MEDIA_CCC -> playOpenSourceItem(item)
         }
     }
 
-    private fun playSoundCloudItem(item: OnlineCatalogItem) {
+    private fun playYouTubeItem(item: OnlineCatalogItem) {
+        val videoId = extractYouTubeVideoId(item.id)
+            ?: extractYouTubeVideoId(item.permalinkUrl)
+        if (videoId == null) {
+            Toast.makeText(
+                this,
+                "Не удалось распознать идентификатор видео YouTube.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        controllerState.value?.pause()
+        startActivity(
+            Intent(this, YouTubeEmbeddedPlayerActivity::class.java)
+                .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_VIDEO_ID, videoId)
+                .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_TITLE, item.title)
+                .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_CREATOR, item.creator)
+                .putExtra(
+                    YouTubeEmbeddedPlayerActivity.EXTRA_PROVIDER_LABEL,
+                    item.source.label.uppercase(Locale.ROOT)
+                )
+        )
+    }
+
+private fun playSoundCloudItem(item: OnlineCatalogItem) {
         val controller = controllerState.value
         if (controller == null) {
             Toast.makeText(this, "Плеер ещё подключается. Повтори нажатие через секунду.", Toast.LENGTH_SHORT).show()
@@ -816,12 +916,82 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
         }
     }
 
+    private fun playOpenSourceItem(item: OnlineCatalogItem) {
+        val controller = controllerState.value
+        if (controller == null) {
+            Toast.makeText(this, "Плеер ещё подключается. Повтори нажатие через секунду.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        onlineScope.launch {
+            runCatching {
+                NewPipeExtractorClient.extractOpenSourceAudio(item.permalinkUrl, item.source)
+            }.onSuccess { stream ->
+                val track = TrackEntry(
+                    uri = Uri.parse(stream.url),
+                    title = item.title,
+                    artist = item.creator + " · " + item.source.label,
+                    album = item.permalinkUrl,
+                    artworkUri = item.artworkUrl?.let(Uri::parse),
+                    sourceId = item.source.name.lowercase(Locale.ROOT) + ":" + item.id,
+                    playbackMimeType = stream.mimeType
+                )
+                queueState.value = listOf(track)
+                controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                controller.prepare()
+                controller.play()
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Источник не предоставил доступный аудиопоток.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun downloadCatalogItem(item: OnlineCatalogItem) {
+        if (item.source != CatalogSource.PEERTUBE) {
+            Toast.makeText(this, "Для этого источника нет подтверждённой загрузки.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        onlineScope.launch {
+            runCatching {
+                NewPipeExtractorClient.resolvePermittedPeerTubeAudioDownload(item.permalinkUrl)
+            }.onSuccess { stream ->
+                val extension = stream.fileExtension ?: return@onSuccess
+                val suggestedName = item.title
+                    .replace(Regex("[^A-Za-zА-Яа-я0-9._ -]"), "_")
+                    .trim()
+                    .take(70)
+                    .ifBlank { "peertube-audio" } + "." + extension
+                downloadAuthorizedMedia(
+                    rawUrl = stream.url,
+                    wifiOnly = true,
+                    suggestedFileName = suggestedName,
+                    suggestedMimeType = stream.mimeType
+                )
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Скачивание не разрешено источником.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     private fun openProviderLink(rawUrl: String) {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
         val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
+        val isPeerTubePath = uri?.path.orEmpty().matches(
+            Regex(".*/(?:videos/(?:watch|embed)|w)/[A-Za-z0-9_-]{8,64}/?.*")
+        )
         val allowedHost = host == "youtube.com" || host.endsWith(".youtube.com") ||
             host == "youtu.be" || host == "soundcloud.com" || host.endsWith(".soundcloud.com") ||
-            host == "open.spotify.com"
+            host == "open.spotify.com" || host == "bandcamp.com" || host.endsWith(".bandcamp.com") ||
+            host == "media.ccc.de" || isPeerTubePath
         if (uri?.scheme != "https" || !allowedHost) {
             Toast.makeText(this, "Ссылка на музыкальный источник отклонена.", Toast.LENGTH_SHORT).show()
             return
@@ -836,7 +1006,12 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
     private fun normalizeTrackText(value: String): String =
         value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
     
-    private fun downloadAuthorizedMedia(rawUrl: String, wifiOnly: Boolean) {
+    private fun downloadAuthorizedMedia(
+        rawUrl: String,
+        wifiOnly: Boolean,
+        suggestedFileName: String? = null,
+        suggestedMimeType: String? = null
+    ) {
         val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
         if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
             Toast.makeText(this, "Нужна прямая HTTPS-ссылка на медиафайл", Toast.LENGTH_LONG).show()
@@ -857,7 +1032,8 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
             return
         }
 
-        val pathName = uri.lastPathSegment.orEmpty()
+        val pathName = suggestedFileName?.takeIf(String::isNotBlank)
+            ?: uri.lastPathSegment.orEmpty()
         val extension = pathName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val audioMimeTypes = mapOf(
             "mp3" to "audio/mpeg",
@@ -879,8 +1055,8 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
             "mpeg" to "video/mpeg",
             "mpg" to "video/mpeg"
         )
-        val isAudio = extension in audioMimeTypes
-        val isVideo = extension in videoMimeTypes
+        val isAudio = suggestedMimeType?.startsWith("audio/") == true || extension in audioMimeTypes
+        val isVideo = !isAudio && extension in videoMimeTypes
         if (!isAudio && !isVideo) {
             Toast.makeText(
                 this,
@@ -894,7 +1070,10 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
             .replace(Regex("[^A-Za-zА-Яа-я0-9._ -]"), "_")
             .trim().take(70).ifBlank { if (isVideo) "video" else "audio" }
         val fileName = "${safeBase}_${UUID.randomUUID().toString().take(8)}.$extension"
-        val mimeType = audioMimeTypes[extension] ?: videoMimeTypes[extension]!!
+        val mimeType = suggestedMimeType
+            ?.takeIf { it.startsWith("audio/") && it != "audio/*" }
+            ?: audioMimeTypes[extension]
+            ?: videoMimeTypes[extension]!!
         val mediaTypeName = if (isVideo) "видеофайла" else "аудиофайла"
         val publicDirectory = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_MUSIC
 
@@ -933,7 +1112,7 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
         }
     }
 
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     private fun connectController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -1303,6 +1482,7 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
     }
 }
 
+@UnstableApi
 @Composable
 private fun GlitchikApp(
     player: Player?,
@@ -1316,9 +1496,12 @@ private fun GlitchikApp(
     equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
     miniPlayerPlacement: MiniPlayerPlacement,
+    floatingPanelPosition: FloatingPanelPosition,
+    onFloatingPanelPositionChange: (FloatingPanelPosition) -> Unit,
     onVisualPresetChange: (VisualPreset) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
+    onDownloadCatalogItem: (OnlineCatalogItem) -> Unit,
     onSaveOnlineSettings: (String, String) -> Unit,
     onSearchOnline: (String, Set<CatalogSource>) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
@@ -1369,6 +1552,10 @@ private fun GlitchikApp(
     }
     val colors = baseColors
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    val spotifyNowPlaying = shouldUseSpotifyNowPlayingShell(
+        visualPreset.designPreset,
+        isNowPlaying = selectedTab == AppTab.NOW_PLAYING
+    )
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     BackHandler(enabled = selectedTab != AppTab.HOME) {
@@ -1472,7 +1659,7 @@ private fun GlitchikApp(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    if (!isLandscape) Column {
+                    if (!isLandscape && !spotifyNowPlaying) Column {
                         if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
                             artist = trackArtist,
@@ -1523,7 +1710,7 @@ private fun GlitchikApp(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isLandscape) {
+                    if (isLandscape && !spotifyNowPlaying) {
                         NavigationRail(
                             containerColor = colors.nav,
                             contentColor = colors.text
@@ -1562,23 +1749,25 @@ private fun GlitchikApp(
                         )
                     }
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp)
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (spotifyNowPlaying) 0.dp else 18.dp)
                     ) {
-                    Header(
-                        colors = colors,
-                        preset = visualPreset,
-                        queueCount = queue.size,
-                        onQueueClick = { selectedTab = AppTab.QUEUE },
-                        isSettings = selectedTab == AppTab.SETTINGS,
-                        isEqualizer = selectedTab == AppTab.EQUALIZER,
-                        onEqualizerClick = {
-                            selectedTab = if (selectedTab == AppTab.EQUALIZER) AppTab.HOME else AppTab.EQUALIZER
-                        },
-                        onSettingsClick = {
-                            selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
-                        }
-                    )
-                    Spacer(Modifier.height(10.dp))
+                    if (!spotifyNowPlaying) {
+                        Header(
+                            colors = colors,
+                            preset = visualPreset,
+                            queueCount = queue.size,
+                            onQueueClick = { selectedTab = AppTab.QUEUE },
+                            isSettings = selectedTab == AppTab.SETTINGS,
+                            isEqualizer = selectedTab == AppTab.EQUALIZER,
+                            onEqualizerClick = {
+                                selectedTab = if (selectedTab == AppTab.EQUALIZER) AppTab.HOME else AppTab.EQUALIZER
+                            },
+                            onSettingsClick = {
+                                selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
+                            }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
                         MiniPlayerBar(
                             title = trackTitle,
@@ -1627,6 +1816,8 @@ private fun GlitchikApp(
                                 )
                             },
                             onOpenSourceLink = onOpenProviderLink,
+                            onClosePlayer = { selectedTab = AppTab.HOME },
+                            onOpenQueue = { selectedTab = AppTab.QUEUE }
                         )
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f),
@@ -1637,7 +1828,8 @@ private fun GlitchikApp(
                             onOpenSpotify = launchSpotifyLibrary,
                             onOpenSoundCloud = launchSoundCloudLibrary,
                             onPlayItem = onPlayCatalogItem,
-                            onOpenProviderLink = onOpenProviderLink
+                            onOpenProviderLink = onOpenProviderLink,
+                            onDownloadCatalogItem = onDownloadCatalogItem
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
@@ -1706,6 +1898,28 @@ private fun GlitchikApp(
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                     }
+                }
+                if (
+                    hasTrack &&
+                    selectedTab != AppTab.NOW_PLAYING &&
+                    miniPlayerPlacement == MiniPlayerPlacement.FLOATING
+                ) {
+                    FloatingPlaybackPanel(
+                        title = trackTitle,
+                        artist = trackArtist,
+                        artworkUri = artworkUri,
+                        isPlaying = isPlaying,
+                        progressFraction = if (durationMs > 0f) {
+                            (positionMs / durationMs).coerceIn(0f, 1f)
+                        } else 0f,
+                        initialPosition = floatingPanelPosition,
+                        onPositionChanged = onFloatingPanelPositionChange,
+                        onOpenPlayer = { selectedTab = AppTab.NOW_PLAYING },
+                        onPrevious = { player?.seekToPreviousMediaItem() },
+                        onTogglePlay = { if (isPlaying) player?.pause() else player?.play() },
+                        onNext = { player?.seekToNextMediaItem() },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
         }
@@ -2482,7 +2696,8 @@ private fun PlayerScreen(
     onScrubStart: () -> Unit, onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit, onTogglePlay: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onPickAudio: () -> Unit,
-    onOpenLyrics: () -> Unit, onOpenSourceLink: (String) -> Unit
+    onOpenLyrics: () -> Unit, onOpenSourceLink: (String) -> Unit,
+    onClosePlayer: () -> Unit, onOpenQueue: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
     val layoutMode = resolvePlayerLayoutMode(configuration.screenWidthDp, configuration.screenHeightDp)
@@ -2493,6 +2708,39 @@ private fun PlayerScreen(
     val soundCloudLink = player?.currentMediaItem
         ?.takeIf { it.mediaId.startsWith("soundcloud:") || it.mediaId.startsWith("extractor:SOUNDCLOUD:") }
         ?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.startsWith("https://soundcloud.com/") }
+
+    if (shouldUseSpotifyNowPlayingShell(preset.designPreset, isNowPlaying = true)) {
+        SpotifyNowPlayingScreen(
+            modifier = modifier,
+            title = title,
+            artist = artist,
+            artworkUri = artworkUri,
+            isPlaying = isPlaying,
+            isShuffle = isShuffle,
+            repeatMode = repeatMode,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            isScrubbing = isScrubbing,
+            scrubPosition = scrubPosition,
+            hasTrack = hasTrack,
+            queueCount = queue.size,
+            sourceUrl = soundCloudLink,
+            onClosePlayer = onClosePlayer,
+            onOpenQueue = onOpenQueue,
+            onScrubStart = onScrubStart,
+            onScrub = onScrub,
+            onScrubEnd = onScrubEnd,
+            onTogglePlay = onTogglePlay,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onToggleShuffle = onToggleShuffle,
+            onToggleRepeat = onToggleRepeat,
+            onPickAudio = onPickAudio,
+            onOpenLyrics = onOpenLyrics,
+            onOpenSourceLink = onOpenSourceLink
+        )
+        return
+    }
 
     if (layoutMode == PlayerLayoutMode.PORTRAIT) {
         LazyColumn(
@@ -2906,7 +3154,8 @@ private fun SearchScreen(
     onOpenSpotify: () -> Unit,
     onOpenSoundCloud: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
-    onOpenProviderLink: (String) -> Unit
+    onOpenProviderLink: (String) -> Unit,
+    onDownloadCatalogItem: (OnlineCatalogItem) -> Unit
 ) {
     var selectedSourceNames by rememberSaveable {
         mutableStateOf(CatalogSource.entries.joinToString(",") { it.name })
@@ -3017,8 +3266,14 @@ private fun SearchScreen(
             item { Text(state.message, color = colors.muted, fontSize = 12.sp) }
         }
         state.spotifyMessage?.let { message -> item { ProviderStatusLine("Spotify", message, colors) } }
+        state.youtubeMusicMessage?.let { message ->
+            item { ProviderStatusLine("YouTube Music", message, colors) }
+        }
         state.youtubeMessage?.let { message -> item { ProviderStatusLine("YouTube", message, colors) } }
         state.soundCloudMessage?.let { message -> item { ProviderStatusLine("SoundCloud", message, colors) } }
+        state.peerTubeMessage?.let { message -> item { ProviderStatusLine("PeerTube", message, colors) } }
+        state.bandcampMessage?.let { message -> item { ProviderStatusLine("Bandcamp", message, colors) } }
+        state.mediaCccMessage?.let { message -> item { ProviderStatusLine("media.ccc.de", message, colors) } }
         if (state.items.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3031,7 +3286,10 @@ private fun SearchScreen(
                 CatalogResultCard(
                     item = item, colors = colors,
                     onPlay = { onPlayItem(item) },
-                    onOpenOriginal = { onOpenProviderLink(item.permalinkUrl) }
+                    onOpenOriginal = { onOpenProviderLink(item.permalinkUrl) },
+                    onDownload = if (item.source == CatalogSource.PEERTUBE) {
+                        { onDownloadCatalogItem(item) }
+                    } else null
                 )
             }
         } else if (state.query.isNotBlank() && state.query == query.trim() && !state.loading) {
@@ -3073,7 +3331,8 @@ private fun CatalogResultCard(
     item: OnlineCatalogItem,
     colors: GlitchPalette,
     onPlay: () -> Unit,
-    onOpenOriginal: () -> Unit
+    onOpenOriginal: () -> Unit,
+    onDownload: (() -> Unit)?
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
@@ -3140,8 +3399,15 @@ private fun CatalogResultCard(
                 item.durationMs?.let {
                     Text(formatTime(it.toFloat()), color = colors.muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                 } ?: Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpenOriginal, enabled = item.permalinkUrl.isNotBlank()) {
-                    Text("Источник")
+                if (onDownload != null) {
+                    TextButton(onClick = onDownload) {
+                        Text("Проверить загрузку")
+                    }
+                }
+                if (item.source != CatalogSource.YOUTUBE_MUSIC && item.source != CatalogSource.YOUTUBE) {
+                    TextButton(onClick = onOpenOriginal, enabled = item.permalinkUrl.isNotBlank()) {
+                        Text("Источник")
+                    }
                 }
                 Button(
                     onClick = onPlay,
@@ -3150,9 +3416,13 @@ private fun CatalogResultCard(
                 ) {
                     Text(
                         when (item.source) {
-                            CatalogSource.SPOTIFY -> "Играть в Spotify"
-                            CatalogSource.YOUTUBE -> "Открыть YouTube"
+                            CatalogSource.SPOTIFY -> "Воспроизвести через Spotify"
+                            CatalogSource.YOUTUBE_MUSIC -> "Играть здесь"
+                            CatalogSource.YOUTUBE -> "Играть здесь"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
+                            CatalogSource.PEERTUBE,
+                            CatalogSource.BANDCAMP,
+                            CatalogSource.MEDIA_CCC -> if (item.playable) "Играть" else "Недоступно"
                         },
                         fontSize = 11.sp
                     )
@@ -3387,7 +3657,7 @@ private fun QueueScreen(
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 @Composable
 private fun SettingsScreen(
     modifier: Modifier,
@@ -3554,6 +3824,14 @@ private fun SettingsScreen(
                         "SoundCloud",
                         "OAuth 2.1 + PKCE, личные лайки и доступные автором потоки. Нужен ваш HTTPS gateway и credentials на сервере.",
                         "Подключить SoundCloud", colors, selectedPreset, onOpenSoundCloud
+                    )
+                }
+                item {
+                    Text(
+                        "Glitchik не вставляет собственную рекламу и не требует подписки на приложение. Реклама и офлайн-ограничения внутри Spotify, YouTube и SoundCloud управляются самими сервисами и не обходятся.",
+                        color = colors.muted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
                     )
                 }
                 item {

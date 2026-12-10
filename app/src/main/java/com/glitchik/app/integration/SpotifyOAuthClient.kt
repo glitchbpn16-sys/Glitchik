@@ -13,14 +13,7 @@ import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -61,48 +54,67 @@ private data class SpotifyToken(
     val scope: String
 )
 
+private data class PendingSpotifyAuthorization(
+    val verifier: String,
+    val state: String,
+    val redirectUri: String
+)
+
 /**
  * Spotify Web API connection for Android public clients.
  *
- * Authorization uses Authorization Code + PKCE. No client secret is stored
- * in the APK. The redirect URI intentionally matches the loopback URI
- * currently registered for this app in Spotify Developer Dashboard.
+ * Authorization uses Authorization Code + PKCE and a dedicated Android
+ * callback scheme. The verifier and state are encrypted before the browser
+ * opens so the flow can survive activity recreation or process pressure.
+ * No Spotify client secret is stored in the APK.
  */
 class SpotifyOAuthClient(context: Context) {
     private val appContext = context.applicationContext
     private val tokenStore = SpotifyTokenStore(appContext)
 
-    suspend fun connect(activity: Activity): SpotifyAccount = withContext(Dispatchers.IO) {
-        val verifier = randomUrlSafe(32)
+    suspend fun beginAuthorization(activity: Activity) = withContext(Dispatchers.IO) {
+        val verifier = randomUrlSafe(48)
         val challenge = Base64.encodeToString(
             MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(StandardCharsets.UTF_8)),
             Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
         )
         val state = randomUrlSafe(24)
+        tokenStore.savePending(verifier, state, REDIRECT_URI)
 
-        ServerSocket().use { server ->
-            server.reuseAddress = false
-            server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), LOOPBACK_PORT))
-            server.soTimeout = CALLBACK_TIMEOUT_MS
-
-            val authorizationUri = buildAuthorizationUri(challenge, state)
-            withContext(Dispatchers.Main) {
-                activity.startActivity(Intent(Intent.ACTION_VIEW, authorizationUri))
-            }
-
-            val authorizationCode = awaitAuthorizationCode(server, state)
-            val token = requestToken(
-                mapOf(
-                    "grant_type" to "authorization_code",
-                    "code" to authorizationCode,
-                    "redirect_uri" to REDIRECT_URI,
-                    "client_id" to CLIENT_ID,
-                    "code_verifier" to verifier
-                )
-            )
-            tokenStore.save(token)
-            fetchAccount(token.accessToken)
+        val authorizationUri = buildAuthorizationUri(challenge, state)
+        withContext(Dispatchers.Main) {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, authorizationUri))
         }
+    }
+
+    suspend fun completeAuthorization(
+        code: String,
+        returnedState: String
+    ): SpotifyAccount = withContext(Dispatchers.IO) {
+        require(code.isNotBlank()) { "Spotify не вернул код авторизации." }
+        val pending = tokenStore.loadPending()
+            ?: throw IllegalStateException("Сессия входа Spotify устарела. Запусти вход снова.")
+        if (!spotifyOAuthStateMatches(pending.state, returnedState)) {
+            tokenStore.clearPending()
+            throw SecurityException("Проверка OAuth state не пройдена. Повтори вход в Spotify.")
+        }
+
+        val token = requestToken(
+            mapOf(
+                "grant_type" to "authorization_code",
+                "code" to code,
+                "redirect_uri" to pending.redirectUri,
+                "client_id" to CLIENT_ID,
+                "code_verifier" to pending.verifier
+            )
+        )
+        tokenStore.save(token)
+        tokenStore.clearPending()
+        fetchAccount(token.accessToken)
+    }
+
+    fun cancelPendingAuthorization() {
+        tokenStore.clearPending()
     }
 
     suspend fun getStoredAccount(): SpotifyAccount? = withContext(Dispatchers.IO) {
@@ -512,78 +524,6 @@ class SpotifyOAuthClient(context: Context) {
             .build()
     }
 
-    private fun awaitAuthorizationCode(server: ServerSocket, expectedState: String): String {
-        while (true) {
-            val socket = server.accept()
-            val authorizationCode = socket.use { connection ->
-                connection.soTimeout = 10_000
-                val reader = BufferedReader(InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII))
-                val requestLine = reader.readLine().orEmpty()
-                var header = reader.readLine()
-                while (!header.isNullOrEmpty()) {
-                    header = reader.readLine()
-                }
-
-                val parts = requestLine.split(" ", limit = 3)
-                if (parts.size < 2 || parts[0] != "GET") {
-                    respond(connection, 405, "Метод не поддерживается", false)
-                    null
-                } else {
-                    val callback = Uri.parse("http://127.0.0.1:" + LOOPBACK_PORT + parts[1])
-                    if (callback.path != CALLBACK_PATH) {
-                        respond(connection, 404, "Адрес не найден", false)
-                        null
-                    } else {
-                        val returnedState = callback.getQueryParameter("state")
-                        if (returnedState.isNullOrBlank() || returnedState != expectedState) {
-                            respond(connection, 400, "Проверка безопасности не пройдена. Вернись в Глитчик и попробуй снова.", false)
-                            throw SecurityException("Spotify authorization state did not match")
-                        }
-
-                        val error = callback.getQueryParameter("error")
-                        if (!error.isNullOrBlank()) {
-                            respond(connection, 400, "Вход в Spotify отменён или отклонён. Вернись в Глитчик.", false)
-                            throw IllegalStateException("Spotify authorization was denied")
-                        }
-
-                        val code = callback.getQueryParameter("code")
-                        if (code.isNullOrBlank()) {
-                            respond(connection, 400, "Spotify не вернул код авторизации. Попробуй ещё раз.", false)
-                            throw IllegalStateException("Spotify authorization code was missing")
-                        }
-
-                        respond(connection, 200, "Spotify подключён. Можно вернуться в приложение.", true)
-                        code
-                    }
-                }
-            }
-            if (!authorizationCode.isNullOrBlank()) return authorizationCode
-        }
-    }
-
-    private fun respond(socket: Socket, status: Int, message: String, success: Boolean) {
-        val title = if (success) "Готово" else "Не удалось завершить вход"
-        val body = (
-            "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">" +
-                "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-                "<title>" + title + "</title><body style=\"font:16px sans-serif;padding:32px;background:#111;color:#fff\">" +
-                "<h2>" + title + "</h2><p>" + message + "</p><p>Окно можно закрыть.</p></body></html>"
-            ).toByteArray(StandardCharsets.UTF_8)
-        val reason = if (status == 200) "OK" else "Error"
-        val header = (
-            "HTTP/1.1 " + status + " " + reason + "\r\n" +
-                "Content-Type: text/html; charset=utf-8\r\n" +
-                "Content-Length: " + body.size + "\r\n" +
-                "Cache-Control: no-store\r\n" +
-                "Connection: close\r\n\r\n"
-            ).toByteArray(StandardCharsets.US_ASCII)
-        socket.getOutputStream().use { output ->
-            output.write(header)
-            output.write(body)
-            output.flush()
-        }
-    }
-
     private fun requestToken(fields: Map<String, String>): SpotifyToken {
         val connection = (URL(TOKEN_ENDPOINT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -686,10 +626,7 @@ class SpotifyOAuthClient(context: Context) {
 
     companion object {
         const val CLIENT_ID = "091170dba11548b6907eb4c21bae3a0a"
-        const val REDIRECT_URI = "http://127.0.0.1:5588/login"
-        private const val CALLBACK_PATH = "/login"
-        private const val LOOPBACK_PORT = 5588
-        private const val CALLBACK_TIMEOUT_MS = 180_000
+        const val REDIRECT_URI = "com.glitchik.app://spotify/callback"
         private const val NETWORK_TIMEOUT_MS = 20_000
         private const val TOKEN_REFRESH_SKEW_SECONDS = 60L
         private const val AUTHORIZATION_ENDPOINT = "https://accounts.spotify.com/authorize"
@@ -711,52 +648,94 @@ private class SpotifyTokenStore(context: Context) {
 
     @Synchronized
     fun save(token: SpotifyToken) {
-        val json = JSONObject()
-            .put("access_token", token.accessToken)
-            .put("refresh_token", token.refreshToken)
-            .put("expires_at", token.expiresAtEpochSeconds)
-            .put("scope", token.scope)
-            .toString()
-            .toByteArray(StandardCharsets.UTF_8)
-
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val encrypted = cipher.doFinal(json)
-        val payload = ByteArray(cipher.iv.size + encrypted.size)
-        System.arraycopy(cipher.iv, 0, payload, 0, cipher.iv.size)
-        System.arraycopy(encrypted, 0, payload, cipher.iv.size, encrypted.size)
-        preferences.edit()
-            .putString(PAYLOAD_KEY, Base64.encodeToString(payload, Base64.NO_WRAP))
-            .apply()
+        saveEncrypted(
+            PAYLOAD_KEY,
+            JSONObject()
+                .put("access_token", token.accessToken)
+                .put("refresh_token", token.refreshToken)
+                .put("expires_at", token.expiresAtEpochSeconds)
+                .put("scope", token.scope)
+        )
     }
 
     @Synchronized
     fun load(): SpotifyToken? {
-        val encoded = preferences.getString(PAYLOAD_KEY, null) ?: return null
-        return try {
-            val payload = Base64.decode(encoded, Base64.NO_WRAP)
-            val ivLength = 12
-            if (payload.size <= ivLength) throw IllegalStateException("Invalid encrypted token payload")
-            val iv = payload.copyOfRange(0, ivLength)
-            val encrypted = payload.copyOfRange(ivLength, payload.size)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
-            val json = JSONObject(String(cipher.doFinal(encrypted), StandardCharsets.UTF_8))
+        val json = loadEncrypted(PAYLOAD_KEY) ?: return null
+        return runCatching {
             SpotifyToken(
                 accessToken = json.optString("access_token"),
                 refreshToken = json.optString("refresh_token"),
                 expiresAtEpochSeconds = json.optLong("expires_at"),
                 scope = json.optString("scope")
             ).takeIf { it.accessToken.isNotBlank() }
-        } catch (_: Exception) {
-            clear()
-            null
-        }
+        }.getOrNull()
+    }
+
+    @Synchronized
+    fun savePending(verifier: String, state: String, redirectUri: String) {
+        saveEncrypted(
+            PENDING_KEY,
+            JSONObject()
+                .put("verifier", verifier)
+                .put("state", state)
+                .put("redirect_uri", redirectUri)
+        )
+    }
+
+    @Synchronized
+    fun loadPending(): PendingSpotifyAuthorization? {
+        val json = loadEncrypted(PENDING_KEY) ?: return null
+        return runCatching {
+            PendingSpotifyAuthorization(
+                verifier = json.optString("verifier"),
+                state = json.optString("state"),
+                redirectUri = json.optString("redirect_uri")
+            ).takeIf {
+                it.verifier.isNotBlank() && it.state.isNotBlank() && it.redirectUri.isNotBlank()
+            }
+        }.getOrNull()
+    }
+
+    @Synchronized
+    fun clearPending() {
+        preferences.edit().remove(PENDING_KEY).commit()
     }
 
     @Synchronized
     fun clear() {
         preferences.edit().remove(PAYLOAD_KEY).apply()
+    }
+
+    private fun saveEncrypted(key: String, json: JSONObject) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val plainText = json.toString().toByteArray(StandardCharsets.UTF_8)
+        val encrypted = cipher.doFinal(plainText)
+        val payload = ByteArray(cipher.iv.size + encrypted.size)
+        System.arraycopy(cipher.iv, 0, payload, 0, cipher.iv.size)
+        System.arraycopy(encrypted, 0, payload, cipher.iv.size, encrypted.size)
+        check(
+            preferences.edit()
+                .putString(key, Base64.encodeToString(payload, Base64.NO_WRAP))
+                .commit()
+        ) { "Не удалось сохранить защищённую OAuth-сессию Spotify." }
+    }
+
+    private fun loadEncrypted(key: String): JSONObject? {
+        val encoded = preferences.getString(key, null) ?: return null
+        return try {
+            val payload = Base64.decode(encoded, Base64.NO_WRAP)
+            val ivLength = 12
+            require(payload.size > ivLength) { "Invalid encrypted Spotify payload" }
+            val iv = payload.copyOfRange(0, ivLength)
+            val encrypted = payload.copyOfRange(ivLength, payload.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+            JSONObject(String(cipher.doFinal(encrypted), StandardCharsets.UTF_8))
+        } catch (_: Exception) {
+            preferences.edit().remove(key).commit()
+            null
+        }
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -781,5 +760,6 @@ private class SpotifyTokenStore(context: Context) {
     private companion object {
         const val KEY_ALIAS = "glitchik.spotify.tokens.v1"
         const val PAYLOAD_KEY = "encrypted_token_bundle"
+        const val PENDING_KEY = "encrypted_pending_authorization"
     }
 }

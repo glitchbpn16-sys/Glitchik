@@ -39,9 +39,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import com.glitchik.app.player.PlaybackService
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -50,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun SoundCloudGlitchikTheme(
@@ -92,7 +95,7 @@ private fun SoundCloudGlitchikTheme(
         large = RoundedCornerShape(radius * 1.15f),
         extraLarge = RoundedCornerShape(radius * 1.3f)
     )
-    MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+    GlitchikMaterialTheme(preset = preset, colorScheme = scheme, shapes = shapes, content = content)
 }
 
 private data class SoundCloudScreenState(
@@ -103,8 +106,10 @@ private data class SoundCloudScreenState(
     val recommendations: List<SoundCloudSavedTrack> = emptyList()
 )
 
+@UnstableApi
 class SoundCloudConnectActivity : ComponentActivity() {
     private val screenState = mutableStateOf(SoundCloudScreenState())
+    private val libraryStore by lazy { ProviderLibraryStore(applicationContext) }
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var oauthClient: SoundCloudOAuthClient
     private var gatewayUrl: String = ""
@@ -129,6 +134,13 @@ class SoundCloudConnectActivity : ComponentActivity() {
             .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
         val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
             ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
+        val cachedTracks = libraryStore.loadSoundCloudTracks()
+        if (cachedTracks.isNotEmpty()) {
+            screenState.value = screenState.value.copy(
+                tracks = cachedTracks,
+                status = "Показан сохранённый список: ${cachedTracks.size} треков. Проверяю синхронизацию…"
+            )
+        }
         setContent {
             SoundCloudGlitchikTheme(selectedPreset) {
                 SoundCloudLibraryScreen(
@@ -172,6 +184,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    @UnstableApi
     private fun connectPlaybackController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -276,7 +289,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
                         status = if (account == null) "SoundCloud пока не подключён."
                         else "Подключён аккаунт " + account.username + "."
                     )
-                    if (account != null && screenState.value.tracks.isEmpty()) loadLikedTracks()
+                    if (account != null) loadLikedTracks()
                 }
                 .onFailure { error ->
                     screenState.value = screenState.value.copy(
@@ -299,10 +312,17 @@ class SoundCloudConnectActivity : ComponentActivity() {
                     }
                 }
             }.onSuccess { tracks ->
+                val cacheSaved = runCatching {
+                    withContext(Dispatchers.IO) { libraryStore.saveSoundCloudTracks(tracks) }
+                }.isSuccess
                 screenState.value = screenState.value.copy(
                     busy = false,
                     tracks = tracks,
-                    status = "Загружено " + tracks.size + " треков из понравившихся."
+                    status = if (cacheSaved) {
+                        "Синхронизировано ${tracks.size} треков SoundCloud. Список сохранён на устройстве."
+                    } else {
+                        "Получено ${tracks.size} треков SoundCloud, но локальный кэш не удалось обновить."
+                    }
                 )
             }.onFailure { error ->
                 screenState.value = screenState.value.copy(
@@ -426,11 +446,13 @@ class SoundCloudConnectActivity : ComponentActivity() {
             screenState.value = screenState.value.copy(busy = true, status = "Отключаю SoundCloud…")
             runCatching { oauthClient.disconnect() }
                 .onSuccess {
+                    libraryStore.clearSoundCloudTracks()
                     screenState.value = SoundCloudScreenState(
-                        status = "SoundCloud отключён; локальные токены удалены. Локальные аудиофайлы не затронуты."
+                        status = "SoundCloud отключён; локальные токены и кэш библиотеки удалены. Локальные аудиофайлы не затронуты."
                     )
                 }
                 .onFailure { error ->
+                    libraryStore.clearSoundCloudTracks()
                     screenState.value = SoundCloudScreenState(
                         status = "Локальные токены удалены, но серверный отзыв доступа не подтверждён: " +
                             (error.message ?: "ошибка gateway")

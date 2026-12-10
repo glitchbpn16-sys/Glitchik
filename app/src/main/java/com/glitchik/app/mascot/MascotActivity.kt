@@ -34,9 +34,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.DesignVisualPreset
+import com.glitchik.app.ui.GlitchikMaterialTheme
 import com.glitchik.app.mascot.renderer.FullscreenMascotView
 import com.glitchik.app.mascot.renderer.MascotVoiceControl
 import com.glitchik.app.mascot.renderer.LocalBloobbyMascotMachine
@@ -53,6 +55,7 @@ import java.util.concurrent.Executor
  * Bloobby companion, driven by the active Media3 session. All listeners and
  * audio resources are owned by this Activity and released with its lifecycle.
  */
+@UnstableApi
 @OptIn(ExperimentalMaterial3Api::class)
 class MascotActivity : ComponentActivity() {
     private val machine = MascotStateMachine()
@@ -165,7 +168,7 @@ class MascotActivity : ComponentActivity() {
                 LocalBloobbyMascotMachine provides machine,
                 LocalBloobbyVoiceEngine provides voiceEngine
             ) {
-                MaterialTheme(colorScheme = scheme) {
+                GlitchikMaterialTheme(preset = preset, colorScheme = scheme) {
                     Scaffold(
                     topBar = {
                         TopAppBar(
@@ -247,6 +250,7 @@ class MascotActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    @UnstableApi
     private fun connectPlaybackSession() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
