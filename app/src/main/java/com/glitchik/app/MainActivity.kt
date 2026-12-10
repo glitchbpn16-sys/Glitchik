@@ -1826,7 +1826,8 @@ private fun GlitchikApp(
                             onOpenSpotify = launchSpotifyLibrary,
                             onOpenSoundCloud = launchSoundCloudLibrary,
                             onPlayItem = onPlayCatalogItem,
-                            onOpenProviderLink = onOpenProviderLink
+                            onOpenProviderLink = onOpenProviderLink,
+                            onDownloadCatalogItem = onDownloadCatalogItem
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
@@ -3151,7 +3152,8 @@ private fun SearchScreen(
     onOpenSpotify: () -> Unit,
     onOpenSoundCloud: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
-    onOpenProviderLink: (String) -> Unit
+    onOpenProviderLink: (String) -> Unit,
+    onDownloadCatalogItem: (OnlineCatalogItem) -> Unit
 ) {
     var selectedSourceNames by rememberSaveable {
         mutableStateOf(CatalogSource.entries.joinToString(",") { it.name })
