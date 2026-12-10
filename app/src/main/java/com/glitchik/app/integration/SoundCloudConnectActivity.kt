@@ -183,6 +183,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    @UnstableApi
     private fun connectPlaybackController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
