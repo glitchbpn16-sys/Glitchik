@@ -36,7 +36,22 @@
 
         <activity
             android:name=".integration.SpotifyConnectActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".integration.SpotifyRedirectActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.glitchik.app"
+                    android:host="spotify"
+                    android:path="/callback" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".integration.SoundCloudConnectActivity"
