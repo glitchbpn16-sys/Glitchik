@@ -33,11 +33,11 @@ object NewPipeExtractorClient {
     suspend fun searchYoutubeMusic(query: String): List<OnlineCatalogItem> =
         search(
             query = query,
-            source = CatalogSource.YOUTUBE,
+            source = CatalogSource.YOUTUBE_MUSIC,
             service = ServiceList.YouTube,
             contentFilter = listOf("music_songs"),
             kind = CatalogItemKind.TRACK,
-            attribution = "YouTube Music · поиск NewPipe Extractor"
+            attribution = "YouTube Music · результаты поиска метаданных"
         )
 
     suspend fun searchYoutubeVideos(query: String): List<OnlineCatalogItem> =
