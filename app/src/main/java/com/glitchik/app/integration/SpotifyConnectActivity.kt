@@ -323,6 +323,20 @@ class SpotifyConnectActivity : ComponentActivity() {
             }
         }
 
+        if (intent?.action == ACTION_AUTH_CALLBACK) {
+            handleAuthorizationIntent(intent)
+        } else {
+            loadStoredAccount()
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthorizationIntent(intent)
+    }
+
+    private fun loadStoredAccount() {
         screenScope.launch {
             runCatching { oauthClient.getStoredAccount() }
                 .onSuccess { saved ->
@@ -344,15 +358,55 @@ class SpotifyConnectActivity : ComponentActivity() {
     private fun connectSpotify() {
         screenScope.launch {
             busy = true
-            status = "Открой страницу Spotify и подтверди доступ…"
-            runCatching { oauthClient.connect(this@SpotifyConnectActivity) }
-                .onSuccess { connected ->
-                    account = connected
-                    status = "Spotify подключён. Поиск доступен в общей вкладке «Поиск»."
+            status = "Открываю страницу Spotify для подтверждения доступа…"
+            runCatching { oauthClient.beginAuthorization(this@SpotifyConnectActivity) }
+                .onSuccess {
+                    status = "Подтверди доступ в Spotify. После согласия Glitchik откроется автоматически."
                 }
                 .onFailure { error ->
+                    oauthClient.cancelPendingAuthorization()
                     status = error.message?.takeIf { it.isNotBlank() }
-                        ?: "Не удалось подключить Spotify. Попробуй ещё раз."
+                        ?: "Не удалось начать вход Spotify. Проверь Redirect URI в настройках приложения."
+                }
+            busy = false
+        }
+    }
+
+    private fun handleAuthorizationIntent(callbackIntent: android.content.Intent?) {
+        if (callbackIntent?.action != ACTION_AUTH_CALLBACK) return
+        val error = callbackIntent.getStringExtra(EXTRA_ERROR).orEmpty()
+        val code = callbackIntent.getStringExtra(EXTRA_CODE).orEmpty()
+        val state = callbackIntent.getStringExtra(EXTRA_STATE).orEmpty()
+        callbackIntent.action = null
+
+        if (error.isNotBlank()) {
+            oauthClient.cancelPendingAuthorization()
+            status = if (error == "access_denied") {
+                "Вход Spotify отменён. Можно повторить подключение."
+            } else {
+                "Spotify вернул ошибку авторизации: " + error
+            }
+            busy = false
+            return
+        }
+        if (code.isBlank() || state.isBlank()) {
+            oauthClient.cancelPendingAuthorization()
+            status = "Spotify вернул неполный ответ авторизации. Повтори вход."
+            busy = false
+            return
+        }
+
+        screenScope.launch {
+            busy = true
+            status = "Проверяю ответ Spotify и завершаю защищённый вход…"
+            runCatching { oauthClient.completeAuthorization(code, state) }
+                .onSuccess { connected ->
+                    account = connected
+                    status = "Spotify подключён: ${connected.displayName}. Синхронизирую Liked Songs…"
+                }
+                .onFailure { failure ->
+                    status = failure.message?.takeIf(String::isNotBlank)
+                        ?: "Не удалось завершить вход Spotify. Проверь зарегистрированный Redirect URI."
                 }
             busy = false
             if (account != null) syncSavedTracks()
@@ -433,5 +487,12 @@ class SpotifyConnectActivity : ComponentActivity() {
     override fun onDestroy() {
         screenScope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_AUTH_CALLBACK = "com.glitchik.app.action.SPOTIFY_AUTH_CALLBACK"
+        const val EXTRA_CODE = "com.glitchik.app.extra.SPOTIFY_CODE"
+        const val EXTRA_STATE = "com.glitchik.app.extra.SPOTIFY_STATE"
+        const val EXTRA_ERROR = "com.glitchik.app.extra.SPOTIFY_ERROR"
     }
 }
