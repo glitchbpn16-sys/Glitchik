@@ -70,14 +70,16 @@ class YouTubeDataApi {
             require(query.isNotBlank()) { "Введи название трека или исполнителя." }
             require(apiKey.isNotBlank()) { "Добавь YouTube Data API key в Настройках." }
 
-            val uri = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
+            val requestBuilder = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
                 .appendQueryParameter("part", "snippet")
                 .appendQueryParameter("type", "video")
                 .appendQueryParameter("videoEmbeddable", "true")
-                .appendQueryParameter("videoCategoryId", "10")
                 .appendQueryParameter("maxResults", "20")
                 .appendQueryParameter("q", query.trim())
-                .build()
+            if (source == CatalogSource.YOUTUBE_MUSIC) {
+                requestBuilder.appendQueryParameter("videoCategoryId", "10")
+            }
+            val uri = requestBuilder.build()
 
             val json = getJson(uri.toString(), headers = mapOf("x-goog-api-key" to apiKey.trim()))
             val items = json.optJSONArray("items") ?: return@withContext emptyList()
