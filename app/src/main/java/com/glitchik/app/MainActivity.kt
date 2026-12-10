@@ -699,6 +699,17 @@ class MainActivity : ComponentActivity() {
                 }
             } else null
 
+            val youtubeMusicTask = if (CatalogSource.YOUTUBE_MUSIC in selectedSources) {
+                async {
+                    captureCatalogSource(
+                        CatalogSource.YOUTUBE_MUSIC,
+                        "Поиск YouTube Music недоступен."
+                    ) {
+                        NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
+                    }
+                }
+            } else null
+
             val youtubeTask = if (CatalogSource.YOUTUBE in selectedSources) {
                 val configuredApiKey = youtubeApiKeyState.value.trim()
                 async {
@@ -706,9 +717,7 @@ class MainActivity : ComponentActivity() {
                         if (configuredApiKey.isNotBlank()) {
                             YouTubeDataApi().searchVideos(normalizedQuery, configuredApiKey)
                         } else {
-                            val tracks = NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
-                            val videos = NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(8)
-                            tracks + videos
+                            NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(20)
                         }
                     }
                 }
@@ -730,6 +739,7 @@ class MainActivity : ComponentActivity() {
             // provider no longer makes every other request wait in sequence.
             val sourceResults = listOfNotNull(
                 spotifyTask?.await(),
+                youtubeMusicTask?.await(),
                 youtubeTask?.await(),
                 soundCloudTask?.await()
             )
@@ -751,8 +761,15 @@ class MainActivity : ComponentActivity() {
                     else -> "По выбранным источникам результатов нет."
                 },
                 spotifyMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.SPOTIFY }?.error,
-                youtubeMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.YOUTUBE }?.error,
-                soundCloudMessage = sourceResults.firstOrNull { it.error != null && it.source == CatalogSource.SOUNDCLOUD }?.error
+                youtubeMusicMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.YOUTUBE_MUSIC
+                }?.error,
+                youtubeMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.YOUTUBE
+                }?.error,
+                soundCloudMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.SOUNDCLOUD
+                }?.error
             )
         }
     }
@@ -778,16 +795,33 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
                     }
                 }
             }
-            CatalogSource.YOUTUBE -> {
-                // YouTube metadata results are opened in the official YouTube player.
-                // The app does not extract audio streams from YouTube pages.
-                openProviderLink(item.permalinkUrl)
-            }
+            CatalogSource.YOUTUBE_MUSIC,
+            CatalogSource.YOUTUBE -> playYouTubeItem(item)
             CatalogSource.SOUNDCLOUD -> playSoundCloudItem(item)
         }
     }
 
-    private fun playSoundCloudItem(item: OnlineCatalogItem) {
+    private fun playYouTubeItem(item: OnlineCatalogItem) {
+        val videoId = extractYouTubeVideoId(item.id)
+            ?: extractYouTubeVideoId(item.permalinkUrl)
+        if (videoId == null) {
+            Toast.makeText(
+                this,
+                "Не удалось распознать идентификатор видео YouTube.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        startActivity(
+            Intent(this, YouTubeEmbeddedPlayerActivity::class.java)
+                .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_VIDEO_ID, videoId)
+                .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_TITLE, item.title)
+                .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_CREATOR, item.creator)
+        )
+    }
+
+private fun playSoundCloudItem(item: OnlineCatalogItem) {
         val controller = controllerState.value
         if (controller == null) {
             Toast.makeText(this, "Плеер ещё подключается. Повтори нажатие через секунду.", Toast.LENGTH_SHORT).show()
@@ -3097,6 +3131,9 @@ private fun SearchScreen(
             item { Text(state.message, color = colors.muted, fontSize = 12.sp) }
         }
         state.spotifyMessage?.let { message -> item { ProviderStatusLine("Spotify", message, colors) } }
+        state.youtubeMusicMessage?.let { message ->
+            item { ProviderStatusLine("YouTube Music", message, colors) }
+        }
         state.youtubeMessage?.let { message -> item { ProviderStatusLine("YouTube", message, colors) } }
         state.soundCloudMessage?.let { message -> item { ProviderStatusLine("SoundCloud", message, colors) } }
         if (state.items.isNotEmpty()) {
@@ -3220,8 +3257,10 @@ private fun CatalogResultCard(
                 item.durationMs?.let {
                     Text(formatTime(it.toFloat()), color = colors.muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                 } ?: Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpenOriginal, enabled = item.permalinkUrl.isNotBlank()) {
-                    Text("Источник")
+                if (item.source != CatalogSource.YOUTUBE_MUSIC && item.source != CatalogSource.YOUTUBE) {
+                    TextButton(onClick = onOpenOriginal, enabled = item.permalinkUrl.isNotBlank()) {
+                        Text("Источник")
+                    }
                 }
                 Button(
                     onClick = onPlay,
@@ -3230,8 +3269,9 @@ private fun CatalogResultCard(
                 ) {
                     Text(
                         when (item.source) {
-                            CatalogSource.SPOTIFY -> "Играть в Spotify"
-                            CatalogSource.YOUTUBE -> "Открыть YouTube"
+                            CatalogSource.SPOTIFY -> "Воспроизвести через Spotify"
+                            CatalogSource.YOUTUBE_MUSIC -> "Играть здесь"
+                            CatalogSource.YOUTUBE -> "Играть здесь"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
                         },
                         fontSize = 11.sp
