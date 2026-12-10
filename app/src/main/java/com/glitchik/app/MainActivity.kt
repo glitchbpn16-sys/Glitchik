@@ -255,7 +255,6 @@ private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     MATERIAL3_EXPRESSIVE(DesignVisualPreset.MATERIAL3_EXPRESSIVE),
     NEO_BRUTALISM(DesignVisualPreset.NEO_BRUTALISM),
     SOFT_MINIMAL(DesignVisualPreset.SOFT_MINIMAL),
-    CYBERPUNK(DesignVisualPreset.CYBERPUNK),
     Y2K(DesignVisualPreset.Y2K),
     NEUMORPHISM(DesignVisualPreset.NEUMORPHISM),
     AURORA(DesignVisualPreset.AURORA),
@@ -290,9 +289,7 @@ private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     PIXEL_LAVENDER(DesignVisualPreset.PIXEL_LAVENDER),
     MONO_TYPE(DesignVisualPreset.MONO_TYPE),
     TEAL_MINIMAL(DesignVisualPreset.TEAL_MINIMAL),
-    NEON_CORAL(DesignVisualPreset.NEON_CORAL),
     SQUARE_AMBER(DesignVisualPreset.SQUARE_AMBER),
-    MATRIX_GREEN(DesignVisualPreset.MATRIX_GREEN),
     PORCELAIN_DAY(DesignVisualPreset.PORCELAIN_DAY),
     SAKURA_PAPER(DesignVisualPreset.SAKURA_PAPER),
     CREAM_PAPER(DesignVisualPreset.CREAM_PAPER),
@@ -315,10 +312,7 @@ private enum class VisualPreset(val designPreset: DesignVisualPreset) {
     CRT_PHOSPHOR(DesignVisualPreset.CRT_PHOSPHOR),
     DOS_AMBER(DesignVisualPreset.DOS_AMBER),
     TERMINAL_VIOLET(DesignVisualPreset.TERMINAL_VIOLET),
-    PIXEL_ARCADE(DesignVisualPreset.PIXEL_ARCADE),
-    SYNTHWAVE(DesignVisualPreset.SYNTHWAVE),
     VAPOR_DUSK(DesignVisualPreset.VAPOR_DUSK),
-    ELECTRIC_LIME(DesignVisualPreset.ELECTRIC_LIME),
     RUBY_NIGHT(DesignVisualPreset.RUBY_NIGHT),
     LAVENDER_FOG(DesignVisualPreset.LAVENDER_FOG),
     AURORA_POLAR(DesignVisualPreset.AURORA_POLAR),
@@ -477,7 +471,7 @@ class MainActivity : ComponentActivity() {
             "MUSIC_AXS_CHALK" -> VisualPreset.SOFT_MINIMAL.name
             "MUSIC_AXS_SOLEIL" -> VisualPreset.Y2K.name
             "MUSIC_AXS_BORDO" -> VisualPreset.NEO_BRUTALISM.name
-            "MUSIC_AXS_VOID" -> VisualPreset.CYBERPUNK.name
+            "MUSIC_AXS_VOID" -> VisualPreset.STUDIO_GRAPHITE.name
             else -> savedPreset
         }
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == migratedPreset }
