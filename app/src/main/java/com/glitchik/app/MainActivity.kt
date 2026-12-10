@@ -367,6 +367,7 @@ private enum class SettingsSection(val title: String) {
     DOWNLOADS("Загрузки")
 }
 
+@UnstableApi
 class MainActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val queueState = mutableStateOf<List<TrackEntry>>(emptyList())
@@ -1481,6 +1482,7 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
     }
 }
 
+@UnstableApi
 @Composable
 private fun GlitchikApp(
     player: Player?,
