@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
@@ -385,11 +386,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettingsStore: EqualizerSettingsStore
     private lateinit var secureValueStore: SecureValueStore
+    private lateinit var providerLibraryStore: com.glitchik.app.integration.ProviderLibraryStore
     private val equalizerUiState = mutableStateOf(EqualizerUiState())
+    private val spotifySavedTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifySavedTrack>>(emptyList())
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         runOnUiThread { refreshEqualizerUiState() }
     }
-    private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
+    private val visualPresetState = mutableStateOf(VisualPreset.SPOTIFY)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.FLOATING)
     private val floatingPanelPositionState = mutableStateOf(FloatingPanelPosition(0.86f, 0.76f))
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -414,6 +417,8 @@ class MainActivity : ComponentActivity() {
         NewPipeExtractorClient.initialize()
         playlistStore = LocalPlaylistStore(applicationContext)
         spotifyOAuthClient = com.glitchik.app.integration.SpotifyOAuthClient(applicationContext)
+        providerLibraryStore = com.glitchik.app.integration.ProviderLibraryStore(applicationContext)
+        spotifySavedTracksState.value = providerLibraryStore.loadSpotifyTracks()
         playlistsState.value = playlistStore.loadAll()
         historyStore = ListeningHistoryStore(applicationContext)
         refreshListeningHistory()
@@ -462,7 +467,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val savedPreset = prefs
-            .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
+            .getString("visual_preset", VisualPreset.SPOTIFY.name)
         val migratedPreset = when (savedPreset) {
             "MUSIC_AXS_GRAYSCALE" -> VisualPreset.MONOCHROME.name
             "MUSIC_AXS_CYAN" -> VisualPreset.OCEANIC.name
@@ -476,7 +481,7 @@ class MainActivity : ComponentActivity() {
             else -> savedPreset
         }
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == migratedPreset }
-            ?: VisualPreset.MATERIAL3_EXPRESSIVE
+            ?: VisualPreset.SPOTIFY
         youtubeApiKeyState.value = secureYoutubeKey
             ?: legacyYoutubeKey.takeIf { it.isNotBlank() }.orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
@@ -495,6 +500,7 @@ class MainActivity : ComponentActivity() {
                 library = libraryState.value,
                 playlists = playlistsState.value,
                 listeningHistory = historyState.value,
+                spotifySavedTracks = spotifySavedTracksState.value,
                 onlineSearch = onlineSearchState.value,
                 youtubeApiKey = youtubeApiKeyState.value,
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
@@ -534,6 +540,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (::providerLibraryStore.isInitialized) {
+            spotifySavedTracksState.value = providerLibraryStore.loadSpotifyTracks()
+        }
         refreshListeningHistory()
         connectController()
         if (hasAudioPermission()) scanLocalAudio()
@@ -1490,6 +1499,7 @@ private fun GlitchikApp(
     library: List<TrackEntry>,
     playlists: List<StoredPlaylist>,
     listeningHistory: List<PlayedTrack>,
+    spotifySavedTracks: List<com.glitchik.app.integration.SpotifySavedTrack>,
     onlineSearch: OnlineSearchState,
     youtubeApiKey: String,
     soundCloudGatewayUrl: String,
@@ -1687,7 +1697,7 @@ private fun GlitchikApp(
                                     icon = {
                                         Icon(
                                             when (tab) {
-                                                AppTab.HOME -> Icons.Filled.MusicNote
+                                                AppTab.HOME -> Icons.Filled.Home
                                                 AppTab.NOW_PLAYING -> Icons.Filled.Album
                                                 AppTab.SEARCH -> Icons.Filled.Search
                                                 AppTab.LIBRARY -> Icons.Filled.LibraryMusic
@@ -1725,7 +1735,7 @@ private fun GlitchikApp(
                                     icon = {
                                         Icon(
                                             when (tab) {
-                                                AppTab.HOME -> Icons.Filled.MusicNote
+                                                AppTab.HOME -> Icons.Filled.Home
                                                 AppTab.SEARCH -> Icons.Filled.Search
                                                 AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                                                 else -> Icons.Filled.MusicNote
@@ -1751,7 +1761,7 @@ private fun GlitchikApp(
                     Column(
                         modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (spotifyNowPlaying) 0.dp else 18.dp)
                     ) {
-                    if (!spotifyNowPlaying) {
+                    if (!spotifyNowPlaying && !(selectedTab == AppTab.HOME && visualPreset.designPreset == DesignVisualPreset.SPOTIFY)) {
                         Header(
                             colors = colors,
                             preset = visualPreset,
@@ -1786,10 +1796,19 @@ private fun GlitchikApp(
                     when (selectedTab) {
                         AppTab.HOME -> HomeScreen(
                             modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
+                            library = library,
+                            playlists = playlists,
+                            listeningHistory = listeningHistory,
+                            spotifySavedTracks = spotifySavedTracks,
                             onOpenSearch = { selectedTab = AppTab.SEARCH },
                             onOpenLibrary = { selectedTab = AppTab.LIBRARY },
                             onOpenSpotify = launchSpotifyLibrary,
                             onOpenSoundCloud = launchSoundCloudLibrary,
+                            onPlayLocal = onPlayLibraryItem,
+                            onPlayPlaylist = onPlayPlaylist,
+                            onPlayHistoryItem = onPlayHistoryItem,
+                            onOpenSettings = { selectedTab = AppTab.SETTINGS },
+                            onOpenQueue = { selectedTab = AppTab.QUEUE }
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
@@ -2235,104 +2254,153 @@ private fun HomeScreen(
     modifier: Modifier,
     colors: GlitchPalette,
     preset: VisualPreset,
+    library: List<TrackEntry>,
+    playlists: List<StoredPlaylist>,
+    listeningHistory: List<PlayedTrack>,
+    spotifySavedTracks: List<com.glitchik.app.integration.SpotifySavedTrack>,
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSpotify: () -> Unit,
-    onOpenSoundCloud: () -> Unit
+    onOpenSoundCloud: () -> Unit,
+    onPlayLocal: (Int) -> Unit,
+    onPlayPlaylist: (String) -> Unit,
+    onPlayHistoryItem: (PlayedTrack) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenQueue: () -> Unit
 ) {
+    val spotifyGreen = Color(0xFF1ED760)
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Твоя музыка", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Одна библиотека. Разные источники.", color = colors.muted, fontSize = 12.sp)
+            Column(Modifier.weight(1f)) {
+                Text("Добрый вечер", color = colors.text, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
+                Text("Твоя музыка и подключённые сервисы", color = colors.muted, fontSize = 12.sp)
             }
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = colors.surfaceStrong,
-                border = BorderStroke(1.dp, colors.border),
-                modifier = Modifier.size(48.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.GraphicEq, contentDescription = "Glitchik", tint = colors.primary, modifier = Modifier.size(25.dp))
+            IconButton(onClick = onOpenQueue) {
+                Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь", tint = colors.text)
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Filled.Settings, contentDescription = "Настройки", tint = colors.text)
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(shape = CircleShape, color = colors.text) {
+                Text("Все", color = Color(0xFF121212), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
+            }
+            Surface(shape = CircleShape, color = colors.surfaceStrong, modifier = Modifier.clickable(onClick = onOpenLibrary)) {
+                Text("Музыка", color = colors.text, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
+            }
+            Surface(shape = CircleShape, color = colors.surfaceStrong, modifier = Modifier.clickable(onClick = onOpenSearch)) {
+                Text("Поиск", color = colors.text, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
+            }
+        }
+
+        val shortcuts = buildList {
+            if (spotifySavedTracks.isNotEmpty()) {
+                add(Triple("Любимые треки", "Spotify · \${spotifySavedTracks.size}", spotifySavedTracks.firstOrNull()?.artworkUrl) to onOpenSpotify)
+            }
+            playlists.take(3).forEach { playlist ->
+                add(Triple(playlist.name, "Плейлист · \${playlist.tracks.size}", null) to { onPlayPlaylist(playlist.id) })
+            }
+            library.take(3).forEachIndexed { index, track ->
+                add(Triple(track.title, track.artist, track.artworkUri?.toString()) to { onPlayLocal(index) })
+            }
+        }.take(6)
+
+        if (shortcuts.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                shortcuts.chunked(2).forEach { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems.forEach { (item, action) ->
+                            Surface(
+                                modifier = Modifier.weight(1f).height(66.dp).clickable(onClick = action),
+                                shape = RoundedCornerShape(6.dp),
+                                color = colors.surfaceStrong
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(66.dp).background(Color(0xFF292929)), contentAlignment = Alignment.Center) {
+                                        if (!item.third.isNullOrBlank()) {
+                                            AsyncImage(model = item.third, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        } else {
+                                            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = spotifyGreen, modifier = Modifier.size(25.dp))
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
+                                        Text(item.first, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(item.second, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        } else {
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = colors.surfaceStrong) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = spotifyGreen, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Медиатека пока пуста", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Добавь локальные треки или подключи Spotify.", color = colors.muted, fontSize = 11.sp)
+                    }
                 }
             }
         }
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = preset,
-            shape = RoundedCornerShape(if (preset.expressive) 34.dp else 24.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
-        ) {
-            Text("Слушай по-своему", color = colors.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Ищи музыку в доступных каталогах или открывай собственную локальную медиатеку. Сервисы остаются отдельными источниками.",
-                color = colors.muted, fontSize = 12.sp, lineHeight = 17.sp
-            )
-            Spacer(Modifier.height(15.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onOpenSearch, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Search, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Поиск")
-                }
-                OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.LibraryMusic, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Медиатека")
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Недавно слушали", color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenLibrary) { Text("Показать всё", color = spotifyGreen, fontSize = 11.sp) }
+        }
+        if (listeningHistory.isEmpty()) {
+            Text("История появится здесь после воспроизведения музыки.", color = colors.muted, fontSize = 12.sp)
+        } else {
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                listeningHistory.take(10).forEach { entry ->
+                    Column(Modifier.width(132.dp).clickable { onPlayHistoryItem(entry) }) {
+                        Box(Modifier.size(132.dp).clip(RoundedCornerShape(5.dp)).background(colors.surfaceStrong), contentAlignment = Alignment.Center) {
+                            val cover = entry.artworkUri
+                            if (!cover.isNullOrBlank()) AsyncImage(model = cover, contentDescription = "Обложка \${entry.title}", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            else Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.muted, modifier = Modifier.size(38.dp))
+                        }
+                        Spacer(Modifier.height(7.dp))
+                        Text(entry.title, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(entry.artist, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
-        Text("ИСТОЧНИКИ", color = colors.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            HomeSourceTile(
-                modifier = Modifier.weight(1f),
-                title = "YouTube",
-                subtitle = "Каталог и доступные потоки",
-                icon = Icons.Filled.PlayCircle,
-                colors = colors,
-                onClick = onOpenSearch
-            )
-            HomeSourceTile(
-                modifier = Modifier.weight(1f),
-                title = "Spotify",
-                subtitle = "Connect и медиатека",
-                icon = Icons.Filled.GraphicEq,
-                colors = colors,
-                onClick = onOpenSpotify
-            )
-        }
-        HomeSourceTile(
-            modifier = Modifier.fillMaxWidth(),
-            title = "SoundCloud",
-            subtitle = "Авторизация, лайки и доступные автором треки",
-            icon = Icons.Filled.MusicNote,
-            colors = colors,
-            onClick = onOpenSoundCloud,
-            horizontal = true
-        )
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary),
-            shape = RoundedCornerShape(if (preset.expressive) 26.dp else 18.dp),
-            color = colors.surfaceStrong,
-            border = BorderStroke(1.dp, colors.border)
-        ) {
-            Row(
-                modifier = Modifier.padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(25.dp))
-                Spacer(Modifier.width(12.dp))
+
+        Text("Твои источники", color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Surface(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSpotify), shape = RoundedCornerShape(8.dp), color = Color(0xFF1D3325)) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(CircleShape).background(spotifyGreen), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = Color.Black, modifier = Modifier.size(26.dp))
+                }
+                Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Локальная коллекция", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Файлы, плейлисты и история прослушивания", color = colors.muted, fontSize = 11.sp)
+                    Text("Spotify Connect", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        if (spotifySavedTracks.isEmpty()) "Подключи аккаунт и синхронизируй Liked Songs" else "\${spotifySavedTracks.size} любимых треков синхронизировано",
+                        color = Color(0xFFC5DCCB), fontSize = 11.sp
+                    )
                 }
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть", tint = colors.primary)
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Открыть Spotify Connect", tint = spotifyGreen, modifier = Modifier.graphicsLayer { rotationZ = 180f })
             }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HomeSourceTile(
+                modifier = Modifier.weight(1f), title = "SoundCloud", subtitle = "Лайки и доступные потоки",
+                icon = Icons.Filled.MusicNote, colors = colors, onClick = onOpenSoundCloud
+            )
+            HomeSourceTile(
+                modifier = Modifier.weight(1f), title = "Локальная музыка", subtitle = "Файлы и плейлисты",
+                icon = Icons.Filled.FolderOpen, colors = colors, onClick = onOpenLibrary
+            )
         }
         Spacer(Modifier.height(8.dp))
     }
