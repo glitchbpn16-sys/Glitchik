@@ -249,6 +249,7 @@ class MascotActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    @UnstableApi
     private fun connectPlaybackSession() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
