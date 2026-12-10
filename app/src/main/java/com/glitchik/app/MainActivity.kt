@@ -782,6 +782,7 @@ class MainActivity : ComponentActivity() {
 private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
             CatalogSource.SPOTIFY -> {
+                controllerState.value?.pause()
                 onlineScope.launch {
                     runCatching {
                         spotifyOAuthClient.playTrack("spotify:track:${item.id}")
@@ -818,11 +819,16 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
             return
         }
 
+        controllerState.value?.pause()
         startActivity(
             Intent(this, YouTubeEmbeddedPlayerActivity::class.java)
                 .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_VIDEO_ID, videoId)
                 .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_TITLE, item.title)
                 .putExtra(YouTubeEmbeddedPlayerActivity.EXTRA_CREATOR, item.creator)
+                .putExtra(
+                    YouTubeEmbeddedPlayerActivity.EXTRA_PROVIDER_LABEL,
+                    item.source.label.uppercase(Locale.ROOT)
+                )
         )
     }
 
