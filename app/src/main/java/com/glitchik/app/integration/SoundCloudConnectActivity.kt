@@ -470,6 +470,7 @@ class SoundCloudConnectActivity : ComponentActivity() {
     }
 }
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class SoundCloudRedirectActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
