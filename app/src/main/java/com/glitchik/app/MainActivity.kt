@@ -358,7 +358,7 @@ private enum class AppTab(val title: String) {
 }
 
 private enum class LibrarySection {
-    TRACKS, PLAYLISTS, HISTORY
+    TRACKS, PLAYLISTS, HISTORY, SPOTIFY
 }
 
 private enum class SettingsSection(val title: String) {
@@ -515,6 +515,7 @@ class MainActivity : ComponentActivity() {
                 onSaveOnlineSettings = ::saveOnlineSettings,
                 onSearchOnline = ::searchOnline,
                 onPlayCatalogItem = ::playCatalogItem,
+                onPlaySpotifyTrack = ::playSavedSpotifyTrack,
                 onOpenProviderLink = ::openProviderLink,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
@@ -826,28 +827,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun playSavedSpotifyTrack(track: com.glitchik.app.integration.SpotifySavedTrack) {
+        playSpotifyTrack(track.id)
+    }
+
+    private fun playSpotifyTrack(trackId: String) {
+        controllerState.value?.pause()
+        onlineScope.launch {
+            runCatching {
+                spotifyOAuthClient.playTrack("spotify:track:$trackId")
+            }.onSuccess {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Запущено в Spotify на активном устройстве",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Не удалось запустить трек в Spotify.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
 private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
-            CatalogSource.SPOTIFY -> {
-                controllerState.value?.pause()
-                onlineScope.launch {
-                    runCatching {
-                        spotifyOAuthClient.playTrack("spotify:track:${item.id}")
-                    }.onSuccess {
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Запущено в Spotify на активном устройстве",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }.onFailure { error ->
-                        Toast.makeText(
-                            this@MainActivity,
-                            error.message ?: "Не удалось запустить трек в Spotify.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            }
+            CatalogSource.SPOTIFY -> playSpotifyTrack(item.id)
             CatalogSource.YOUTUBE_MUSIC,
             CatalogSource.YOUTUBE -> playYouTubeItem(item)
             CatalogSource.SOUNDCLOUD -> playSoundCloudItem(item)
@@ -1515,6 +1522,7 @@ private fun GlitchikApp(
     onSaveOnlineSettings: (String, String) -> Unit,
     onSearchOnline: (String, Set<CatalogSource>) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
+    onPlaySpotifyTrack: (com.glitchik.app.integration.SpotifySavedTrack) -> Unit,
     onOpenProviderLink: (String) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
@@ -1808,7 +1816,12 @@ private fun GlitchikApp(
                             onPlayPlaylist = onPlayPlaylist,
                             onPlayHistoryItem = onPlayHistoryItem,
                             onOpenSettings = { selectedTab = AppTab.SETTINGS },
-                            onOpenQueue = { selectedTab = AppTab.QUEUE }
+                            onOpenQueue = { selectedTab = AppTab.QUEUE },
+                            onOpenMascot = {
+                                context.startActivity(
+                                    Intent(context, com.glitchik.app.mascot.MascotActivity::class.java)
+                                )
+                            }
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
@@ -1856,6 +1869,9 @@ private fun GlitchikApp(
                             colors = colors, preset = visualPreset,
                             playlists = playlists, queueCount = queue.size,
                             listeningHistory = listeningHistory,
+                            spotifySavedTracks = spotifySavedTracks,
+                            onOpenSpotify = launchSpotifyLibrary,
+                            onPlaySpotifyTrack = onPlaySpotifyTrack,
                             onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary,
                             onCreatePlaylist = onCreatePlaylist, onPlayPlaylist = onPlayPlaylist,
                             onAddQueueToPlaylist = onAddQueueToPlaylist, onDeletePlaylist = onDeletePlaylist,
@@ -2250,6 +2266,90 @@ private fun DividerLine(colors: GlitchPalette) {
 }
 
 @Composable
+private fun BlobbyMascot(
+    size: androidx.compose.ui.unit.Dp,
+    onTap: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "bloobby-home-idle")
+    val bob by motion.animateFloat(
+        initialValue = -1.5f,
+        targetValue = 2.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1_700),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bloobby-home-bob"
+    )
+    val breathe by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2_100),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bloobby-home-breathe"
+    )
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer {
+                translationY = bob
+                scaleX = breathe
+                scaleY = breathe
+            }
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFE6F3),
+                        Color(0xFFFFA7D0),
+                        Color(0xFFD96BA8),
+                        Color(0x887B477E)
+                    ),
+                    center = Offset(0.31f, 0.22f),
+                    radius = size.value * 1.25f
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.58f), CircleShape)
+            .semantics {
+                contentDescription = "Bloobby — открыть маскота и голосовые настройки"
+                role = Role.Button
+            }
+            .clickable(onClick = onTap),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(start = size * 0.19f, top = size * 0.14f)
+                .size(size * 0.24f)
+                .background(Color.White.copy(alpha = 0.62f), CircleShape)
+        )
+        Row(
+            modifier = Modifier.offset(y = size * 0.035f),
+            horizontalArrangement = Arrangement.spacedBy(size * 0.18f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
+            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
+        }
+        Box(
+            Modifier
+                .offset(y = size * 0.17f)
+                .size(width = size * 0.16f, height = size * 0.075f)
+                .background(Color(0xFF8B385D), RoundedCornerShape(50))
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = size * 0.13f, bottom = size * 0.23f)
+                .size(size * 0.12f)
+                .background(Color.White.copy(alpha = 0.28f), CircleShape)
+        )
+    }
+}
+
+@Composable
 private fun HomeScreen(
     modifier: Modifier,
     colors: GlitchPalette,
@@ -2266,7 +2366,8 @@ private fun HomeScreen(
     onPlayPlaylist: (String) -> Unit,
     onPlayHistoryItem: (PlayedTrack) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenQueue: () -> Unit
+    onOpenQueue: () -> Unit,
+    onOpenMascot: () -> Unit
 ) {
     val spotifyGreen = Color(0xFF1ED760)
     Column(
@@ -2274,6 +2375,8 @@ private fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            BlobbyMascot(size = 54.dp, onTap = onOpenMascot)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Добрый вечер", color = colors.text, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
                 Text("Твоя музыка и подключённые сервисы", color = colors.muted, fontSize = 12.sp)
@@ -2470,6 +2573,9 @@ private fun LibraryScreen(
     playlists: List<StoredPlaylist>,
     queueCount: Int,
     listeningHistory: List<PlayedTrack>,
+    spotifySavedTracks: List<com.glitchik.app.integration.SpotifySavedTrack>,
+    onOpenSpotify: () -> Unit,
+    onPlaySpotifyTrack: (com.glitchik.app.integration.SpotifySavedTrack) -> Unit,
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
     onScan: () -> Unit,
@@ -2500,11 +2606,12 @@ private fun LibraryScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             listOf(
                 LibrarySection.TRACKS to "Треки",
                 LibrarySection.PLAYLISTS to "Плейлисты",
-                LibrarySection.HISTORY to "История"
+                LibrarySection.HISTORY to "История",
+                LibrarySection.SPOTIFY to "Spotify"
             ).forEach { (section, label) ->
                 FilterChip(
                     selected = librarySection == section,
@@ -2635,6 +2742,126 @@ private fun LibraryScreen(
                                 )
                             }
                         )
+                    }
+                }
+            }
+        } else if (librarySection == LibrarySection.SPOTIFY) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Spotify · Liked Songs", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${spotifySavedTracks.size} сохранённых композиций · данные Spotify",
+                        color = colors.muted,
+                        fontSize = 11.sp
+                    )
+                }
+                TextButton(onClick = onOpenSpotify) {
+                    Text("Синхронизировать", color = Color(0xFF1ED760), fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (spotifySavedTracks.isEmpty()) {
+                GlitchPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colors,
+                    preset = preset,
+                    shape = RoundedCornerShape(22.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Filled.GraphicEq,
+                            contentDescription = null,
+                            tint = Color(0xFF1ED760),
+                            modifier = Modifier.size(42.dp)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text("Подключи Spotify", color = colors.text, fontWeight = FontWeight.Bold)
+                        Text(
+                            "После авторизации синхронизируй Liked Songs. Список и обложки появятся здесь.",
+                            color = colors.muted,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 16.sp
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = onOpenSpotify, modifier = Modifier.fillMaxWidth()) {
+                            Text("Подключить Spotify")
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    items(spotifySavedTracks, key = { it.id }) { track ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "Воспроизвести ${track.title} в Spotify"
+                                }
+                                .clickable { onPlaySpotifyTrack(track) }
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.surfaceStrong),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!track.artworkUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = track.artworkUrl,
+                                        contentDescription = "Обложка ${track.album}",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Filled.MusicNote,
+                                        contentDescription = null,
+                                        tint = Color(0xFF1ED760),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    track.title,
+                                    color = colors.text,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    listOf(track.artists, track.album)
+                                        .filter(String::isNotBlank)
+                                        .joinToString(" · "),
+                                    color = colors.muted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(onClick = { onPlaySpotifyTrack(track) }) {
+                                Icon(
+                                    Icons.Filled.PlayArrow,
+                                    contentDescription = "Воспроизвести ${track.title}",
+                                    tint = Color(0xFF1ED760)
+                                )
+                            }
+                        }
                     }
                 }
             }
