@@ -4,8 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.StreamingService
-import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.services.peertube.PeertubeInstance
 import org.schabi.newpipe.extractor.services.peertube.PeertubeService
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -22,10 +20,9 @@ import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Metadata-only fallback for public YouTube search when the user has not
- * configured the official YouTube Data API key.
- *
- * This adapter is not used for authentication, playback or downloads.
+ * NewPipe integration for public catalogue search and permitted public audio
+ * streams from PeerTube, Bandcamp and media.ccc.de. YouTube remains metadata
+ * only, while SoundCloud uses its separate official-API gateway.
  */
 object NewPipeExtractorClient {
     private val initialized = AtomicBoolean(false)
