@@ -35,6 +35,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".YouTubeEmbeddedPlayerActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".integration.SpotifyConnectActivity"
             android:exported="false"
             android:launchMode="singleTop" />
