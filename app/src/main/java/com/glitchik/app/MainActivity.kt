@@ -700,12 +700,17 @@ class MainActivity : ComponentActivity() {
             } else null
 
             val youtubeMusicTask = if (CatalogSource.YOUTUBE_MUSIC in selectedSources) {
+                val configuredApiKey = youtubeApiKeyState.value.trim()
                 async {
                     captureCatalogSource(
                         CatalogSource.YOUTUBE_MUSIC,
                         "Поиск YouTube Music недоступен."
                     ) {
-                        NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
+                        if (configuredApiKey.isNotBlank()) {
+                            YouTubeDataApi().searchMusicVideos(normalizedQuery, configuredApiKey)
+                        } else {
+                            NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
+                        }
                     }
                 }
             } else null
