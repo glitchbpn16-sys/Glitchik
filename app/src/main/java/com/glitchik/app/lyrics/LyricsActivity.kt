@@ -69,6 +69,7 @@ import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
 
+@UnstableApi
 class LyricsActivity : ComponentActivity() {
     private val controllerState = mutableStateOf<MediaController?>(null)
     private val lyricsRevision = mutableIntStateOf(0)
