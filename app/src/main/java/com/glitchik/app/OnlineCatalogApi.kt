@@ -11,6 +11,7 @@ import java.net.URL
 
 enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
+    YOUTUBE_MUSIC("YouTube Music"),
     YOUTUBE("YouTube"),
     SOUNDCLOUD("SoundCloud")
 }
@@ -45,6 +46,7 @@ data class OnlineSearchState(
     val loading: Boolean = false,
     val message: String = "",
     val spotifyMessage: String? = null,
+    val youtubeMusicMessage: String? = null,
     val youtubeMessage: String? = null,
     val soundCloudMessage: String? = null
 )
