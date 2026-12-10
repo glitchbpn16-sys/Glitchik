@@ -323,7 +323,7 @@ class SpotifyOAuthClient(context: Context) {
             if (!token.scope.split(Regex("\\s+")).contains(requiredScope)) throw IllegalStateException(scopeError)
             response = send(token.accessToken)
         }
-        response
+        return response
     }
 
     suspend fun pausePlayback() = sendPlaybackCommand("PUT", "/pause")
