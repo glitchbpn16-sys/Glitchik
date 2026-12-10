@@ -59,6 +59,9 @@ class YouTubeEmbeddedPlayerActivity : ComponentActivity() {
 
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "YouTube Music" }
         val creator = intent.getStringExtra(EXTRA_CREATOR).orEmpty()
+        val providerLabel = intent.getStringExtra(EXTRA_PROVIDER_LABEL)
+            ?.takeIf(String::isNotBlank)
+            ?: "YOUTUBE MUSIC"
 
         setContent {
             MaterialTheme(
@@ -75,6 +78,7 @@ class YouTubeEmbeddedPlayerActivity : ComponentActivity() {
                 YouTubePlayerScreen(
                     title = title,
                     creator = creator,
+                    providerLabel = providerLabel,
                     onBack = { finish() },
                     createPlayer = {
                         createPlayerWebView(videoId)
@@ -191,6 +195,7 @@ class YouTubeEmbeddedPlayerActivity : ComponentActivity() {
         const val EXTRA_VIDEO_ID = "com.glitchik.app.extra.YOUTUBE_VIDEO_ID"
         const val EXTRA_TITLE = "com.glitchik.app.extra.YOUTUBE_TITLE"
         const val EXTRA_CREATOR = "com.glitchik.app.extra.YOUTUBE_CREATOR"
+        const val EXTRA_PROVIDER_LABEL = "com.glitchik.app.extra.YOUTUBE_PROVIDER_LABEL"
         private const val APP_ORIGIN = "https://com.glitchik.app"
         private const val APP_REFERER = "https://com.glitchik.app/"
     }
@@ -200,6 +205,7 @@ class YouTubeEmbeddedPlayerActivity : ComponentActivity() {
 private fun YouTubePlayerScreen(
     title: String,
     creator: String,
+    providerLabel: String,
     onBack: () -> Unit,
     createPlayer: () -> WebView
 ) {
@@ -232,7 +238,7 @@ private fun YouTubePlayerScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "YOUTUBE MUSIC",
+                        providerLabel,
                         color = Color(0xFFFF5252),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
