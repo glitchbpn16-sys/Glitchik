@@ -156,6 +156,7 @@ import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.ui.FloatingPlaybackPanel
+import com.glitchik.app.ui.SpotifyNowPlayingScreen
 import com.glitchik.app.ui.design.MetrolistCardItem
 import com.glitchik.app.ui.design.MetrolistCardsGroup
 import com.glitchik.app.ui.design.MetrolistFloatingTopAppBar
@@ -1390,6 +1391,10 @@ private fun GlitchikApp(
     }
     val colors = baseColors
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    val spotifyNowPlaying = shouldUseSpotifyNowPlayingShell(
+        visualPreset.designPreset,
+        isNowPlaying = selectedTab == AppTab.NOW_PLAYING
+    )
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     BackHandler(enabled = selectedTab != AppTab.HOME) {
@@ -1493,7 +1498,7 @@ private fun GlitchikApp(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    if (!isLandscape) Column {
+                    if (!isLandscape && !spotifyNowPlaying) Column {
                         if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.BOTTOM) MiniPlayerBar(
                             title = trackTitle,
                             artist = trackArtist,
@@ -1544,7 +1549,7 @@ private fun GlitchikApp(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isLandscape) {
+                    if (isLandscape && !spotifyNowPlaying) {
                         NavigationRail(
                             containerColor = colors.nav,
                             contentColor = colors.text
@@ -1583,23 +1588,25 @@ private fun GlitchikApp(
                         )
                     }
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp)
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (spotifyNowPlaying) 0.dp else 18.dp)
                     ) {
-                    Header(
-                        colors = colors,
-                        preset = visualPreset,
-                        queueCount = queue.size,
-                        onQueueClick = { selectedTab = AppTab.QUEUE },
-                        isSettings = selectedTab == AppTab.SETTINGS,
-                        isEqualizer = selectedTab == AppTab.EQUALIZER,
-                        onEqualizerClick = {
-                            selectedTab = if (selectedTab == AppTab.EQUALIZER) AppTab.HOME else AppTab.EQUALIZER
-                        },
-                        onSettingsClick = {
-                            selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
-                        }
-                    )
-                    Spacer(Modifier.height(10.dp))
+                    if (!spotifyNowPlaying) {
+                        Header(
+                            colors = colors,
+                            preset = visualPreset,
+                            queueCount = queue.size,
+                            onQueueClick = { selectedTab = AppTab.QUEUE },
+                            isSettings = selectedTab == AppTab.SETTINGS,
+                            isEqualizer = selectedTab == AppTab.EQUALIZER,
+                            onEqualizerClick = {
+                                selectedTab = if (selectedTab == AppTab.EQUALIZER) AppTab.HOME else AppTab.EQUALIZER
+                            },
+                            onSettingsClick = {
+                                selectedTab = if (selectedTab == AppTab.SETTINGS) AppTab.HOME else AppTab.SETTINGS
+                            }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     if (hasTrack && selectedTab != AppTab.NOW_PLAYING && miniPlayerPlacement == MiniPlayerPlacement.TOP) {
                         MiniPlayerBar(
                             title = trackTitle,
@@ -1648,6 +1655,8 @@ private fun GlitchikApp(
                                 )
                             },
                             onOpenSourceLink = onOpenProviderLink,
+                            onClosePlayer = { selectedTab = AppTab.HOME },
+                            onOpenQueue = { selectedTab = AppTab.QUEUE }
                         )
                         AppTab.SEARCH -> SearchScreen(
                             modifier = Modifier.weight(1f),
@@ -2525,7 +2534,8 @@ private fun PlayerScreen(
     onScrubStart: () -> Unit, onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit, onTogglePlay: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onPickAudio: () -> Unit,
-    onOpenLyrics: () -> Unit, onOpenSourceLink: (String) -> Unit
+    onOpenLyrics: () -> Unit, onOpenSourceLink: (String) -> Unit,
+    onClosePlayer: () -> Unit, onOpenQueue: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
     val layoutMode = resolvePlayerLayoutMode(configuration.screenWidthDp, configuration.screenHeightDp)
@@ -2536,6 +2546,39 @@ private fun PlayerScreen(
     val soundCloudLink = player?.currentMediaItem
         ?.takeIf { it.mediaId.startsWith("soundcloud:") || it.mediaId.startsWith("extractor:SOUNDCLOUD:") }
         ?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.startsWith("https://soundcloud.com/") }
+
+    if (shouldUseSpotifyNowPlayingShell(preset.designPreset, isNowPlaying = true)) {
+        SpotifyNowPlayingScreen(
+            modifier = modifier,
+            title = title,
+            artist = artist,
+            artworkUri = artworkUri,
+            isPlaying = isPlaying,
+            isShuffle = isShuffle,
+            repeatMode = repeatMode,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            isScrubbing = isScrubbing,
+            scrubPosition = scrubPosition,
+            hasTrack = hasTrack,
+            queueCount = queue.size,
+            sourceUrl = soundCloudLink,
+            onClosePlayer = onClosePlayer,
+            onOpenQueue = onOpenQueue,
+            onScrubStart = onScrubStart,
+            onScrub = onScrub,
+            onScrubEnd = onScrubEnd,
+            onTogglePlay = onTogglePlay,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onToggleShuffle = onToggleShuffle,
+            onToggleRepeat = onToggleRepeat,
+            onPickAudio = onPickAudio,
+            onOpenLyrics = onOpenLyrics,
+            onOpenSourceLink = onOpenSourceLink
+        )
+        return
+    }
 
     if (layoutMode == PlayerLayoutMode.PORTRAIT) {
         LazyColumn(
