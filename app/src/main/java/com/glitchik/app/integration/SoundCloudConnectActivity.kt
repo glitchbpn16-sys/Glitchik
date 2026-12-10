@@ -106,6 +106,7 @@ private data class SoundCloudScreenState(
     val recommendations: List<SoundCloudSavedTrack> = emptyList()
 )
 
+@UnstableApi
 class SoundCloudConnectActivity : ComponentActivity() {
     private val screenState = mutableStateOf(SoundCloudScreenState())
     private val libraryStore by lazy { ProviderLibraryStore(applicationContext) }
