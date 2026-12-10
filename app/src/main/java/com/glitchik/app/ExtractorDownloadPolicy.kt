@@ -6,7 +6,7 @@ package com.glitchik.app
  * HLS/DASH URLs may be played by Media3 but are not direct download files.
  * A download is exposed only when a provider separately authorizes it.
  */
-internal data class ExtractedAudioStream(
+data class ExtractedAudioStream(
     val url: String,
     val mimeType: String,
     val fileExtension: String?,
