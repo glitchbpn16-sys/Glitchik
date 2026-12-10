@@ -952,7 +952,7 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
         }
     }
 
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     private fun connectController() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -3430,7 +3430,7 @@ private fun QueueScreen(
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 @Composable
 private fun SettingsScreen(
     modifier: Modifier,
