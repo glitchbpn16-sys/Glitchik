@@ -33,7 +33,8 @@ class ProviderLibraryStore(context: Context) {
             addedAt = item.optString("addedAt").takeIf(String::isNotBlank),
             artworkUrl = item.optString("artworkUrl").takeIf { it.startsWith("https://") },
             durationMs = item.optLong("durationMs").coerceAtLeast(0L),
-            spotifyUri = item.optString("spotifyUri").takeIf { it.startsWith("spotify:track:") } ?: "spotify:track:$id"
+            spotifyUri = item.optString("spotifyUri").takeIf { it.startsWith("spotify:track:") } ?: "spotify:track:$id",
+            isPlayable = item.optBoolean("isPlayable", true)
         )
     }
 
@@ -50,6 +51,7 @@ class ProviderLibraryStore(context: Context) {
                 .put("artworkUrl", track.artworkUrl)
                 .put("durationMs", track.durationMs)
                 .put("spotifyUri", track.spotifyUri)
+                .put("isPlayable", track.isPlayable)
         })
     }
 
