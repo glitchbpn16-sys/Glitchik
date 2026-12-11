@@ -522,12 +522,12 @@ class SpotifyConnectActivity : ComponentActivity() {
                     refreshDevices()
                 }
                 .onFailure { failure ->
-                    val savedSession = runCatching { oauthClient.hasStoredAuthorization() }.getOrDefault(false)
-                    status = if (savedSession) {
-                        "Токены сохранены, но не удалось загрузить профиль Spotify. Проверь сеть и нажми «Проверить сохранённую сессию». Причина: ${failure.message ?: "ошибка профиля"}"
-                    } else {
-                        failure.message?.takeIf(String::isNotBlank)
-                            ?: "Не удалось завершить вход Spotify. Сверь Client ID и Redirect URI с Developer Dashboard."
+                    status = when (failure) {
+                        is SpotifyProfileFetchException ->
+                            "${failure.message} Нажми «Проверить сохранённую сессию» после восстановления сети."
+                        else ->
+                            failure.message?.takeIf(String::isNotBlank)
+                                ?: "Не удалось завершить вход Spotify. Сверь Client ID и Redirect URI с Developer Dashboard."
                     }
                 }
             busy = false
