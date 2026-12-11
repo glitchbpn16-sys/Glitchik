@@ -1409,7 +1409,13 @@ private fun SpotifyArtwork(url: String?, modifier: Modifier, aspect: Float, desc
         modifier.aspectRatio(aspect).clip(RoundedCornerShape(4.dp)).background(SpotifyHover),
         contentAlignment = Alignment.Center
     ) {
-        if (!url.isNullOrBlank() && url.startsWith("https://")) {
+        val supportedArtworkUri = url?.let {
+            it.startsWith("https://") ||
+                it.startsWith("content://") ||
+                it.startsWith("file://") ||
+                it.startsWith("android.resource://")
+        } == true
+        if (supportedArtworkUri) {
             AsyncImage(model = url, contentDescription = description, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             Icon(Icons.Filled.MusicNote, contentDescription = null, tint = SpotifySubtle.copy(alpha = 0.45f), modifier = Modifier.size(24.dp))
