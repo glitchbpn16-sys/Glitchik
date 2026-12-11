@@ -127,6 +127,15 @@ class ProviderLibraryStore(context: Context) {
     }
 
     @Synchronized
+    fun clearSpotifyAlbums() {
+        spotifyAlbumsFile.delete()
+    }
+
+    @Synchronized
+    fun clearSpotifyPlaylists() {
+        spotifyPlaylistsFile.delete()
+    }
+    @Synchronized
     fun loadSoundCloudTracks(): List<SoundCloudSavedTrack> = readArray(soundCloudFile) { item ->
         val id = item.optString("id")
         val title = item.optString("title")
