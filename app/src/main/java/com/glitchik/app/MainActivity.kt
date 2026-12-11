@@ -1962,7 +1962,7 @@ private fun GlitchikApp(
                         artworkUrl = item.artworkUrl,
                         spotifyUri = "spotify:track:" + item.id,
                         spotifyUrl = item.permalinkUrl,
-                        isPlayable = true
+                        isPlayable = item.playable
                     )
                 }
             SpotifyShell(
