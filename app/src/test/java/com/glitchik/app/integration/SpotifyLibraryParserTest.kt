@@ -313,6 +313,65 @@ class SpotifyLibraryParserTest {
         assertNull(page.items.single().artworkUrl)
         assertNull(page.items.single().spotifyUrl)
     }
+
+    @Test
+    fun parsesTopTracksAndSkipsUnsupportedItems() {
+        val tracks = SpotifyLibraryParser.parseTopTracks(
+            """
+            {
+              "items": [
+                {
+                  "id": "track123456789",
+                  "type": "track",
+                  "name": "Top Song",
+                  "uri": "spotify:track:track123456789",
+                  "duration_ms": 190000,
+                  "artists": [{"name": "Top Artist"}],
+                  "album": {
+                    "name": "Top Album",
+                    "images": [{"url": "https://i.scdn.co/image/top"}]
+                  },
+                  "external_urls": {"spotify": "https://open.spotify.com/track/track123456789"}
+                },
+                {"id": "episode123456", "type": "episode", "name": "Podcast"},
+                {"type": "track", "name": "Missing identity"}
+              ]
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(1, tracks.size)
+        assertEquals("Top Song", tracks.single().title)
+        assertEquals("Top Artist", tracks.single().artists)
+        assertEquals("Top Album", tracks.single().album)
+        assertEquals("https://i.scdn.co/image/top", tracks.single().artworkUrl)
+        assertEquals("spotify:track:track123456789", tracks.single().spotifyUri)
+    }
+
+    @Test
+    fun parsesCreatedPlaylistResponseWithSpotifyAttributionUrl() {
+        val playlist = SpotifyLibraryParser.parseCreatedPlaylist(
+            """
+            {
+              "id": "playlist123456789",
+              "name": "My Top Tracks",
+              "description": "Generated in Glitchik",
+              "public": false,
+              "collaborative": false,
+              "owner": {"display_name": "Account Owner"},
+              "items": {"total": 20},
+              "external_urls": {"spotify": "https://open.spotify.com/playlist/playlist123456789"},
+              "images": []
+            }
+            """.trimIndent()
+        )
+
+        assertEquals("playlist123456789", playlist?.id)
+        assertEquals("My Top Tracks", playlist?.name)
+        assertEquals(20, playlist?.trackCount)
+        assertEquals(false, playlist?.isPublic)
+        assertEquals("https://open.spotify.com/playlist/playlist123456789", playlist?.spotifyUrl)
+    }
 }
 
 class SpotifyRemotePlaybackParserTest {
