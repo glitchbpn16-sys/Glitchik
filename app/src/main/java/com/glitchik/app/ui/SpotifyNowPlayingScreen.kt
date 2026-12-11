@@ -88,6 +88,7 @@ internal fun SpotifyNowPlayingScreen(
     onPlaybackSpeedChange: (Float) -> Unit,
     playbackPitch: Float,
     onPlaybackPitchChange: (Float) -> Unit,
+    playbackToolsEnabled: Boolean,
     onStartSleepTimer: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit,
     onPickAudio: () -> Unit,
@@ -158,7 +159,7 @@ internal fun SpotifyNowPlayingScreen(
                         PlaybackToolsRow(
                             speed = playbackSpeed,
                             pitch = playbackPitch,
-                            enabled = hasTrack,
+                            enabled = playbackToolsEnabled,
                             onSpeedChange = onPlaybackSpeedChange,
                             onPitchChange = onPlaybackPitchChange,
                             onStartSleepTimer = onStartSleepTimer,
@@ -215,7 +216,7 @@ internal fun SpotifyNowPlayingScreen(
                 PlaybackToolsRow(
                     speed = playbackSpeed,
                     pitch = playbackPitch,
-                    enabled = hasTrack,
+                    enabled = playbackToolsEnabled,
                     onSpeedChange = onPlaybackSpeedChange,
                     onPitchChange = onPlaybackPitchChange,
                     onStartSleepTimer = onStartSleepTimer,
