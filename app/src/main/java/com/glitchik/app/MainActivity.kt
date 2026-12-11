@@ -70,7 +70,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
@@ -990,7 +989,6 @@ private fun GlitchikApp(
     var searchQuery by remember { mutableStateOf("") }
 
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
-    var isShuffle by remember(player) { mutableStateOf(player?.shuffleModeEnabled == true) }
     var repeatMode by remember(player) { mutableIntStateOf(player?.repeatMode ?: Player.REPEAT_MODE_OFF) }
     var trackTitle by remember(player) {
         mutableStateOf(player?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Выбери музыку")
@@ -1020,7 +1018,6 @@ private fun GlitchikApp(
         durationMs = activePlayer.duration.takeIf { it > 0L }?.toFloat() ?: 0f
         if (!isScrubbing) positionMs = activePlayer.currentPosition.coerceAtLeast(0L).toFloat()
         isPlaying = activePlayer.isPlaying
-        isShuffle = activePlayer.shuffleModeEnabled
         repeatMode = activePlayer.repeatMode
     }
 
@@ -1040,7 +1037,6 @@ private fun GlitchikApp(
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
-                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { isShuffle = shuffleModeEnabled }
                 override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
             }
             activePlayer.addListener(listener)
@@ -1189,7 +1185,7 @@ private fun GlitchikApp(
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri, isPlaying = isPlaying,
-                            isShuffle = isShuffle, repeatMode = repeatMode,
+                            repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
                             colors = colors, preset = visualPreset, hasTrack = hasTrack,
@@ -1199,7 +1195,6 @@ private fun GlitchikApp(
                             onTogglePlay = { if (isPlaying) player?.pause() else player?.play() },
                             onPrevious = { player?.seekToPreviousMediaItem() },
                             onNext = { player?.seekToNextMediaItem() },
-                            onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
                             onMascotSpeak = onMascotSpeak
@@ -1942,7 +1937,6 @@ private fun PlayerScreen(
     artist: String,
     artworkUri: Uri?,
     isPlaying: Boolean,
-    isShuffle: Boolean,
     repeatMode: Int,
     positionMs: Float,
     durationMs: Float,
@@ -1957,7 +1951,6 @@ private fun PlayerScreen(
     onTogglePlay: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
     onMascotSpeak: () -> Unit
@@ -2060,9 +2053,6 @@ private fun PlayerScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
-                        Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать", tint = if (isShuffle) colors.primary else colors.muted)
-                    }
                     IconButton(onClick = onPrevious, enabled = hasTrack) {
                         Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = colors.text, modifier = Modifier.size(31.dp))
                     }
