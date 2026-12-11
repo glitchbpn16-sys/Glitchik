@@ -284,10 +284,12 @@ class SpotifyOAuthClient(
         path: String,
         body: String? = null,
         requiredScope: String,
-        scopeError: String
+        scopeError: String,
+        accessTokenOverride: String? = null
     ): SpotifyApiResponse {
         var token = tokenStore.load()
             ?: throw IllegalStateException("Сначала подключи аккаунт Spotify.")
+        if (!accessTokenOverride.isNullOrBlank()) token = token.copy(accessToken = accessTokenOverride)
         if (token.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
             token = refresh(token)
             tokenStore.save(token)
@@ -775,7 +777,8 @@ class SpotifyOAuthClient(
             method = "GET",
             path = PROFILE_PATH,
             requiredScope = "user-read-private",
-            scopeError = "Для чтения профиля переподключи Spotify и разреши чтение профиля."
+            scopeError = "Для чтения профиля переподключи Spotify и разреши чтение профиля.",
+            accessTokenOverride = accessToken
         )
         if (response.statusCode !in 200..299) {
             throw IllegalStateException(
