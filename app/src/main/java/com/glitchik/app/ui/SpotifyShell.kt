@@ -88,7 +88,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -319,6 +318,8 @@ internal fun SpotifyShell(
                         )
                         SpotifyShellPage.TOP_TRACKS -> SpotifyTopTracksContent(
                             modifier = Modifier.weight(1f),
+                            isConnected = isConnected,
+                            onConnect = onConnect,
                             tracks = topTracks,
                             loading = topTracksLoading,
                             errorMessage = topTracksError,
@@ -1077,7 +1078,6 @@ private fun SpotifyPlaylistLibraryContent(
     loading: Boolean,
     errorMessage: String?,
     onSelectPlaylist: (SpotifyUserPlaylist) -> Unit,
-    onCreatePlaylist: (String, String, Boolean, List<String>) -> Unit,
     onCreatePlaylist: (String, String, Boolean, List<String>) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -1753,6 +1753,8 @@ private fun SpotifySavedTrack.toSpotifyPlaylistTrack() = SpotifyPlaylistTrack(
 @Composable
 private fun SpotifyTopTracksContent(
     modifier: Modifier,
+    isConnected: Boolean,
+    onConnect: () -> Unit,
     tracks: List<SpotifyPlaylistTrack>,
     loading: Boolean,
     errorMessage: String?,
@@ -1765,8 +1767,8 @@ private fun SpotifyTopTracksContent(
     var range by remember { mutableStateOf(selectedRange) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        onLoadTopTracks(range)
+    LaunchedEffect(isConnected) {
+        if (isConnected) onLoadTopTracks(range)
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -1777,7 +1779,7 @@ private fun SpotifyTopTracksContent(
             listOf(
                 "short_term" to "4 недели",
                 "medium_term" to "6 месяцев",
-                "long_term" to "Всё время"
+                "long_term" to "Долгий срок"
             ).forEach { (key, label) ->
                 TextButton(
                     onClick = {
@@ -1788,6 +1790,14 @@ private fun SpotifyTopTracksContent(
                     Text(label, color = if (range == key) SpotifyGreen else SpotifySubtle, fontSize = 11.sp)
                 }
             }
+        }
+        if (!isConnected) {
+            SpotifyEmptyLine("Подключи Spotify, чтобы загрузить персональный рейтинг треков.")
+            Button(
+                onClick = onConnect,
+                colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
+                shape = CircleShape
+            ) { Text("Подключить Spotify") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(
@@ -1909,7 +1919,6 @@ private fun SpotifyCreatePlaylistDialog(
 
 @Composable
 private fun SpotifyEmbedContent(modifier: Modifier) {
-    val context = LocalContext.current
     var sourceLink by remember { mutableStateOf("") }
     var embedUrl by remember { mutableStateOf<String?>(null) }
     var validationError by remember { mutableStateOf<String?>(null) }
