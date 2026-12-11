@@ -11,6 +11,7 @@ object PlaybackTuningPolicy {
     const val MAX_PITCH = 2.0f
 
     val speedPresets: List<Float> = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+    val pitchPresets: List<Float> = listOf(0.75f, 0.9f, 1.0f, 1.1f, 1.25f, 1.5f)
 
     fun normalizeSpeed(value: Float): Float =
         if (value.isFinite()) value.coerceIn(MIN_SPEED, MAX_SPEED) else 1.0f

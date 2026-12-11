@@ -19,6 +19,14 @@ class PlaybackTuningPolicyTest {
     }
 
     @Test
+    fun exposesDistinctSpeedAndPitchPresets() {
+        assertEquals(1.0f, PlaybackTuningPolicy.speedPresets[2], 0.0001f)
+        assertEquals(1.0f, PlaybackTuningPolicy.pitchPresets[2], 0.0001f)
+        assertEquals(1.25f, PlaybackTuningPolicy.speedPresets[3], 0.0001f)
+        assertEquals(1.1f, PlaybackTuningPolicy.pitchPresets[3], 0.0001f)
+    }
+
+    @Test
     fun fallsBackToNeutralPlaybackForNonFiniteValues() {
         assertEquals(1.0f, PlaybackTuningPolicy.normalizeSpeed(Float.NaN), 0.0001f)
         assertEquals(1.0f, PlaybackTuningPolicy.normalizeSpeed(Float.POSITIVE_INFINITY), 0.0001f)
