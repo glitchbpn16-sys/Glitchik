@@ -777,16 +777,16 @@ class MainActivity : ComponentActivity() {
 
     private fun playSpotifyRemoteTrack(uri: String) {
         controllerState.value?.pause()
-        withSpotifyCommand { spotifyOAuthClient.playTrack(uri) }
+        withSpotifyCommand { spotifyOAuthClient.playTrack(uri, spotifyRemotePlaybackState.value?.device?.id) }
     }
 
     private fun playSpotifyRemoteContext(contextUri: String, offsetUri: String?) {
         controllerState.value?.pause()
-        withSpotifyCommand { spotifyOAuthClient.playContext(contextUri, offsetUri) }
+        withSpotifyCommand { spotifyOAuthClient.playContext(contextUri, offsetUri, spotifyRemotePlaybackState.value?.device?.id) }
     }
     private fun playSpotifyRemoteTracks(trackUris: List<String>) {
         controllerState.value?.pause()
-        withSpotifyCommand { spotifyOAuthClient.playTracks(trackUris) }
+        withSpotifyCommand { spotifyOAuthClient.playTracks(trackUris, spotifyRemotePlaybackState.value?.device?.id) }
     }
 
     private fun toggleSpotifyPlayback() {
