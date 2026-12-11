@@ -249,12 +249,15 @@ internal object SpotifyLibraryParser {
             )
         }
 
+        val isPlaying = root.optBoolean("is_playing", false)
+        if (!isPlaying && track == null && device == null) return null
+
         val duration = track?.durationMs ?: 0L
         val progress = root.optLong("progress_ms", 0L).coerceAtLeast(0L)
             .let { if (duration > 0L) it.coerceAtMost(duration) else it }
 
         return SpotifyRemotePlaybackState(
-            isPlaying = root.optBoolean("is_playing", false),
+            isPlaying = isPlaying,
             progressMs = progress,
             track = track,
             device = device,
