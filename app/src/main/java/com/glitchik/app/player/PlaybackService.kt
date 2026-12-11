@@ -79,6 +79,8 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            // Enforce sequential playback even if a system controller requests shuffle.
+            if (shuffleModeEnabled) player?.shuffleModeEnabled = false
             persistPlaybackState()
         }
 
@@ -312,15 +314,14 @@ class PlaybackService : MediaSessionService() {
         val startIndex = preferences.getInt(KEY_CURRENT_INDEX, 0)
             .coerceIn(0, restoredItems.lastIndex)
         val startPosition = preferences.getLong(KEY_POSITION_MS, 0L).coerceAtLeast(0L)
-        val repeatMode = preferences.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
-            .takeIf {
-                it == Player.REPEAT_MODE_OFF ||
-                    it == Player.REPEAT_MODE_ONE ||
-                    it == Player.REPEAT_MODE_ALL
-            } ?: Player.REPEAT_MODE_OFF
-
-        target.shuffleModeEnabled = preferences.getBoolean(KEY_SHUFFLE, false)
-        target.repeatMode = repeatMode
+        val playbackSettings = PlaybackConfigurationPolicy.restore(
+            repeatMode = preferences.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF),
+            shuffleEnabled = preferences.getBoolean(KEY_SHUFFLE, false)
+        )
+        target.shuffleModeEnabled = playbackSettings.shuffleEnabled
+        target.repeatMode = playbackSettings.repeatMode
+        // Drop the legacy preference so old installs cannot restore shuffle later.
+        preferences.edit().remove(KEY_SHUFFLE).apply()
         target.setMediaItems(restoredItems, startIndex, startPosition)
         target.prepare()
     }
@@ -334,7 +335,7 @@ class PlaybackService : MediaSessionService() {
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
             .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
             .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
-            .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
+            .putBoolean(KEY_SHUFFLE, false)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
             .apply()
     }
