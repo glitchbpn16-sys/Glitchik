@@ -231,18 +231,18 @@ class SpotifyConnectActivity : ComponentActivity() {
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
                                             .clickable(enabled = !busy && !device.isRestricted) { activateDevice(device) },
                                         shape = RoundedCornerShape(14.dp),
-                                        color = if (device.isActive) Color(0xFF163824) else MaterialTheme.colorScheme.surfaceVariant
+                                        color = if (device.isActive) Color(0xFF282828) else MaterialTheme.colorScheme.surfaceVariant
                                     ) {
                                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(device.name, color = if (device.isActive) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                                 Text(
                                                     device.type + if (device.isActive) " · Активно" else if (device.isRestricted) " · Недоступно" else " · Нажми для переключения",
-                                                    color = if (device.isActive) Color(0xFFB7EBC8) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    color = if (device.isActive) Color(0xFF1DB954) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontSize = 10.sp
                                                 )
                                             }
-                                            if (device.isActive) Text("Подключено", color = Color(0xFF1ED760), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            if (device.isActive) Text("Подключено", color = Color(0xFF1DB954), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             else if (!device.isRestricted) Text("Подключить", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
