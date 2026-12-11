@@ -175,6 +175,11 @@ class SpotifyOAuthClient(
         val token = exchangedToken.copy(
             scope = exchangedToken.scope.ifBlank { SPOTIFY_REQUESTED_SCOPES }
         )
+        if (token.refreshToken.isBlank()) {
+            throw IllegalStateException(
+                "Spotify не вернул refresh token. Защищённое долговременное подключение не создано; повтори вход."
+            )
+        }
         tokenStore.save(token)
         tokenStore.clearPending()
         try {
