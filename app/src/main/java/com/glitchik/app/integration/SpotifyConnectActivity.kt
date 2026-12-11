@@ -65,9 +65,9 @@ private fun SpotifyGlitchikTheme(
     val foreground = Color(colors.text)
     val scheme = if (background.luminance() >= 0.45f) {
         lightColorScheme(
-            primary = Color(colors.primary),
-            onPrimary = Color(colors.onPrimary),
-            secondary = Color(colors.secondary),
+            primary = Color.White,
+            onPrimary = Color.Black,
+            secondary = Color(0xFFB3B3B3),
             background = background,
             surface = Color(colors.surfaceStrong),
             surfaceVariant = Color(colors.surface),
@@ -77,9 +77,9 @@ private fun SpotifyGlitchikTheme(
         )
     } else {
         darkColorScheme(
-            primary = Color(colors.primary),
-            onPrimary = Color(colors.onPrimary),
-            secondary = Color(colors.secondary),
+            primary = Color.White,
+            onPrimary = Color.Black,
+            secondary = Color(0xFFB3B3B3),
             background = background,
             surface = Color(colors.surfaceStrong),
             surfaceVariant = Color(colors.surface),
@@ -163,8 +163,13 @@ class SpotifyConnectActivity : ComponentActivity() {
                             ) {
                                 Text("Войти через Spotify")
                             }
+                            TextButton(
+                                onClick = { loadStoredAccount() },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Проверить сохранённую сессию", color = MaterialTheme.colorScheme.onSurface) }
                             Text(
-                                "В Spotify Developer Dashboard Redirect URI должен быть: ${SpotifyOAuthClient.REDIRECT_URI}",
+                                "Client ID: ${SpotifyOAuthClient.CLIENT_ID}\nRedirect URI: ${SpotifyOAuthClient.REDIRECT_URI}",
                                 modifier = Modifier.padding(top = 8.dp),
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -448,9 +453,9 @@ class SpotifyConnectActivity : ComponentActivity() {
                     }
                 }
                 .onFailure { error ->
-                    account = null
+                    // Keep the stored session intact. A transient /me failure must not look like logout.
                     status = error.message?.takeIf(String::isNotBlank)
-                        ?: "Не удалось проверить сессию. Данные не удалены; можно подключить аккаунт заново."
+                        ?: "Не удалось проверить сессию. Данные не удалены; повтори проверку."
                 }
         }
     }
@@ -516,8 +521,13 @@ class SpotifyConnectActivity : ComponentActivity() {
                     refreshDevices()
                 }
                 .onFailure { failure ->
-                    status = failure.message?.takeIf(String::isNotBlank)
-                        ?: "Не удалось завершить вход Spotify. Проверь зарегистрированный Redirect URI."
+                    val savedSession = runCatching { oauthClient.hasStoredAuthorization() }.getOrDefault(false)
+                    status = if (savedSession) {
+                        "Токены сохранены, но не удалось загрузить профиль Spotify. Проверь сеть и нажми «Проверить сохранённую сессию». Причина: ${failure.message ?: "ошибка профиля"}"
+                    } else {
+                        failure.message?.takeIf(String::isNotBlank)
+                            ?: "Не удалось завершить вход Spotify. Сверь Client ID и Redirect URI с Developer Dashboard."
+                    }
                 }
             busy = false
             if (account != null) syncSavedTracks()
