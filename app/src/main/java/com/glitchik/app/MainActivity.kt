@@ -648,11 +648,18 @@ class MainActivity : ComponentActivity() {
                 val account = spotifyOAuthClient.getStoredAccount()
                 spotifyAccountState.value = account
                 if (account == null) {
+                    spotifyPlaybackSelectedState.value = false
                     spotifyRemotePlaybackState.value = null
                     spotifyRecentlyPlayedState.value = emptyList()
                     spotifySavedTracksState.value = emptyList()
                     spotifySavedAlbumsState.value = emptyList()
                     spotifyUserPlaylistsState.value = emptyList()
+                    spotifyPlaylistTracksState.value = emptyList()
+                    spotifyAlbumTracksState.value = emptyList()
+                    spotifySelectedPlaylistState.value = null
+                    spotifySelectedAlbumState.value = null
+                    spotifyVolumeErrorState.value = null
+                    spotifyLibraryErrorState.value = null
                     providerLibraryStore.clearSpotifyTracks()
                     providerLibraryStore.clearSpotifyAlbums()
                     providerLibraryStore.clearSpotifyPlaylists()
