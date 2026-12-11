@@ -389,6 +389,20 @@ class MainActivity : ComponentActivity() {
     private lateinit var providerLibraryStore: com.glitchik.app.integration.ProviderLibraryStore
     private val equalizerUiState = mutableStateOf(EqualizerUiState())
     private val spotifySavedTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifySavedTrack>>(emptyList())
+    private val spotifyAccountState = mutableStateOf<com.glitchik.app.integration.SpotifyAccount?>(null)
+    private val spotifySavedAlbumsState = mutableStateOf<List<com.glitchik.app.integration.SpotifySavedAlbum>>(emptyList())
+    private val spotifyUserPlaylistsState = mutableStateOf<List<com.glitchik.app.integration.SpotifyUserPlaylist>>(emptyList())
+    private val spotifyRemotePlaybackState = mutableStateOf<com.glitchik.app.integration.SpotifyRemotePlaybackState?>(null)
+    private val spotifyPlaylistTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifyPlaylistTrack>>(emptyList())
+    private val spotifyAlbumTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifyPlaylistTrack>>(emptyList())
+    private val spotifySelectedPlaylistState = mutableStateOf<com.glitchik.app.integration.SpotifyUserPlaylist?>(null)
+    private val spotifySelectedAlbumState = mutableStateOf<com.glitchik.app.integration.SpotifySavedAlbum?>(null)
+    private val spotifyLibraryLoadingState = mutableStateOf(false)
+    private val spotifySyncProgressState = mutableStateOf<String?>(null)
+    private val spotifyLibraryErrorState = mutableStateOf<String?>(null)
+    private val spotifyVolumeErrorState = mutableStateOf<String?>(null)
+    private var spotifySyncJob: Job? = null
+    private var spotifyPlaybackPollingJob: Job? = null
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         runOnUiThread { refreshEqualizerUiState() }
     }
@@ -419,6 +433,8 @@ class MainActivity : ComponentActivity() {
         spotifyOAuthClient = com.glitchik.app.integration.SpotifyOAuthClient(applicationContext)
         providerLibraryStore = com.glitchik.app.integration.ProviderLibraryStore(applicationContext)
         spotifySavedTracksState.value = providerLibraryStore.loadSpotifyTracks()
+        spotifySavedAlbumsState.value = providerLibraryStore.loadSpotifyAlbums()
+        spotifyUserPlaylistsState.value = providerLibraryStore.loadSpotifyPlaylists()
         playlistsState.value = playlistStore.loadAll()
         historyStore = ListeningHistoryStore(applicationContext)
         refreshListeningHistory()
