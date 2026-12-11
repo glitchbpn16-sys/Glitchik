@@ -2711,7 +2711,7 @@ private fun HomeScreen(
     onOpenQueue: () -> Unit,
     onOpenMascot: () -> Unit
 ) {
-    val spotifyGreen = Color(0xFF1ED760)
+    val spotifyGreen = Color(0xFF1DB954)
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -3098,7 +3098,7 @@ private fun LibraryScreen(
                     )
                 }
                 TextButton(onClick = onOpenSpotify) {
-                    Text("Синхронизировать", color = Color(0xFF1ED760), fontSize = 11.sp)
+                    Text("Синхронизировать", color = Color(0xFF1DB954), fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -3117,7 +3117,7 @@ private fun LibraryScreen(
                         Icon(
                             Icons.Filled.GraphicEq,
                             contentDescription = null,
-                            tint = Color(0xFF1ED760),
+                            tint = Color(0xFF1DB954),
                             modifier = Modifier.size(42.dp)
                         )
                         Spacer(Modifier.height(10.dp))
@@ -3171,7 +3171,7 @@ private fun LibraryScreen(
                                     Icon(
                                         Icons.Filled.MusicNote,
                                         contentDescription = null,
-                                        tint = Color(0xFF1ED760),
+                                        tint = Color(0xFF1DB954),
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -3200,7 +3200,7 @@ private fun LibraryScreen(
                                 Icon(
                                     Icons.Filled.PlayArrow,
                                     contentDescription = "Воспроизвести ${track.title}",
-                                    tint = Color(0xFF1ED760)
+                                    tint = Color(0xFF1DB954)
                                 )
                             }
                         }
