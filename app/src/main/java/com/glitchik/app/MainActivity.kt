@@ -2730,10 +2730,10 @@ private fun HomeScreen(
 
         val shortcuts = buildList {
             if (spotifySavedTracks.isNotEmpty()) {
-                add(Triple("Любимые треки", "Spotify · \${spotifySavedTracks.size}", spotifySavedTracks.firstOrNull()?.artworkUrl) to onOpenSpotify)
+                add(Triple("Любимые треки", "Spotify · ${spotifySavedTracks.size}", spotifySavedTracks.firstOrNull()?.artworkUrl) to onOpenSpotify)
             }
             playlists.take(3).forEach { playlist ->
-                add(Triple(playlist.name, "Плейлист · \${playlist.tracks.size}", null) to { onPlayPlaylist(playlist.id) })
+                add(Triple(playlist.name, "Плейлист · ${playlist.tracks.size}", null) to { onPlayPlaylist(playlist.id) })
             }
             library.take(3).forEachIndexed { index, track ->
                 add(Triple(track.title, track.artist, track.artworkUri?.toString()) to { onPlayLocal(index) })
@@ -2794,7 +2794,7 @@ private fun HomeScreen(
                     Column(Modifier.width(132.dp).clickable { onPlayHistoryItem(entry) }) {
                         Box(Modifier.size(132.dp).clip(RoundedCornerShape(5.dp)).background(colors.surfaceStrong), contentAlignment = Alignment.Center) {
                             val cover = entry.artworkUri
-                            if (!cover.isNullOrBlank()) AsyncImage(model = cover, contentDescription = "Обложка \${entry.title}", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            if (!cover.isNullOrBlank()) AsyncImage(model = cover, contentDescription = "Обложка ${entry.title}", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             else Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.muted, modifier = Modifier.size(38.dp))
                         }
                         Spacer(Modifier.height(7.dp))
@@ -2815,7 +2815,7 @@ private fun HomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Spotify Connect", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(
-                        if (spotifySavedTracks.isEmpty()) "Подключи аккаунт и синхронизируй Liked Songs" else "\${spotifySavedTracks.size} любимых треков синхронизировано",
+                        if (spotifySavedTracks.isEmpty()) "Подключи аккаунт и синхронизируй Liked Songs" else "${spotifySavedTracks.size} любимых треков синхронизировано",
                         color = Color(0xFFC5DCCB), fontSize = 11.sp
                     )
                 }
