@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="glitchik_secure_values.xml" />
+        <exclude domain="sharedpref" path="glitchik_ai_secure_config.xml" />
+        <exclude domain="sharedpref" path="soundcloud_secure_tokens.xml" />
+        <exclude domain="sharedpref" path="spotify_tokens.xml" />
+        <exclude domain="sharedpref" path="glitchik_oauth_vault.xml" />
+        <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="glitchik_secure_values.xml" />
+        <exclude domain="sharedpref" path="glitchik_ai_secure_config.xml" />
+        <exclude domain="sharedpref" path="soundcloud_secure_tokens.xml" />
+        <exclude domain="sharedpref" path="spotify_tokens.xml" />
+        <exclude domain="sharedpref" path="glitchik_oauth_vault.xml" />
+        <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+    </device-transfer>
+</data-extraction-rules>

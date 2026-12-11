@@ -14,6 +14,7 @@ on:
       - 'ui/**'
       - 'perf/**'
       - 'audit/**'
+      - 'refactor/**'
   pull_request:
   workflow_dispatch:
 
@@ -21,7 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  # Keep push and pull_request validation independent; they must not cancel one another.
+  group: android-apk-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -31,15 +33,23 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test SoundCloud gateway
+        run: npm test
+        working-directory: backend/soundcloud-gateway
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
-      - name: Install Android SDK 37
+        with:
+          packages: platform-tools
+      - name: Install Android SDK 37.0
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
@@ -48,6 +58,8 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/AndroidManifest.xml
+      - name: Run Android unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - uses: actions/upload-artifact@v4
@@ -55,4 +67,209 @@ jobs:
           name: Glitchik-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
+      - name: Create source archive
+        run: git archive --format=zip --prefix=Glitchik-source/ HEAD -o Glitchik-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glitchik-source-code
+          path: Glitchik-source.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  lint:
+    name: Android Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK 37.0
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - name: Run Android Lint
+        id: android_lint
+        run: gradle --no-daemon :app:lintDebug
+        continue-on-error: true
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glitchik-lint-report
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.txt
+            app/build/reports/lint-results-debug.sarif
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Enforce Android Lint
+        if: steps.android_lint.outcome != 'success'
+        run: exit 1
+
+  emulator-smoke:
+    name: Android emulator smoke test and screenshots
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glitchik-debug-apk
+          path: artifacts
+      - name: Install, launch and capture UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            mkdir -p ui-screenshots
+            adb_cmd() { timeout --foreground 45s adb "$@"; }
+
+            adb_cmd wait-for-device
+            timeout --foreground 90s adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+            timeout --foreground 60s adb install artifacts/app-debug.apk
+            timeout --foreground 45s adb shell am start -W -n com.glitchik.app/.MainActivity
+            sleep 8
+            if ! adb_cmd shell pidof com.glitchik.app >/dev/null; then
+              adb_cmd logcat -d -t 600 > ui-screenshots/launch-failure-logcat.txt || true
+              echo "Glitchik process exited after launch"
+              exit 1
+            fi
+            adb_cmd exec-out screencap -p > ui-screenshots/01-home-portrait.png
+
+            adb_cmd shell settings put system accelerometer_rotation 0
+            adb_cmd shell settings put system user_rotation 1
+            sleep 4
+            adb_cmd exec-out screencap -p > ui-screenshots/02-home-landscape.png
+            adb_cmd shell settings put system user_rotation 0
+            sleep 3
+
+            if timeout --foreground 20s adb shell uiautomator dump /sdcard/glitchik-window.xml >/dev/null 2>&1 &&
+               adb_cmd shell cat /sdcard/glitchik-window.xml > ui-screenshots/ui-tree.xml; then
+              python - <<'PY'
+            import re
+            import subprocess
+            import xml.etree.ElementTree as ET
+
+            try:
+                tree = ET.parse("ui-screenshots/ui-tree.xml")
+            except (ET.ParseError, OSError) as error:
+                print(f"UI tree unavailable: {error}")
+                raise SystemExit(0)
+
+            target = None
+            for node in tree.iter("node"):
+                if node.attrib.get("content-desc") == "Настройки":
+                    target = node.attrib.get("bounds")
+                    break
+
+            if not target:
+                print("Settings accessibility node not found; keeping home screenshots.")
+                raise SystemExit(0)
+
+            values = [int(value) for value in re.findall(r"\d+", target)]
+            if len(values) != 4:
+                print(f"Invalid settings bounds: {target}")
+                raise SystemExit(0)
+
+            x = (values[0] + values[2]) // 2
+            y = (values[1] + values[3]) // 2
+            subprocess.run(
+                ["timeout", "--foreground", "20s", "adb", "shell", "input", "tap", str(x), str(y)],
+                check=True
+            )
+            PY
+              sleep 4
+              adb_cmd exec-out screencap -p > ui-screenshots/03-settings-portrait.png
+            else
+              echo "UIAutomator timed out; preserving home screenshots."
+            fi
+            adb_cmd shell pidof com.glitchik.app >/dev/null
+
+            # Capture the in-app Spotify shelf without requiring a personal Spotify account.
+            adb_cmd shell input keyevent 4
+            sleep 3
+            if python - <<'PY'
+            import re
+            import subprocess
+            import time
+            import xml.etree.ElementTree as ET
+
+            def tap_clickable_text(value):
+                try:
+                    subprocess.run(
+                        ["adb", "shell", "uiautomator", "dump", "/sdcard/glitchik-window.xml"],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25
+                    )
+                    xml = subprocess.check_output(
+                        ["adb", "shell", "cat", "/sdcard/glitchik-window.xml"],
+                        text=True, timeout=15
+                    )
+                    tree = ET.fromstring(xml)
+                except (subprocess.SubprocessError, ET.ParseError, OSError) as error:
+                    print(f"Could not inspect UI for {value}: {error}")
+                    return False
+
+                for node in tree.iter("node"):
+                    if node.attrib.get("clickable") != "true":
+                        continue
+                    if node.attrib.get("text") != value and node.attrib.get("content-desc") != value:
+                        continue
+                    bounds = [int(item) for item in re.findall(r"\d+", node.attrib.get("bounds", ""))]
+                    if len(bounds) != 4:
+                        continue
+                    x = (bounds[0] + bounds[2]) // 2
+                    y = (bounds[1] + bounds[3]) // 2
+                    subprocess.run(
+                        ["adb", "shell", "input", "tap", str(x), str(y)],
+                        check=True, timeout=15
+                    )
+                    time.sleep(3)
+                    return True
+                print(f"Clickable UI item not found: {value}")
+                return False
+
+            if not tap_clickable_text("Медиатека"):
+                raise SystemExit(1)
+            if not tap_clickable_text("Spotify"):
+                raise SystemExit(1)
+            PY
+            then
+              sleep 2
+              adb_cmd exec-out screencap -p > ui-screenshots/04-library-spotify-empty.png
+            else
+              echo "Spotify library screenshot skipped: matching navigation item was unavailable."
+            fi
+
+            adb_cmd shell am start -W -n com.glitchik.app/.mascot.MascotActivity
+            sleep 4
+            adb_cmd exec-out screencap -p > ui-screenshots/05-bloobby-mascot.png
+
+            adb_cmd shell am start -W -n com.glitchik.app/.integration.SpotifyConnectActivity
+            sleep 4
+            adb_cmd exec-out screencap -p > ui-screenshots/06-spotify-connect.png
+            adb_cmd shell pidof com.glitchik.app >/dev/null
+      - name: Upload emulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glitchik-0.27.0-ui-screenshots
+          path: ui-screenshots/
+          if-no-files-found: warn
           retention-days: 14

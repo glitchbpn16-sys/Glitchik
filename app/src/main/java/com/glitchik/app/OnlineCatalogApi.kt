@@ -4,13 +4,19 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
 enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
+    YOUTUBE_MUSIC("YouTube Music"),
     YOUTUBE("YouTube"),
-    SOUNDCLOUD("SoundCloud")
+    SOUNDCLOUD("SoundCloud"),
+    PEERTUBE("PeerTube"),
+    BANDCAMP("Bandcamp"),
+    MEDIA_CCC("media.ccc.de")
 }
 
 enum class CatalogItemKind {
@@ -43,8 +49,12 @@ data class OnlineSearchState(
     val loading: Boolean = false,
     val message: String = "",
     val spotifyMessage: String? = null,
+    val youtubeMusicMessage: String? = null,
     val youtubeMessage: String? = null,
-    val soundCloudMessage: String? = null
+    val soundCloudMessage: String? = null,
+    val peerTubeMessage: String? = null,
+    val bandcampMessage: String? = null,
+    val mediaCccMessage: String? = null
 )
 
 /**
@@ -53,21 +63,31 @@ data class OnlineSearchState(
  */
 class YouTubeDataApi {
     suspend fun searchVideos(query: String, apiKey: String): List<OnlineCatalogItem> =
-        withContext(Dispatchers.IO) {
+        searchVideosForSource(query, apiKey, CatalogSource.YOUTUBE)
+
+    suspend fun searchMusicVideos(query: String, apiKey: String): List<OnlineCatalogItem> =
+        searchVideosForSource(query, apiKey, CatalogSource.YOUTUBE_MUSIC)
+
+    private suspend fun searchVideosForSource(
+        query: String,
+        apiKey: String,
+        source: CatalogSource
+    ): List<OnlineCatalogItem> = withContext(Dispatchers.IO) {
             require(query.isNotBlank()) { "Введи название трека или исполнителя." }
             require(apiKey.isNotBlank()) { "Добавь YouTube Data API key в Настройках." }
 
-            val uri = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
+            val requestBuilder = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
                 .appendQueryParameter("part", "snippet")
                 .appendQueryParameter("type", "video")
                 .appendQueryParameter("videoEmbeddable", "true")
-                .appendQueryParameter("videoCategoryId", "10")
                 .appendQueryParameter("maxResults", "20")
                 .appendQueryParameter("q", query.trim())
-                .appendQueryParameter("key", apiKey.trim())
-                .build()
+            if (source == CatalogSource.YOUTUBE_MUSIC) {
+                requestBuilder.appendQueryParameter("videoCategoryId", "10")
+            }
+            val uri = requestBuilder.build()
 
-            val json = getJson(uri.toString())
+            val json = getJson(uri.toString(), headers = mapOf("x-goog-api-key" to apiKey.trim()))
             val items = json.optJSONArray("items") ?: return@withContext emptyList()
             buildList {
                 for (index in 0 until items.length()) {
@@ -82,7 +102,7 @@ class YouTubeDataApi {
                         ?: thumbnails?.optJSONObject("medium")?.optString("url")
                     add(
                         OnlineCatalogItem(
-                            source = CatalogSource.YOUTUBE,
+                            source = source,
                             kind = CatalogItemKind.VIDEO,
                             id = id,
                             title = title,
@@ -90,7 +110,11 @@ class YouTubeDataApi {
                             artworkUrl = image,
                             permalinkUrl = "https://www.youtube.com/watch?v=$id",
                             playable = false,
-                            attribution = "Видео YouTube · просмотр через официальный плеер"
+                            attribution = if (source == CatalogSource.YOUTUBE_MUSIC) {
+                                "YouTube Music · метаданные YouTube Data API · официальный встроенный плеер"
+                            } else {
+                                "YouTube · метаданные YouTube Data API · официальный встроенный плеер"
+                            }
                         )
                     )
                 }
@@ -170,18 +194,46 @@ class SoundCloudGatewayApi(baseUrl: String) {
     }
 }
 
-private fun getJson(rawUrl: String): JSONObject {
+private const val MAX_PROVIDER_JSON_BYTES = 2 * 1024 * 1024
+
+private fun readProviderJsonLimited(input: InputStream): String {
+    val output = ByteArrayOutputStream(minOf(MAX_PROVIDER_JSON_BYTES, 8_192))
+    val buffer = ByteArray(8_192)
+    var total = 0
+
+    while (true) {
+        val readSize = minOf(buffer.size, MAX_PROVIDER_JSON_BYTES - total + 1)
+        val count = input.read(buffer, 0, readSize)
+        if (count < 0) break
+        if (count == 0) continue
+        total += count
+        require(total <= MAX_PROVIDER_JSON_BYTES) {
+            "Ответ музыкального источника превышает допустимый размер 2 MiB."
+        }
+        output.write(buffer, 0, count)
+    }
+
+    return String(output.toByteArray(), Charsets.UTF_8)
+}
+
+private fun getJson(
+    rawUrl: String,
+    headers: Map<String, String> = emptyMap()
+): JSONObject {
     val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 15_000
         readTimeout = 20_000
         setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Glitchik-Android/0.20")
+        setRequestProperty("User-Agent", "Glitchik-Android/0.27")
+        headers.forEach { (name, value) ->
+            if (value.isNotBlank()) setRequestProperty(name, value)
+        }
     }
     try {
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        val body = stream?.use(::readProviderJsonLimited).orEmpty()
         if (status !in 200..299) {
             val detail = runCatching { JSONObject(body).optString("error_description") }.getOrNull()
                 ?.takeIf(String::isNotBlank)

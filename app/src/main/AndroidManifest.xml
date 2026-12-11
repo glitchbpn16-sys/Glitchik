@@ -6,14 +6,72 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
+        android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Глитчик"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
-            android:name=".integration.SpotifyConnectActivity"
+            android:name=".downloads.DownloadsActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".cache.CacheManagementActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ai.AiHubActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".lyrics.LyricsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".mascot.MascotActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".YouTubeEmbeddedPlayerActivity"
+            android:exported="false" />
+
+        <!-- Deliver Spotify OAuth directly to the singleTask connection screen. -->
+        <activity
+            android:name=".integration.SpotifyConnectActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.glitchik.app"
+                    android:host="spotify"
+                    android:path="/callback" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".integration.SoundCloudConnectActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".integration.SoundCloudRedirectActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.glitchik.app"
+                    android:host="soundcloud"
+                    android:path="/callback" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".MainActivity"
