@@ -507,7 +507,8 @@ class SpotifyOAuthClient(
             )
 
             var rateLimitRetries = 0
-            val response = while (true) {
+            var pageResponse: SpotifyApiResponse? = null
+            while (pageResponse == null) {
                 val current = authenticatedApiRequest(
                     method = "GET",
                     path = path,
@@ -515,7 +516,7 @@ class SpotifyOAuthClient(
                     scopeError = "Для чтения этой части библиотеки переподключи Spotify и выдай необходимые разрешения."
                 )
                 when (current.statusCode) {
-                    200 -> break current
+                    200 -> pageResponse = current
                     403 -> {
                         val reason = spotifyApiError(current.body)
                         throw IllegalStateException(
@@ -544,7 +545,7 @@ class SpotifyOAuthClient(
                 }
             }
 
-            val page = parsePage(response.body)
+            val page = parsePage(requireNotNull(pageResponse).body)
             val rawItemCount = runCatching {
                 JSONObject(response.body).optJSONArray("items")?.length() ?: 0
             }.getOrDefault(0)
