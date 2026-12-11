@@ -30,3 +30,25 @@ class SpotifyRecentlyPlayedRateLimitTest {
         assertFalse(spotifyIsQuotaExceeded("not-json"))
     }
 }
+
+    @Test
+    fun usesShortAutomaticRetryDelayWhenServerHeaderIsMissing() {
+        assertEquals(2L, spotifyAutomaticRetryDelaySeconds(null))
+    }
+
+    @Test
+    fun respectsReasonableRetryAfterValues() {
+        assertEquals(8L, spotifyAutomaticRetryDelaySeconds(8L))
+    }
+
+    @Test
+    fun refusesToHoldTheScreenForLongRetryAfterValues() {
+        assertEquals(null, spotifyAutomaticRetryDelaySeconds(3_600L))
+    }
+
+    @Test
+    fun clampsInvalidRetryAfterValuesToOneSecond() {
+        assertEquals(1L, spotifyAutomaticRetryDelaySeconds(0L))
+        assertEquals(1L, spotifyAutomaticRetryDelaySeconds(-5L))
+    }
+}
