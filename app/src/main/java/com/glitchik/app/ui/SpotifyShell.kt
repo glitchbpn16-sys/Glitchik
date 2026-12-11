@@ -1,7 +1,12 @@
 package com.glitchik.app.ui
 
+import android.content.Intent
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -49,7 +54,9 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.VolumeDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
@@ -65,6 +72,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -72,6 +80,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberScrollState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,14 +88,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import androidx.compose.ui.viewinterop.AndroidView
 import coil3.compose.AsyncImage
 import com.glitchik.app.integration.SpotifyAccount
+import com.glitchik.app.integration.spotifyEmbedUrlFromLink
 import com.glitchik.app.integration.SpotifyPlaylistTrack
 import com.glitchik.app.integration.SpotifyRemotePlaybackState
 import com.glitchik.app.integration.SpotifyRecentlyPlayedTrack
@@ -103,7 +115,7 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 internal enum class SpotifyShellPage {
-    HOME, SEARCH, TIME_FINDER, LIKED_SONGS, ALBUMS, PLAYLISTS, PLAYLIST_DETAIL, ALBUM_DETAIL
+    HOME, SEARCH, TIME_FINDER, TOP_TRACKS, SPOTIFY_EMBED, LIKED_SONGS, ALBUMS, PLAYLISTS, PLAYLIST_DETAIL, ALBUM_DETAIL
 }
 
 internal data class SpotifyLocalPlaybackUiState(
@@ -168,6 +180,10 @@ internal fun SpotifyShell(
     spotifyPlaybackSelected: Boolean,
     localPlayback: SpotifyLocalPlaybackUiState?,
     recentlyPlayed: List<SpotifyRecentlyPlayedTrack>,
+    topTracks: List<SpotifyPlaylistTrack>,
+    topTracksLoading: Boolean,
+    topTracksError: String?,
+    topTracksRange: String,
     timeSearchResult: SpotifyTimeFinderResult?,
     timeSearchLoading: Boolean,
     timeSearchError: String?,
@@ -183,6 +199,8 @@ internal fun SpotifyShell(
     onSearchQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onFindPlaysAtTime: (Int, Int) -> Unit,
+    onLoadTopTracks: (String) -> Unit,
+    onCreatePlaylist: (String, String, Boolean, List<String>) -> Unit,
     onOpenSpotifyLink: (String) -> Unit,
     onConnect: () -> Unit,
     onRefresh: () -> Unit,
@@ -299,6 +317,20 @@ internal fun SpotifyShell(
                             onPlayTrack = onPlayTrack,
                             onOpenSpotifyLink = onOpenSpotifyLink
                         )
+                        SpotifyShellPage.TOP_TRACKS -> SpotifyTopTracksContent(
+                            modifier = Modifier.weight(1f),
+                            tracks = topTracks,
+                            loading = topTracksLoading,
+                            errorMessage = topTracksError,
+                            selectedRange = topTracksRange,
+                            onLoadTopTracks = onLoadTopTracks,
+                            onPlayTrack = onPlayTrack,
+                            onOpenSpotifyLink = onOpenSpotifyLink,
+                            onCreatePlaylist = onCreatePlaylist
+                        )
+                        SpotifyShellPage.SPOTIFY_EMBED -> SpotifyEmbedContent(
+                            modifier = Modifier.weight(1f)
+                        )
                         SpotifyShellPage.LIKED_SONGS -> SpotifyTrackLibraryContent(
                             modifier = Modifier.weight(1f),
                             title = "Любимые треки",
@@ -325,7 +357,8 @@ internal fun SpotifyShell(
                             playlists = playlists,
                             loading = loading,
                             errorMessage = errorMessage,
-                            onSelectPlaylist = onSelectPlaylist
+                            onSelectPlaylist = onSelectPlaylist,
+                            onCreatePlaylist = onCreatePlaylist
                         )
                         SpotifyShellPage.PLAYLIST_DETAIL -> SpotifyCollectionDetail(
                             modifier = Modifier.weight(1f),
@@ -629,6 +662,8 @@ private fun SpotifySidebar(
         SpotifyNavItem("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME) { onPageChange(SpotifyShellPage.HOME) }
         SpotifyNavItem("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH) { onPageChange(SpotifyShellPage.SEARCH) }
         SpotifyNavItem("Найти по времени", Icons.Filled.AccessTime, page == SpotifyShellPage.TIME_FINDER) { onPageChange(SpotifyShellPage.TIME_FINDER) }
+        SpotifyNavItem("Топ треки", Icons.Filled.MusicNote, page == SpotifyShellPage.TOP_TRACKS) { onPageChange(SpotifyShellPage.TOP_TRACKS) }
+        SpotifyNavItem("Spotify Embed", Icons.Filled.QueueMusic, page == SpotifyShellPage.SPOTIFY_EMBED) { onPageChange(SpotifyShellPage.SPOTIFY_EMBED) }
         SpotifyNavItem(
             "Медиатека",
             Icons.Filled.LibraryMusic,
@@ -757,15 +792,18 @@ private fun SpotifyMobileNavigation(
     onOpenOtherSources: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().background(SpotifyRaised).navigationBarsPadding().padding(vertical = 5.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+        modifier = Modifier.fillMaxWidth().background(SpotifyRaised).navigationBarsPadding()
+            .horizontalScroll(rememberScrollState()).padding(vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        SpotifyMobileNavButton("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.HOME) }
-        SpotifyMobileNavButton("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.SEARCH) }
-        SpotifyMobileNavButton("Время", Icons.Filled.AccessTime, page == SpotifyShellPage.TIME_FINDER, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.TIME_FINDER) }
-        SpotifyMobileNavButton("Медиатека", Icons.Filled.LibraryMusic, page in setOf(SpotifyShellPage.LIKED_SONGS, SpotifyShellPage.ALBUMS, SpotifyShellPage.PLAYLISTS, SpotifyShellPage.PLAYLIST_DETAIL, SpotifyShellPage.ALBUM_DETAIL), Modifier.weight(1f)) { onPageChange(SpotifyShellPage.LIKED_SONGS) }
-        SpotifyMobileNavButton("Локально", Icons.Filled.LibraryMusic, false, Modifier.weight(1f), onOpenLocalLibrary)
-        SpotifyMobileNavButton("Источники", Icons.Filled.GraphicEq, false, Modifier.weight(1f), onOpenOtherSources)
+        SpotifyMobileNavButton("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME, Modifier.width(64.dp)) { onPageChange(SpotifyShellPage.HOME) }
+        SpotifyMobileNavButton("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH, Modifier.width(64.dp)) { onPageChange(SpotifyShellPage.SEARCH) }
+        SpotifyMobileNavButton("Время", Icons.Filled.AccessTime, page == SpotifyShellPage.TIME_FINDER, Modifier.width(64.dp)) { onPageChange(SpotifyShellPage.TIME_FINDER) }
+        SpotifyMobileNavButton("Топ", Icons.Filled.MusicNote, page == SpotifyShellPage.TOP_TRACKS, Modifier.width(64.dp)) { onPageChange(SpotifyShellPage.TOP_TRACKS) }
+        SpotifyMobileNavButton("Embed", Icons.Filled.QueueMusic, page == SpotifyShellPage.SPOTIFY_EMBED, Modifier.width(64.dp)) { onPageChange(SpotifyShellPage.SPOTIFY_EMBED) }
+        SpotifyMobileNavButton("Медиатека", Icons.Filled.LibraryMusic, page in setOf(SpotifyShellPage.LIKED_SONGS, SpotifyShellPage.ALBUMS, SpotifyShellPage.PLAYLISTS, SpotifyShellPage.PLAYLIST_DETAIL, SpotifyShellPage.ALBUM_DETAIL), Modifier.width(64.dp)) { onPageChange(SpotifyShellPage.LIKED_SONGS) }
+        SpotifyMobileNavButton("Локально", Icons.Filled.LibraryMusic, false, Modifier.width(64.dp), onOpenLocalLibrary)
+        SpotifyMobileNavButton("Источники", Icons.Filled.GraphicEq, false, Modifier.width(64.dp), onOpenOtherSources)
     }
 }
 
@@ -1038,11 +1076,23 @@ private fun SpotifyPlaylistLibraryContent(
     playlists: List<SpotifyUserPlaylist>,
     loading: Boolean,
     errorMessage: String?,
-    onSelectPlaylist: (SpotifyUserPlaylist) -> Unit
+    onSelectPlaylist: (SpotifyUserPlaylist) -> Unit,
+    onCreatePlaylist: (String, String, Boolean, List<String>) -> Unit,
+    onCreatePlaylist: (String, String, Boolean, List<String>) -> Unit
 ) {
+    var showCreateDialog by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(20.dp)) {
         Text("Плейлисты", color = SpotifyText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text(playlists.size.toString() + " плейлистов", color = SpotifySubtle, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                onClick = { showCreateDialog = true },
+                colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
+                shape = CircleShape
+            ) {
+                Text("Создать плейлист")
+            }
+        }
         errorMessage?.let { Text(it, color = Color(0xFFFF8C8C), fontSize = 12.sp) }
         if (loading) CircularProgressIndicator(color = SpotifyGreen, modifier = Modifier.padding(16.dp).size(22.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1061,6 +1111,16 @@ private fun SpotifyPlaylistLibraryContent(
             }
         }
         if (playlists.isEmpty() && !loading) SpotifyEmptyLine("Доступных плейлистов нет.")
+    }
+    if (showCreateDialog) {
+        SpotifyCreatePlaylistDialog(
+            suggestedTrackUris = emptyList(),
+            onDismiss = { showCreateDialog = false },
+            onCreate = { name, description, isPublic, uris ->
+                showCreateDialog = false
+                onCreatePlaylist(name, description, isPublic, uris)
+            }
+        )
     }
 }
 
@@ -1688,3 +1748,257 @@ private fun SpotifySavedTrack.toSpotifyPlaylistTrack() = SpotifyPlaylistTrack(
     spotifyUrl = spotifyUrl,
     isPlayable = isPlayable
 )
+
+
+@Composable
+private fun SpotifyTopTracksContent(
+    modifier: Modifier,
+    tracks: List<SpotifyPlaylistTrack>,
+    loading: Boolean,
+    errorMessage: String?,
+    selectedRange: String,
+    onLoadTopTracks: (String) -> Unit,
+    onPlayTrack: (String) -> Unit,
+    onOpenSpotifyLink: (String) -> Unit,
+    onCreatePlaylist: (String, String, Boolean, List<String>) -> Unit
+) {
+    var range by remember { mutableStateOf(selectedRange) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        onLoadTopTracks(range)
+    }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Text("Твои Top Tracks", color = SpotifyText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Музыка, которую ты чаще всего слушаешь в Spotify.", color = SpotifySubtle, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                "short_term" to "4 недели",
+                "medium_term" to "6 месяцев",
+                "long_term" to "Всё время"
+            ).forEach { (key, label) ->
+                TextButton(
+                    onClick = {
+                        range = key
+                        onLoadTopTracks(key)
+                    }
+                ) {
+                    Text(label, color = if (range == key) SpotifyGreen else SpotifySubtle, fontSize = 11.sp)
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = { onLoadTopTracks(range) },
+                enabled = !loading,
+                colors = ButtonDefaults.buttonColors(containerColor = SpotifyHover, contentColor = SpotifyText),
+                shape = CircleShape
+            ) { Text("Обновить") }
+            Spacer(Modifier.width(10.dp))
+            Button(
+                onClick = { showCreateDialog = true },
+                enabled = tracks.isNotEmpty() && !loading,
+                colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
+                shape = CircleShape
+            ) { Text("Создать плейлист из Top Tracks") }
+            if (loading) {
+                Spacer(Modifier.width(10.dp))
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = SpotifyGreen, strokeWidth = 2.dp)
+            }
+        }
+        errorMessage?.let {
+            Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            itemsIndexed(tracks, key = { _, track -> track.spotifyUri }) { index, track ->
+                SpotifyTrackRow(
+                    index = index + 1,
+                    track = track,
+                    widthDp = LocalConfiguration.current.screenWidthDp,
+                    onClick = { onPlayTrack(track.spotifyUri) }
+                )
+                track.spotifyUrl?.let { url ->
+                    TextButton(onClick = { onOpenSpotifyLink(url) }) {
+                        Text("Открыть в Spotify", color = SpotifyGreen, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+        if (tracks.isEmpty() && !loading && errorMessage == null) {
+            SpotifyEmptyLine("Top Tracks появятся после загрузки истории Spotify.")
+        }
+    }
+
+    if (showCreateDialog) {
+        SpotifyCreatePlaylistDialog(
+            suggestedTrackUris = tracks.filter { it.isPlayable }.map { it.spotifyUri },
+            onDismiss = { showCreateDialog = false },
+            onCreate = { name, description, isPublic, uris ->
+                showCreateDialog = false
+                onCreatePlaylist(name, description, isPublic, uris)
+            }
+        )
+    }
+}
+
+@Composable
+private fun SpotifyCreatePlaylistDialog(
+    suggestedTrackUris: List<String>,
+    onDismiss: () -> Unit,
+    onCreate: (String, String, Boolean, List<String>) -> Unit
+) {
+    var name by remember { mutableStateOf(if (suggestedTrackUris.isEmpty()) "" else "Мои Top Tracks") }
+    var description by remember { mutableStateOf("") }
+    var isPublic by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SpotifyRaised,
+        title = { Text("Новый плейлист", color = SpotifyText) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(100) },
+                    singleLine = true,
+                    label = { Text("Название") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = SpotifyText,
+                        unfocusedTextColor = SpotifyText,
+                        focusedBorderColor = SpotifyGreen,
+                        unfocusedBorderColor = SpotifyLine,
+                        cursorColor = SpotifyGreen
+                    )
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(300) },
+                    label = { Text("Описание") },
+                    minLines = 2,
+                    maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = SpotifyText,
+                        unfocusedTextColor = SpotifyText,
+                        focusedBorderColor = SpotifyGreen,
+                        unfocusedBorderColor = SpotifyLine,
+                        cursorColor = SpotifyGreen
+                    )
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isPublic, onCheckedChange = { isPublic = it })
+                    Text(if (isPublic) "Публичный плейлист" else "Приватный плейлист", color = SpotifySubtle, fontSize = 12.sp)
+                }
+                if (suggestedTrackUris.isNotEmpty()) {
+                    Text("После создания будет добавлено треков: ${suggestedTrackUris.size}", color = SpotifySubtle, fontSize = 11.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(name.trim(), description.trim(), isPublic, suggestedTrackUris) },
+                enabled = name.isNotBlank()
+            ) { Text("Создать", color = SpotifyGreen) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена", color = SpotifySubtle) }
+        }
+    )
+}
+
+@Composable
+private fun SpotifyEmbedContent(modifier: Modifier) {
+    val context = LocalContext.current
+    var sourceLink by remember { mutableStateOf("") }
+    var embedUrl by remember { mutableStateOf<String?>(null) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.let { view ->
+                view.stopLoading()
+                view.loadUrl("about:blank")
+                view.destroy()
+            }
+            webView = null
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text("Spotify Embed", color = SpotifyText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Вставь официальную ссылку Spotify на трек, альбом, плейлист или исполнителя.",
+            color = SpotifySubtle,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = sourceLink,
+            onValueChange = { sourceLink = it; validationError = null },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("https://open.spotify.com/track/…", color = SpotifySubtle) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = SpotifyText,
+                unfocusedTextColor = SpotifyText,
+                focusedBorderColor = SpotifyGreen,
+                unfocusedBorderColor = SpotifyLine,
+                cursorColor = SpotifyGreen,
+                focusedContainerColor = SpotifyRaised,
+                unfocusedContainerColor = SpotifyRaised
+            )
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                embedUrl = spotifyEmbedUrlFromLink(sourceLink)
+                validationError = if (embedUrl == null) {
+                    "Нужна корректная HTTPS-ссылка или Spotify URI поддерживаемого типа."
+                } else null
+            },
+            enabled = sourceLink.isNotBlank(),
+            colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
+            shape = CircleShape
+        ) { Text("Показать Embed") }
+        validationError?.let {
+            Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+        }
+        embedUrl?.let { url ->
+            Text("Официальный плеер Spotify", color = SpotifySubtle, fontSize = 10.sp, modifier = Modifier.padding(vertical = 8.dp))
+            AndroidView(
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView,
+                                request: WebResourceRequest
+                            ): Boolean {
+                                val uri = request.url
+                                if (uri.scheme == "https" && uri.host == "open.spotify.com") return false
+                                if (uri.scheme == "spotify" || uri.scheme == "market") {
+                                    runCatching { viewContext.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                }
+                                return true
+                            }
+                        }
+                    }.also { webView = it }
+                },
+                update = { view ->
+                    if (view.tag != url) {
+                        view.tag = url
+                        view.loadUrl(url)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))
+            )
+        }
+    }
+}
