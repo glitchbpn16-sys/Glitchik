@@ -64,7 +64,6 @@ internal fun SpotifyNowPlayingScreen(
     artist: String,
     artworkUri: Uri?,
     isPlaying: Boolean,
-    isShuffle: Boolean,
     repeatMode: Int,
     positionMs: Float,
     durationMs: Float,
@@ -81,7 +80,6 @@ internal fun SpotifyNowPlayingScreen(
     onTogglePlay: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
     onOpenLyrics: () -> Unit,
@@ -139,13 +137,11 @@ internal fun SpotifyNowPlayingScreen(
                         Spacer(Modifier.height(8.dp))
                         SpotifyTransport(
                             isPlaying = isPlaying,
-                            isShuffle = isShuffle,
                             repeatMode = repeatMode,
                             hasTrack = hasTrack,
                             onTogglePlay = onTogglePlay,
                             onPrevious = onPrevious,
                             onNext = onNext,
-                            onToggleShuffle = onToggleShuffle,
                             onToggleRepeat = onToggleRepeat
                         )
                         SpotifySecondaryActions(
@@ -186,13 +182,11 @@ internal fun SpotifyNowPlayingScreen(
                 Spacer(Modifier.height(10.dp))
                 SpotifyTransport(
                     isPlaying = isPlaying,
-                    isShuffle = isShuffle,
                     repeatMode = repeatMode,
                     hasTrack = hasTrack,
                     onTogglePlay = onTogglePlay,
                     onPrevious = onPrevious,
                     onNext = onNext,
-                    onToggleShuffle = onToggleShuffle,
                     onToggleRepeat = onToggleRepeat
                 )
                 Spacer(Modifier.height(16.dp))
@@ -344,13 +338,11 @@ private fun SpotifyProgress(
 @Composable
 private fun SpotifyTransport(
     isPlaying: Boolean,
-    isShuffle: Boolean,
     repeatMode: Int,
     hasTrack: Boolean,
     onTogglePlay: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit
 ) {
     Row(
