@@ -304,66 +304,98 @@ class SpotifyOAuthClient(
         return response
     }
 
-    suspend fun pausePlayback() = sendPlaybackCommand("PUT", "/pause")
+    suspend fun pausePlayback() = sendPlaybackCommand("PUT", "/pause", "паузы")
 
-    suspend fun resumePlayback() = sendPlaybackCommand("PUT", "/play")
+    suspend fun resumePlayback() = sendPlaybackCommand("PUT", "/play", "возобновления")
 
-    suspend fun skipToNext() = sendPlaybackCommand("POST", "/next")
+    suspend fun skipToNext() = sendPlaybackCommand("POST", "/next", "следующего трека")
 
-    suspend fun skipToPrevious() = sendPlaybackCommand("POST", "/previous")
+    suspend fun skipToPrevious() = sendPlaybackCommand("POST", "/previous", "предыдущего трека")
 
-    /**
-     * Controls the official Spotify Connect player. Audio remains in Spotify;
-     * Glitchik sends only documented playback commands.
-     */
-    private suspend fun sendPlaybackCommand(method: String, suffix: String) = withContext(Dispatchers.IO) {
-        var token = tokenStore.load()
-            ?: throw IllegalStateException("Сначала подключи аккаунт Spotify.")
-        if (token.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
-            token = refresh(token)
-            tokenStore.save(token)
-        }
-        if (!token.scope.split(Regex("\\s+")).contains("user-modify-playback-state")) {
-            throw IllegalStateException("Для управления Spotify переподключи аккаунт и разреши управление воспроизведением.")
-        }
-
-        fun request(accessToken: String): Pair<Int, String> {
-            val connection = (URL("https://api.spotify.com/v1/me/player$suffix").openConnection() as HttpURLConnection).apply {
-                requestMethod = method
-                connectTimeout = NETWORK_TIMEOUT_MS
-                readTimeout = NETWORK_TIMEOUT_MS
-                setRequestProperty("Authorization", "Bearer $accessToken")
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Content-Type", "application/json")
-                if (method == "PUT" && suffix == "/play") doOutput = true
-            }
-            return try {
-                val status = connection.responseCode
-                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                status to (stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty())
-            } finally {
-                connection.disconnect()
-            }
-        }
-
-        var response = request(token.accessToken)
-        if (response.first == 401) {
-            token = refresh(token)
-            tokenStore.save(token)
-            response = request(token.accessToken)
-        }
-        when {
-            response.first in 200..299 -> Unit
-            response.first == 404 -> throw IllegalStateException("В Spotify нет активного Connect-устройства. Сначала запусти Spotify.")
-            response.first == 403 -> throw IllegalStateException("Spotify отказал в команде. Проверь Premium и разрешения аккаунта.")
-            else -> {
-                val detail = runCatching {
-                    JSONObject(response.second).optJSONObject("error")?.optString("message")
-                }.getOrNull()?.takeIf(String::isNotBlank)
-                throw IllegalStateException(detail ?: "Команда Spotify не выполнена (HTTP " + response.first + ").")
-            }
+    suspend fun getPlaybackState(): SpotifyRemotePlaybackState? = withContext(Dispatchers.IO) {
+        val response = authenticatedApiRequest(
+            method = "GET",
+            path = "/me/player",
+            requiredScope = "user-read-playback-state",
+            scopeError = "Для чтения текущего плеера переподключи Spotify и разреши чтение состояния воспроизведения."
+        )
+        when (response.statusCode) {
+            200 -> SpotifyLibraryParser.parsePlaybackState(response.body)
+            204 -> null
+            403 -> throw IllegalStateException("Spotify запретил чтение состояния плеера (403). Проверь разрешения приложения.")
+            else -> throw IllegalStateException("Не удалось получить состояние Spotify (HTTP ${response.statusCode}).")
         }
     }
+
+    suspend fun seekTo(positionMs: Long, deviceId: String? = null) = withContext(Dispatchers.IO) {
+        require(positionMs >= 0L && positionMs <= MAX_SEEK_POSITION_MS) { "Некорректная позиция перемотки." }
+        val response = authenticatedApiRequest(
+            method = "PUT",
+            path = apiPathWithQuery(
+                "/me/player/seek",
+                mapOf("position_ms" to positionMs.toString(), "device_id" to deviceId)
+            ),
+            requiredScope = "user-modify-playback-state",
+            scopeError = "Для перемотки переподключи Spotify и разреши управление воспроизведением."
+        )
+        ensurePlaybackCommandSucceeded(response, "перемотка")
+    }
+
+    suspend fun setVolume(percent: Int, deviceId: String? = null) = withContext(Dispatchers.IO) {
+        require(percent in 0..100) { "Громкость должна быть от 0 до 100." }
+        val response = authenticatedApiRequest(
+            method = "PUT",
+            path = apiPathWithQuery(
+                "/me/player/volume",
+                mapOf("volume_percent" to percent.toString(), "device_id" to deviceId)
+            ),
+            requiredScope = "user-modify-playback-state",
+            scopeError = "Для управления громкостью переподключи Spotify и разреши управление воспроизведением."
+        )
+        if (response.statusCode == 403) {
+            throw IllegalStateException("Управление громкостью через Spotify API доступно только с Premium.")
+        }
+        ensurePlaybackCommandSucceeded(response, "изменение громкости")
+    }
+
+    suspend fun setShuffle(enabled: Boolean, deviceId: String? = null) = withContext(Dispatchers.IO) {
+        val response = authenticatedApiRequest(
+            method = "PUT",
+            path = apiPathWithQuery(
+                "/me/player/shuffle",
+                mapOf("state" to enabled.toString(), "device_id" to deviceId)
+            ),
+            requiredScope = "user-modify-playback-state",
+            scopeError = "Для перемешивания переподключи Spotify и разреши управление воспроизведением."
+        )
+        ensurePlaybackCommandSucceeded(response, "перемешивание")
+    }
+
+    suspend fun setRepeat(mode: String, deviceId: String? = null) = withContext(Dispatchers.IO) {
+        require(mode in setOf("off", "track", "context")) { "Режим повтора должен быть off, track или context." }
+        val response = authenticatedApiRequest(
+            method = "PUT",
+            path = apiPathWithQuery(
+                "/me/player/repeat",
+                mapOf("state" to mode, "device_id" to deviceId)
+            ),
+            requiredScope = "user-modify-playback-state",
+            scopeError = "Для повтора переподключи Spotify и разреши управление воспроизведением."
+        )
+        ensurePlaybackCommandSucceeded(response, "повтор")
+    }
+
+    private suspend fun sendPlaybackCommand(method: String, suffix: String, action: String) =
+        withContext(Dispatchers.IO) {
+            val response = authenticatedApiRequest(
+                method = method,
+                path = "/me/player$suffix",
+                body = if (method == "PUT" && suffix == "/play") "{}" else null,
+                requiredScope = "user-modify-playback-state",
+                scopeError = "Для управления Spotify переподключи аккаунт и разреши управление воспроизведением."
+            )
+            ensurePlaybackCommandSucceeded(response, action)
+        }
 
     /**
      * Loads the current user's saved tracks through the official Spotify Web API.
