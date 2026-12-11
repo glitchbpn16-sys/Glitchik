@@ -191,6 +191,7 @@ internal fun SpotifyShell(
                         onSelectPlaylist = onSelectPlaylist,
                         onOpenLocalLibrary = onOpenLocalLibrary,
                         onOpenOtherSources = onOpenOtherSources,
+                        onOpenQueue = onOpenQueue,
                         onOpenSettings = onOpenSettings,
                         onOpenEqualizer = onOpenEqualizer,
                         onOpenBloobby = onOpenBloobby
@@ -313,7 +314,7 @@ internal fun SpotifyShell(
                 onVolume = onVolume,
                 onShuffle = onShuffle,
                 onRepeat = onRepeat,
-                onOpenQueue = onOpenQueue
+                onOpenConnectDevices = onConnect
             )
 
             if (!desktop) {
@@ -333,6 +334,7 @@ private fun SpotifySidebar(
     onSelectPlaylist: (SpotifyUserPlaylist) -> Unit,
     onOpenLocalLibrary: () -> Unit,
     onOpenOtherSources: () -> Unit,
+    onOpenQueue: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenBloobby: () -> Unit
@@ -391,6 +393,7 @@ private fun SpotifySidebar(
             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = onOpenLocalLibrary, modifier = Modifier.fillMaxWidth()) { Text("Локальная музыка", color = SpotifySubtle) }
                 TextButton(onClick = onOpenOtherSources, modifier = Modifier.fillMaxWidth()) { Text("Другие источники", color = SpotifySubtle) }
+                TextButton(onClick = onOpenQueue, modifier = Modifier.fillMaxWidth()) { Text("Очередь Glitchik", color = SpotifySubtle) }
                 TextButton(onClick = onOpenBloobby, modifier = Modifier.fillMaxWidth()) { Text("Bloobby", color = SpotifySubtle) }
                 TextButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text("Настройки Glitchik", color = SpotifySubtle) }
                 TextButton(onClick = onOpenEqualizer, modifier = Modifier.fillMaxWidth()) { Text("Эквалайзер", color = SpotifySubtle) }
@@ -914,7 +917,7 @@ private fun SpotifyPlayerDock(
     onVolume: (Int) -> Unit,
     onShuffle: (Boolean) -> Unit,
     onRepeat: (String) -> Unit,
-    onOpenQueue: () -> Unit
+    onOpenConnectDevices: () -> Unit
 ) {
     val track = playback?.track
     val hasPlayback = playback != null && track != null
@@ -1020,8 +1023,8 @@ private fun SpotifyPlayerDock(
                         enabled = device?.volumePercent != null && volumeError == null,
                         modifier = Modifier.weight(1f).height(22.dp)
                     )
-                    TextButton(onClick = if (isConnected) onOpenQueue else onConnect) {
-                        Text(if (isConnected) "Очередь" else "Войти", color = SpotifySubtle, fontSize = 9.sp)
+                    TextButton(onClick = onOpenConnectDevices) {
+                        Text(if (isConnected) "Устройства" else "Войти", color = SpotifySubtle, fontSize = 9.sp)
                     }
                 }
             }
@@ -1103,8 +1106,8 @@ private fun SpotifyPlayerDock(
                         enabled = device?.volumePercent != null && volumeError == null,
                         modifier = Modifier.width(88.dp)
                     )
-                    TextButton(onClick = if (isConnected) onOpenQueue else onConnect) {
-                        Text(if (isConnected) "Очередь" else "Войти", color = SpotifySubtle, fontSize = 10.sp)
+                    TextButton(onClick = onOpenConnectDevices) {
+                        Text(if (isConnected) "Устройства" else "Войти", color = SpotifySubtle, fontSize = 10.sp)
                     }
                 }
             }
