@@ -395,6 +395,7 @@ class MainActivity : ComponentActivity() {
     private val spotifySavedAlbumsState = mutableStateOf<List<com.glitchik.app.integration.SpotifySavedAlbum>>(emptyList())
     private val spotifyUserPlaylistsState = mutableStateOf<List<com.glitchik.app.integration.SpotifyUserPlaylist>>(emptyList())
     private val spotifyRemotePlaybackState = mutableStateOf<com.glitchik.app.integration.SpotifyRemotePlaybackState?>(null)
+    private val spotifyRecentlyPlayedState = mutableStateOf<List<com.glitchik.app.integration.SpotifyRecentlyPlayedTrack>>(emptyList())
     private val spotifyPlaylistTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifyPlaylistTrack>>(emptyList())
     private val spotifyAlbumTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifyPlaylistTrack>>(emptyList())
     private val spotifySelectedPlaylistState = mutableStateOf<com.glitchik.app.integration.SpotifyUserPlaylist?>(null)
@@ -523,6 +524,7 @@ class MainActivity : ComponentActivity() {
                 spotifySavedAlbums = spotifySavedAlbumsState.value,
                 spotifyUserPlaylists = spotifyUserPlaylistsState.value,
                 spotifyRemotePlayback = spotifyRemotePlaybackState.value,
+                spotifyRecentlyPlayed = spotifyRecentlyPlayedState.value,
                 spotifyPlaylistTracks = spotifyPlaylistTracksState.value,
                 spotifyAlbumTracks = spotifyAlbumTracksState.value,
                 spotifySelectedPlaylist = spotifySelectedPlaylistState.value,
@@ -628,6 +630,13 @@ class MainActivity : ComponentActivity() {
                 spotifyAccountState.value = account
                 if (account == null) {
                     spotifyRemotePlaybackState.value = null
+                    spotifyRecentlyPlayedState.value = emptyList()
+                    spotifySavedTracksState.value = emptyList()
+                    spotifySavedAlbumsState.value = emptyList()
+                    spotifyUserPlaylistsState.value = emptyList()
+                    providerLibraryStore.clearSpotifyTracks()
+                    providerLibraryStore.clearSpotifyAlbums()
+                    providerLibraryStore.clearSpotifyPlaylists()
                     return@launch
                 }
 
@@ -666,6 +675,10 @@ class MainActivity : ComponentActivity() {
                 }.onFailure { error ->
                     failures += "Плейлисты: " + (error.message ?: "ошибка синхронизации")
                 }
+
+                runCatching { spotifyOAuthClient.getRecentlyPlayed() }
+                    .onSuccess { spotifyRecentlyPlayedState.value = it }
+                    .onFailure { error -> failures += "История: " + (error.message ?: "ошибка загрузки") }
 
                 runCatching { spotifyOAuthClient.getPlaybackState() }
                     .onSuccess { spotifyRemotePlaybackState.value = it }
@@ -1745,6 +1758,7 @@ private fun GlitchikApp(
     spotifySavedAlbums: List<com.glitchik.app.integration.SpotifySavedAlbum>,
     spotifyUserPlaylists: List<com.glitchik.app.integration.SpotifyUserPlaylist>,
     spotifyRemotePlayback: com.glitchik.app.integration.SpotifyRemotePlaybackState?,
+    spotifyRecentlyPlayed: List<com.glitchik.app.integration.SpotifyRecentlyPlayedTrack>,
     spotifyPlaylistTracks: List<com.glitchik.app.integration.SpotifyPlaylistTrack>,
     spotifyAlbumTracks: List<com.glitchik.app.integration.SpotifyPlaylistTrack>,
     spotifySelectedPlaylist: com.glitchik.app.integration.SpotifyUserPlaylist?,
@@ -1962,6 +1976,7 @@ private fun GlitchikApp(
                 selectedPlaylist = spotifySelectedPlaylist,
                 selectedAlbum = spotifySelectedAlbum,
                 remotePlayback = spotifyRemotePlayback,
+                recentlyPlayed = spotifyRecentlyPlayed,
                 page = spotifyShellPage,
                 searchQuery = searchQuery,
                 searchResults = spotifySearchTracks,
