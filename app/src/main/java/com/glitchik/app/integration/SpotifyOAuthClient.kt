@@ -727,7 +727,7 @@ class SpotifyOAuthClient(
             .appendQueryParameter("code_challenge_method", "S256")
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("state", state)
-            .appendQueryParameter("scope", REQUESTED_SCOPES)
+            .appendQueryParameter("scope", SPOTIFY_REQUESTED_SCOPES)
             .build()
     }
 
@@ -834,9 +834,14 @@ class SpotifyOAuthClient(
         private const val MAX_RATE_LIMIT_RETRIES = 3
         private const val DEFAULT_RETRY_AFTER_SECONDS = 2L
         private const val MAX_RETRY_AFTER_SECONDS = 30L
-        private const val REQUESTED_SCOPES = "user-read-private user-read-email user-library-read playlist-read-private playlist-read-collaborative user-read-playback-state user-modify-playback-state user-read-recently-played"
+
     }
 }
+
+internal const val SPOTIFY_REQUESTED_SCOPES =
+    "user-read-private user-read-email user-library-read playlist-read-private " +
+        "playlist-read-collaborative user-read-playback-state user-modify-playback-state " +
+        "user-read-recently-played streaming"
 
 private class SpotifyTokenStore(context: Context) {
     private val preferences = context.getSharedPreferences("spotify_tokens", Context.MODE_PRIVATE)
