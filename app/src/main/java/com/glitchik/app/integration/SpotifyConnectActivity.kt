@@ -333,7 +333,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ) {
                             items(savedTracks, key = { it.id }) { track ->
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy && track.isPlayable) {
                                         playSavedTrack(track)
                                     },
                                     shape = RoundedCornerShape(15.dp),
@@ -371,7 +371,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
-                                                track.artists + if (track.album.isBlank()) "" else " · ${track.album}",
+                                                if (track.isPlayable) track.artists + if (track.album.isBlank()) "" else " · ${track.album}" else "Недоступно для воспроизведения в текущем регионе",
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -546,12 +546,21 @@ class SpotifyConnectActivity : ComponentActivity() {
     }
 
     private fun playSavedTrack(track: SpotifySavedTrack) {
+        if (!track.isPlayable) {
+            status = "Эта композиция недоступна для воспроизведения в текущем регионе."
+            return
+        }
         screenScope.launch {
             busy = true
             status = "Запускаю «${track.title}» на активном Spotify Connect-устройстве…"
             runCatching { oauthClient.playTrack("spotify:track:${track.id}", selectedDeviceId) }
                 .onSuccess {
-                    status = "Команда отправлена: ${track.title} · ${track.artists}"
+                    val current = runCatching { oauthClient.getPlaybackState() }.getOrNull()
+                    status = if (current?.track?.id == track.id && current.isPlaying) {
+                        "Воспроизводится: ${track.title} · ${track.artists}"
+                    } else {
+                        "Spotify принял команду. Ожидаю подтверждения воспроизведения на устройстве."
+                    }
                 }
                 .onFailure { error ->
                     status = error.message ?: "Не удалось запустить композицию Spotify."
@@ -577,7 +586,12 @@ class SpotifyConnectActivity : ComponentActivity() {
                     else -> oauthClient.skipToNext()
                 }
             }.onSuccess {
-                status = "Команда Spotify выполнена."
+                val current = runCatching { oauthClient.getPlaybackState() }.getOrNull()
+                status = when {
+                    current == null -> "Spotify не сообщил об активном воспроизведении."
+                    current.isPlaying -> "Spotify воспроизводит: ${current.track?.title ?: "контент другого типа"}"
+                    else -> "Spotify подтвердил состояние паузы."
+                }
             }.onFailure { error ->
                 status = error.message ?: "Не удалось выполнить команду Spotify."
             }
