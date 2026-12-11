@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.27.1
+# Глитчик (Glitchik) — 0.27.2
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -6,18 +6,19 @@ Native Android music player, package `com.glitchik.app`.
 
 - Kotlin, Jetpack Compose, Material 3 Expressive, AndroidX Media3 ExoPlayer и MediaSessionService.
 - Локальная медиатека: импорт через системный picker и сканирование MediaStore; метаданные и доступные обложки.
-- Очередь с последовательным воспроизведением, удаление отдельных позиций без удаления файлов, локальные плейлисты, история прослушивания, повтор, фоновое воспроизведение и системные медиакнопки. Перемешивание удалено из UI и отключено в службе воспроизведения.
+- Очередь с shuffle/repeat, перемещением и удалением отдельных позиций без удаления файлов, локальные плейлисты, история прослушивания, фоновое воспроизведение и системные медиакнопки. Состояние очереди и режимы повтора/перемешивания сохраняются службой Media3.
 - Системный эквалайзер Android, подключаемый к текущей аудиосессии.
 - Экономное обновление прогресса: UI опрашивает позицию раз в секунду только во время воспроизведения; сохранение позиции в службе выполняется раз в 15 секунд и только пока плеер играет.
 - Запрос аппаратного audio offload в Media3. Android использует его только для совместимых устройств и аудиоформатов; это не гарантирует одинаковую экономию батареи на всех телефонах.
-- Поиск Spotify, YouTube Music, YouTube и SoundCloud выполняется независимыми адаптерами параллельно. Spotify имеет отдельный фильтр и ищет в каталоге Spotify. YouTube Music и YouTube используют только официальный YouTube Data API v3; для поиска необходим пользовательский API key. Без ключа поиск показывает понятную ошибку, а не переходит к парсингу страниц.
-- YouTube и YouTube Music не передают аудио в Media3: выбранный результат открывается во встроенном в Glitchik официальном видимом YouTube IFrame Player. Приложение не извлекает и не отделяет аудиодорожку, не скрывает видео, рекламу и элементы управления; встроенный плеер должен оставаться видимым. SoundCloud-потоки разрешаются только настроенным HTTPS gateway; временные URL не сохраняются как локальные файлы.
+- Поиск Spotify, YouTube Music, YouTube, SoundCloud, PeerTube, Bandcamp и media.ccc.de выполняется независимыми адаптерами параллельно. Spotify использует официальный каталог; SoundCloud — собственный HTTPS gateway; PeerTube/Bandcamp/media.ccc.de и резервный публичный поиск YouTube используют NewPipe Extractor v0.27.1 только для публичных данных и явно выбранных источников.
+- YouTube и YouTube Music не передают аудио в Media3: выбранный результат открывается во встроенном официальном видимом YouTube IFrame Player. NewPipe используется только для публичных метаданных YouTube, не для извлечения аудиодорожки. Для PeerTube, Bandcamp и media.ccc.de поток запрашивается NewPipe только после явного выбора результата. SoundCloud продолжает использовать настроенный HTTPS gateway; NewPipe не служит обходным маршрутом для SoundCloud.
 - Spotify OAuth Authorization Code + PKCE через Android callback `com.glitchik.app://spotify/callback`, профиль, синхронизация Liked Songs metadata с локальным атомарным кэшем, запуск выбранной композиции и команды «назад / пауза / play / далее» через официальный Web API на активном Spotify Connect-устройстве. Этот Redirect URI нужно зарегистрировать в Spotify Developer Dashboard. Аудио остаётся в Spotify.
 - SoundCloud OAuth 2.1 + PKCE через собственный HTTPS gateway, зашифрованное хранение токенов Android Keystore, постраничная загрузка личных лайков с сохранением их metadata-кэша между запусками, получение похожих треков и воспроизведение доступных композиций в Media3.
 - Загрузка прямых HTTPS-ссылок на аудио- и видеофайлы через Android DownloadManager. Для SoundCloud отдельный OAuth-маршрут скачивает только треки, у которых официальный API возвращает `downloadable=true` и `download_url`; имя файла берётся из ответа сервиса.
+- Плеер: Media3 speed и независимый pitch с диапазоном 0.5x–2.0x, sleep timer на 15/30/45/60/90/120 минут с остановкой playback в сервисе, shuffle/repeat, очередь, LRC и системный EQ. M3U/M3U8 импортируются и экспортируются для локальных плейлистов через SAF; импорт проверяет доступность локальных URI, а сетевые/относительные пути пропускает.
 - Адаптивный интерфейс: нижняя навигация в портретном режиме, NavigationRail в альбомном; Now Playing перестраивается в двухколоночный экран с очередью рядом с обложкой и контролами. Мини-плеер можно размещать сверху, снизу, сбоку или выбрать плавающую перетаскиваемую панель с сохранением позиции.
 - Главная, поиск и настройки переработаны по задачам; длинные каталоги работают через LazyColumn. Настройки разделены на «Внешний вид», «Подключения», «Хранилище» и «Загрузки».
-- Design Studio содержит 67 независимых пресетов с отдельной геометрией, материалами поверхностей, глубиной, контурами и цветовыми системами; темы можно искать и фильтровать по типу поверхности.
+- Design Studio содержит 73 независимых пресета с отдельной геометрией, материалами поверхностей, глубиной, контурами и цветовыми системами; темы можно искать и фильтровать по типу поверхности.
 - Светлые и тёмные темы выбираются по фактической яркости ARGB-поверхности. Настройка оформления едина для основного интерфейса, AI Hub, кэша, загрузок, LRC, Bloobby и экранов авторизации.
 - AI Hub: OpenAI-compatible, Anthropic и Gemini протоколы, а также настроенные локальные Ollama/LM Studio endpoints. OpenRouter отключён в этой сборке и блокируется endpoint policy;
 - Кэш Media3: ограниченный 512 MiB HTTPS-кэш потоков, предварительная загрузка следующего фрагмента, просмотр размера и количества ресурсов, безопасная очистка при остановленном воспроизведении. Очистка кэша не удаляет файлы пользователя;
@@ -45,7 +46,7 @@ AI Hub is an API client, not a bundled model. The user supplies the model ID and
 
 ## Сторонний код и лицензии
 
-Glitchik распространяется под GPL-3.0. В текущей сборке нет NewPipe Extractor, парсинга страниц музыкальных сервисов, сторонних рекламных SDK или встроенных рекламных блоков.
+Glitchik распространяется под GPL-3.0. В текущей сборке используется NewPipe Extractor v0.27.1 (GPL-3.0-or-later) для публичного поиска и выбранных открытых источников; приватные API, DRM обход и скрытое YouTube/Spotify/SoundCloud audio extraction не применяются. Сторонних рекламных SDK и встроенных рекламных блоков нет.
 
 - `DesignPresets22.kt` и `design-system/tokens.json` содержат дизайн-токены и независимые темы Glitchik.
 - Компоненты Material 3, адаптированные по мотивам Metrolist, остаются под GPL-3.0; исходные уведомления сохранены в `docs/THIRD_PARTY_NOTICES.md`.
@@ -54,7 +55,7 @@ Glitchik распространяется под GPL-3.0. В текущей сб
 Публичный GitHub-репозиторий не означает автоматического разрешения на копирование кода, картинок, аудио, шрифтов, логотипов или экранов. Для каждой будущей зависимости нужно отдельно проверять лицензию, происхождение и совместимость.
 ## Сборка APK
 
-Текущая версия приложения: `0.27.1` (`versionCode 30`). Требуется JDK 17 и Android SDK 37:
+Текущая версия приложения: `0.27.2` (`versionCode 31`). Требуется JDK 17 и Android SDK 37:
 
 ```bash
 gradle --no-daemon :app:assembleDebug
@@ -71,7 +72,11 @@ GitHub Actions собирает debug APK при push в ветки, переч�
 - `app/src/main/java/com/glitchik/app/FloatingPanelPositionPolicy.kt` и `app/src/main/java/com/glitchik/app/ui/FloatingPlaybackPanel.kt` — ограничение координат и плавающая панель управления.
 - `app/src/main/java/com/glitchik/app/integration/ProviderLibraryStore.kt` — атомарное локальное хранение metadata-снимков подключённых библиотек.
 - `app/src/main/java/com/glitchik/app/CatalogSearchRequestGate.kt` — защита поиска от устаревших ответов.
-- `app/src/main/java/com/glitchik/app/player/PlaybackConfigurationPolicy.kt` — миграция старого состояния очереди к последовательному воспроизведению без shuffle.
+- `app/src/main/java/com/glitchik/app/NewPipeExtractorClient.kt` — публичный поиск и выбранные потоки PeerTube/Bandcamp/media.ccc.de.
+- `app/src/main/java/com/glitchik/app/ExtractorDownloadPolicy.kt` — политика разрешённой загрузки PeerTube.
+- `app/src/main/java/com/glitchik/app/playlists/M3uPlaylistCodec.kt` — ограниченный M3U/M3U8 parser и exporter.
+- `app/src/main/java/com/glitchik/app/playlists/SmartPlaylistEngine.kt` — локальные smart mixes из истории.
+- `app/src/main/java/com/glitchik/app/player/PlaybackTuningPolicy.kt` и `SleepTimerPolicy.kt` — ограничения speed/pitch и sleep timer.
 - `app/src/main/java/com/glitchik/app/integration/SpotifyOAuthClient.kt` — официальный Spotify OAuth/Web API.
 - `app/src/main/java/com/glitchik/app/integration/SoundCloudOAuthClient.kt` — OAuth 2.1 + PKCE, Keystore token storage, лайки и streams.
 - `app/src/main/java/com/glitchik/app/integration/SoundCloudConnectActivity.kt` — экран SoundCloud, Media3 playback, creator-authorized DownloadManager downloads.
@@ -81,5 +86,8 @@ GitHub Actions собирает debug APK при push в ветки, переч�
 - `app/src/main/java/com/glitchik/app/lyrics/` — LRC parser, локальное хранение текстов и экран синхронизации.
 - `app/src/main/java/com/glitchik/app/ai/` — AI provider catalog, secure credential storage, HTTP clients and Compose chat UI.
 - `design-system/tokens.json` — переносимые токены оформления для Android и дизайн-инструментов.
+
+См. также: [сравнительный аудит offline/online-плееров](docs/PLAYER_FEATURE_AUDIT_RU.md), [главный промпт разработчика](docs/GLITCHIK_MASTER_PROMPT_RU.md), [инструкция по сборке и настройке](docs/BUILD_AND_SETUP_RU.md).
+
 
 См. также: [сравнительный аудит offline/online-плееров](docs/PLAYER_FEATURE_AUDIT_RU.md), [главный промпт разработчика](docs/GLITCHIK_MASTER_PROMPT_RU.md), [инструкция по сборке и настройке](docs/BUILD_AND_SETUP_RU.md).
