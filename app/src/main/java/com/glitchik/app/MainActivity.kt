@@ -1955,7 +1955,8 @@ private fun GlitchikApp(
     GlitchikTheme(
         colors = colors,
         expressive = visualPreset.expressive,
-        cornerRadiusDp = visualPreset.cornerRadiusDp
+        cornerRadiusDp = visualPreset.cornerRadiusDp,
+        isSpotify = visualPreset.designPreset == DesignVisualPreset.SPOTIFY
     ) {
         if (visualPreset.designPreset == DesignVisualPreset.SPOTIFY && !showLegacyScreens) {
             val spotifySearchTracks = onlineSearch.items
@@ -2316,6 +2317,7 @@ private fun GlitchikTheme(
     colors: GlitchPalette,
     expressive: Boolean,
     cornerRadiusDp: Int,
+    isSpotify: Boolean,
     content: @Composable () -> Unit
 ) {
     val radius = cornerRadiusDp.dp
@@ -2329,9 +2331,9 @@ private fun GlitchikTheme(
     val lightSurface = isLightSurface(colors.backgroundBottom.toArgb().toLong())
     val scheme = if (lightSurface) {
         lightColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            secondary = colors.secondary,
+            primary = if (isSpotify) Color.White else colors.primary,
+            onPrimary = if (isSpotify) Color.Black else colors.onPrimary,
+            secondary = if (isSpotify) colors.muted else colors.secondary,
             background = colors.backgroundBottom,
             surface = colors.surfaceStrong,
             onSurface = colors.text,
@@ -2341,9 +2343,9 @@ private fun GlitchikTheme(
         )
     } else {
         darkColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            secondary = colors.secondary,
+            primary = if (isSpotify) Color.White else colors.primary,
+            onPrimary = if (isSpotify) Color.Black else colors.onPrimary,
+            secondary = if (isSpotify) colors.muted else colors.secondary,
             background = colors.backgroundBottom,
             surface = colors.surfaceStrong,
             onSurface = colors.text,
