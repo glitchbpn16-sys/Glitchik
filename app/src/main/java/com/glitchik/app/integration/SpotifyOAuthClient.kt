@@ -27,7 +27,8 @@ import java.security.KeyStore
 
 data class SpotifyAccount(
     val id: String,
-    val displayName: String
+    val displayName: String,
+    val email: String? = null
 )
 
 internal fun parseSpotifyConnectDevices(jsonText: String): List<SpotifyConnectDevice> =
@@ -732,8 +733,7 @@ class SpotifyOAuthClient(
 
     private fun refresh(previous: SpotifyToken): SpotifyToken {
         if (previous.refreshToken.isBlank()) {
-            tokenStore.clear()
-            throw IllegalStateException("Сессия Spotify истекла. Подключи аккаунт заново.")
+            throw IllegalStateException("В сохранённой сессии Spotify отсутствует refresh token. Данные не удалены; подключи аккаунт заново.")
         }
         val refreshed = requestToken(
             mapOf(
@@ -766,7 +766,8 @@ class SpotifyOAuthClient(
         if (accountId.isBlank()) throw IllegalStateException("Spotify вернул профиль без ID.")
         return SpotifyAccount(
             id = accountId,
-            displayName = json.optString("display_name").ifBlank { accountId }
+            displayName = json.optString("display_name").ifBlank { accountId },
+            email = json.optString("email").takeIf { it.isNotBlank() && it != "null" }
         )
     }
 
