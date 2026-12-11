@@ -1,3 +1,11 @@
+## 0.27.2
+- Restored NewPipe Extractor v0.27.1 for public YouTube/YouTube Music metadata and selected PeerTube, Bandcamp and media.ccc.de public sources. YouTube audio extraction remains excluded; SoundCloud retains its separate API gateway.
+- Restored shuffle/repeat controls and persisted Media3 playback modes.
+- Added bounded M3U/M3U8 import/export for local playlists and local URI access validation.
+- Added independent Media3 playback speed and pitch controls, service-owned sleep timer, and on-device most-played smart mix from local history.
+- Added regression tests for M3U codec/location policy, smart playlist ranking, speed/pitch bounds and sleep timer deadlines.
+- VersionCode 31, versionName 0.27.2.
+
 ## 0.27.1
 - Enforced sequential playback: removed shuffle controls, discard legacy shuffle preference during restore, persist shuffle as false and revert system shuffle requests.
 - Spotify play/resume commands issued by Glitchik explicitly set shuffle=false before starting playback.
