@@ -920,7 +920,7 @@ private fun SpotifyPlayerDock(
     onOpenConnectDevices: () -> Unit
 ) {
     val track = playback?.track
-    val hasPlayback = playback != null && track != null
+    val hasPlayback = playback != null && (track != null || playback.device != null || playback.isPlaying)
     val duration = track?.durationMs ?: 0L
     val progress = SpotifyShellLayoutPolicy.clampProgress(playback?.progressMs ?: 0L, duration)
     val device = playback?.device
@@ -951,12 +951,12 @@ private fun SpotifyPlayerDock(
                     Spacer(Modifier.width(9.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            track?.title ?: if (isConnected) "Spotify не воспроизводит" else "Spotify не подключён",
+                            track?.title ?: if (playback?.isPlaying == true) "Воспроизводится другой тип контента" else if (isConnected) "Spotify не воспроизводит" else "Spotify не подключён",
                             color = SpotifyText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            track?.artists ?: "Подключи аккаунт или запусти Spotify на устройстве",
+                            track?.artists ?: playback?.device?.name ?: "Подключи аккаунт или запусти Spotify на устройстве",
                             color = SpotifySubtle, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
