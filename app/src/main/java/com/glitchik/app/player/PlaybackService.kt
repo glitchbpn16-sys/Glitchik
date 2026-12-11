@@ -19,6 +19,7 @@ import androidx.media3.session.MediaSessionService
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
+import com.glitchik.app.player.SleepTimerController
 import androidx.media3.common.util.UnstableApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -152,6 +153,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        SleepTimerController.cancel()
         persistenceHandler.removeCallbacks(persistenceRunnable)
         persistPlaybackState()
         releaseEqualizer()
