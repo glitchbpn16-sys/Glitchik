@@ -111,7 +111,7 @@ class SpotifyLibraryParserTest {
         assertEquals("Account Owner", playlist.ownerName)
         assertEquals(42, playlist.trackCount)
         assertTrue(playlist.isCollaborative)
-        assertFalse(playlist.isPublic)
+        assertEquals(false, playlist.isPublic)
         assertEquals("https://i.scdn.co/image/playlist", playlist.artworkUrl)
         assertEquals("https://open.spotify.com/playlist/playlist123456", playlist.spotifyUrl)
     }
