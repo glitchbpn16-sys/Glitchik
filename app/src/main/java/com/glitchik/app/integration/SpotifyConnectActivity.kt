@@ -413,7 +413,8 @@ class SpotifyConnectActivity : ComponentActivity() {
         if (inbound?.action == Intent.ACTION_VIEW) {
             val payload = inbound.dataString?.let(::parseSpotifyRedirectPayload)
             if (payload == null) {
-                // Ignore unrelated or malformed links; preserve the legitimate pending PKCE session.
+                // Do not discard the PKCE verifier when an unrelated deep link reaches this activity.
+                setIntent(Intent(this, SpotifyConnectActivity::class.java))
                 status = "Glitchik получил неизвестную ссылку возврата Spotify. Проверь Redirect URI в Developer Dashboard."
                 busy = false
                 return
