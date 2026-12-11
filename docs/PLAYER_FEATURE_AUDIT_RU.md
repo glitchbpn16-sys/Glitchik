@@ -1,44 +1,43 @@
-# Аудит offline/online-плееров для Glitchik
+# Сравнительный аудит offline- и online-плееров для Glitchik
 
-Дата сравнительного аудита: 11 декабря 2026 года. Это функциональный обзор, а не разрешение копировать исходники, графику, логотипы, фирменные шрифты или звуковые ресурсы. Переносятся только самостоятельно реализованные продуктовые идеи после проверки лицензии и API.
+Дата проверки репозиториев и README: 11 декабря 2026 года. Изучались актуальные функции, UX и архитектурные решения, а не просто названия приложений. Из чужих проектов не копировались изображения, логотипы, фирменные шрифты или аудиоресурсы.
 
-| Плеер | Полезные продуктовые идеи | Применение в Glitchik |
+| Плеер | Реальные идеи из текущих проектов | Что перенесено в Glitchik |
 |---|---|---|
-| Sona | Tracks / Artists / Albums / Genres / Folders, сортировка, исключение папок, LRC/TTML/QRC, backup/restore | Расширенные вкладки библиотеки, фильтры папок, сортировка и безопасная резервная копия |
-| Chocola | Material 3 Expressive, быстрый локальный поиск, folder blacklist, landscape, tag editor, SAF picker | Фильтры каталога, редактирование тегов с сохранением оригинала и компактный landscape player |
-| Void Player | Offline-first, лёгкий интерфейс, аппаратные audio effects, tag editor, управление очередью | Локальный playback не зависит от сети; системные эффекты показываются только при реальной поддержке устройства |
-| Convx | Adaptive UI, synced lyrics, sleep timer, speed, queue, network shares, crossfade | Таймер сна, скорость, серверные библиотеки и crossfade как отдельные opt-in функции после тестов |
-| PixelPlayer OSS | Раздельные local/remote каталоги, Subsonic/Navidrome/Jellyfin, независимые источники | Отдельные адаптеры для разрешённых пользовательских серверов, не смешивающие remote IDs с local URIs |
-| OmniTune | Download manager, Media3 background playback, lyrics, Room/DataStore, playlists | Довести загрузки, миграцию persistence и тесты восстановления очереди |
+| Sona | Offline-first библиотека, Tracks/Artists/Albums/Genres/Folders, sort per tab, M3U import/export, очередь, sleep timer, остановка после текущего трека, LRC/TTML/QRC, backup/restore | M3U/M3U8 import/export и sleep timer. Вкладки Artists/Albums/Genres/Folders, tag editor и backup/restore пока остаются в backlog. |
+| Chocola | Material 3 Expressive, пользовательские плейлисты, speed и pitch, repeat и sleep timer, компактный offline-first интерфейс | Media3 speed/pitch как раздельные параметры, независимый sleep timer, Material 3 Expressive как основной стиль |
+| PixelPlayerOSS | Navidrome/Subsonic и Jellyfin как self-hosted библиотеки; local library, Room/DataStore, smart playlists, synced lyrics, backup/restore | Локальный «Часто слушаю» smart mix из истории. Navidrome/Subsonic/Jellyfin — следующий отдельный API-адаптер, пока не заявляется как подключённый. |
+| OmniTune | Media3/MediaSession, background playback, synchronized lyrics, playlist и download workflows | Поддержка фонового воспроизведения, LRC и очереди уже в Media3; дополнительные lyric formats и crossfade требуют отдельной реализации. |
+| SpotPlayer | Parametric EQ, ReplayGain, lyrics, A/B repeat, playback speed, sleep timer, waveform seekbar | Используется как backlog для измеримых audio tools; текущий EQ остаётся системным Android EQ и не выдаётся за parametric DSP. |
 
-## Уже присутствует в исходниках
-- Kotlin + Compose + Material 3 Expressive; 73 независимых пресета, отдельный Liquid Glass стиль и адаптивная portrait/landscape компоновка.
-- Локальная библиотека MediaStore/SAF, очередь, плейлисты, история, фоновое воспроизведение Media3.
-- Android system equalizer на реальной аудиосессии; неподдерживаемые эффекты не имитируются.
-- Импорт LRC и синхронизация строк с позицией; Media3 bounded cache; менеджер разрешённых загрузок.
-- Spotify OAuth/Connect remote control, SoundCloud OAuth/gateway и YouTube Data API metadata + официальный видимый player; реальная доступность требует настройки credentials.
-- Оригинальный маскот Blobby, лёгкие анимации и Android TTS.
-- Нет ad SDK, рекламного ID или рекламных блоков в Glitchik.
-- Shuffle отключён на UI/service уровне; старое состояние очереди мигрирует на последовательный режим.
+## Что есть в ветке 0.27.2
+- Kotlin, Jetpack Compose, Material 3 Expressive и 73 независимых визуальных пресета; отдельный Spotify-style shell и Liquid Glass preset.
+- Media3 ExoPlayer + MediaSessionService, local MediaStore/SAF библиотека, persistent queue, shuffle/repeat, история и системные медиакнопки.
+- Независимая регулировка скорости и pitch в диапазоне 0.5x–2.0x; sleep timer сохраняется в службе воспроизведения и останавливает активный player.
+- M3U/M3U8 parser/exporter, лимит 1 MiB/10 000 entries, import только читаемых локальных `content://`/`file://` URI.
+- Smart mix «Часто слушаю» по локальной истории за 30 дней, без передачи истории на сервер.
+- Системный Android EQ, локальные LRC-файлы, bounded Media3 cache и DownloadManager с проверкой допустимости источника.
+- Spotify OAuth/Connect metadata/control; SoundCloud OAuth/API gateway; YouTube metadata + официальный видимый IFrame player; NewPipe public search и on-selection audio для PeerTube/Bandcamp/media.ccc.de.
+- PeerTube offline download gated by creator `downloadEnabled`, allowed licence ID and direct progressive audio file.
+- В Glitchik нет ad SDK, advertising ID, sponsored results или встроенных рекламных блоков.
 
-## Что ещё не заявляется как готовое
-1. Отдельные вкладки Artists / Albums / Genres / Folders и per-tab sorting.
-2. Исключения папок и watcher изменений файловой системы поверх MediaStore.
-3. Импорт/экспорт M3U/M3U8.
-4. Tag editor с подтверждением записи и резервным копированием оригинальных метаданных.
-5. Таймер сна и остановка по окончании композиции/таймера.
-6. Playback speed, gapless/crossfade и audio modes — после тестов на реальном устройстве.
-7. Subsonic/Navidrome/Jellyfin, SMB/WebDAV — отдельные разрешённые адаптеры с авторизацией и сетевыми тестами.
-8. Полная миграция JSON/SharedPreferences в Room/DataStore без потери пользовательских данных.
+## Что ещё не реализовано и не должно выглядеть готовым
+1. Отдельные Artists/Albums/Genres/Folders detail screens, folder exclusions, per-tab sort, batch selection.
+2. Favorites, полноценные dynamic playlists на нескольких правилах и backup/restore.
+3. Navidrome/Subsonic/Jellyfin серверные подключения, remote sync и offline download.
+4. Tag editor, ReplayGain, parametric EQ, A/B repeat и waveform seekbar.
+5. Gapless/crossfade и остановка после текущего трека.
+6. Дополнительные форматы synchronized lyrics (TTML/QRC), онлайн-поиск LRCLIB и кеширование синхронизированных текстов.
+7. Реальные измерения батареи/температуры и проверка Bluetooth/headset routing на физическом устройстве.
 
-Эти пункты — backlog, а не фиктивные кнопки. Они не должны появляться как включённые до реализации и тестов.
+Backlog не представлен как включённые кнопки. Каждая функция добавляется отдельным изменением с unit tests, проверкой API/лицензии и реальным device QA.
 
 ## Источники
-- Sona: https://github.com/LhacenMed/Sona
-- Chocola: https://f-droid.org/packages/com.sosauce.cutemusic/
-- Void Player: https://f-droid.org/packages/com.tushar.voidplayer/
-- Convx: https://ngoni-sama.github.io/Convx/
-- PixelPlayer OSS: https://github.com/PixelPlayerHQ/PixelPlayerOSS
-- OmniTune: https://github.com/soupashh-ship-it/OmniTune
+- Sona — https://github.com/LhacenMed/Sona
+- Chocola — https://github.com/sosauce/Chocola
+- PixelPlayerOSS — https://github.com/PixelPlayerHQ/PixelPlayerOSS
+- OmniTune — https://github.com/soupashh-ship-it/OmniTune
+- SpotPlayer — https://github.com/xuneta/SpotPlayer
+- NewPipe Extractor — https://github.com/TeamNewPipe/NewPipeExtractor
 
-Сравнивались возможности продуктов и документация; код, графика, звуки, иконки и шрифты не копируются. Запрещены извлечение потоков из страниц, обход DRM, блокировка рекламы сторонних сервисов и неразрешённые загрузки.
+Сравнивались только публичные README/features и документы; чужой код, логотипы, иллюстрации, музыка, шрифты и звуковые ресурсы не переносились. NewPipe Extractor используется как отдельная GPL-3.0-or-later dependency с сохранением upstream license notice.
