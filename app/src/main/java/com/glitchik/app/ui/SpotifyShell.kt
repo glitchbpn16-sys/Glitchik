@@ -93,6 +93,15 @@ internal enum class SpotifyShellPage {
     HOME, SEARCH, LIKED_SONGS, ALBUMS, PLAYLISTS, PLAYLIST_DETAIL, ALBUM_DETAIL
 }
 
+internal data class SpotifyLocalPlaybackUiState(
+    val title: String,
+    val artist: String,
+    val artworkUrl: String?,
+    val isPlaying: Boolean,
+    val positionMs: Long,
+    val durationMs: Long
+)
+
 internal object SpotifyShellLayoutPolicy {
     fun usesDesktopNavigation(widthDp: Int): Boolean = widthDp >= 840
     fun showsAlbumColumn(widthDp: Int): Boolean = widthDp >= 920
@@ -138,6 +147,7 @@ internal fun SpotifyShell(
     selectedPlaylist: SpotifyUserPlaylist?,
     selectedAlbum: SpotifySavedAlbum?,
     remotePlayback: SpotifyRemotePlaybackState?,
+    localPlayback: SpotifyLocalPlaybackUiState?,
     recentlyPlayed: List<SpotifyRecentlyPlayedTrack>,
     page: SpotifyShellPage,
     searchQuery: String,
@@ -164,6 +174,10 @@ internal fun SpotifyShell(
     onVolume: (Int) -> Unit,
     onShuffle: (Boolean) -> Unit,
     onRepeat: (String) -> Unit,
+    onLocalTogglePlay: () -> Unit,
+    onLocalPrevious: () -> Unit,
+    onLocalNext: () -> Unit,
+    onLocalSeek: (Long) -> Unit,
     onOpenLocalLibrary: () -> Unit,
     onOpenOtherSources: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -305,8 +319,9 @@ internal fun SpotifyShell(
                 }
             }
 
-            SpotifyPlayerDock(
-                playback = remotePlayback,
+            if (remotePlayback?.track != null || remotePlayback?.isPlaying == true || localPlayback == null) {
+                SpotifyPlayerDock(
+                    playback = remotePlayback,
                 isConnected = isConnected,
                 volumeError = volumeError,
                 onConnect = onConnect,
@@ -317,8 +332,17 @@ internal fun SpotifyShell(
                 onVolume = onVolume,
                 onShuffle = onShuffle,
                 onRepeat = onRepeat,
-                onOpenConnectDevices = onConnect
-            )
+                    onOpenConnectDevices = onConnect
+                )
+            } else {
+                SpotifyLocalPlayerDock(
+                    playback = localPlayback,
+                    onTogglePlay = onLocalTogglePlay,
+                    onPrevious = onLocalPrevious,
+                    onNext = onLocalNext,
+                    onSeek = onLocalSeek
+                )
+            }
 
             if (!desktop) {
                 SpotifyMobileNavigation(page = page, onPageChange = onPageChange)
@@ -1127,6 +1151,66 @@ private fun SpotifyPlayerDock(
         }
         if (volumeError != null) {
             Text(volumeError, color = SpotifySubtle, fontSize = 9.sp, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun SpotifyLocalPlayerDock(
+    playback: SpotifyLocalPlaybackUiState,
+    onTogglePlay: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSeek: (Long) -> Unit
+) {
+    var seeking by remember(playback.title, playback.artist) { mutableStateOf(false) }
+    var seekPosition by remember(playback.title, playback.artist) { mutableFloatStateOf(playback.positionMs.toFloat()) }
+    LaunchedEffect(playback.positionMs, seeking) {
+        if (!seeking) seekPosition = playback.positionMs.toFloat()
+    }
+    Column(Modifier.fillMaxWidth().background(SpotifyRaised)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(SpotifyLine))
+        Row(
+            Modifier.fillMaxWidth().height(78.dp).padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SpotifyArtwork(playback.artworkUrl, 52.dp, "Обложка локального трека")
+            Column(Modifier.weight(1f)) {
+                Text(playback.title, color = SpotifyText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(playback.artist, color = SpotifySubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = onPrevious, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий локальный трек", tint = SpotifyText)
+            }
+            IconButton(onClick = onTogglePlay, modifier = Modifier.size(38.dp)) {
+                Icon(
+                    if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (playback.isPlaying) "Пауза локального плеера" else "Продолжить локальный плеер",
+                    tint = SpotifyText
+                )
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.SkipNext, contentDescription = "Следующий локальный трек", tint = SpotifyText)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(SpotifyShellLayoutPolicy.formatDuration(seekPosition.toLong()), color = SpotifySubtle, fontSize = 9.sp)
+            Slider(
+                value = seekPosition.coerceIn(0f, playback.durationMs.coerceAtLeast(1L).toFloat()),
+                onValueChange = { seeking = true; seekPosition = it },
+                onValueChangeFinished = {
+                    onSeek(seekPosition.toLong().coerceIn(0L, playback.durationMs.coerceAtLeast(0L)))
+                    seeking = false
+                },
+                valueRange = 0f..playback.durationMs.coerceAtLeast(1L).toFloat(),
+                enabled = playback.durationMs > 0L,
+                modifier = Modifier.weight(1f).height(22.dp)
+            )
+            Text(SpotifyShellLayoutPolicy.formatDuration(playback.durationMs), color = SpotifySubtle, fontSize = 9.sp)
         }
     }
 }
