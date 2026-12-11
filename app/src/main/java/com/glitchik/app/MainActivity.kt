@@ -3712,11 +3712,18 @@ private fun PlayerScreen(
 ) {
     val context = LocalContext.current
     var playbackSpeed by remember(player) { mutableStateOf(player?.playbackParameters?.speed ?: 1.0f) }
+    var playbackPitch by remember(player) { mutableStateOf(player?.playbackParameters?.pitch ?: 1.0f) }
     val onPlaybackSpeedChange: (Float) -> Unit = { requested ->
         val normalized = PlaybackTuningPolicy.normalizeSpeed(requested)
-        val currentPitch = player?.playbackParameters?.pitch ?: 1.0f
+        val currentPitch = player?.playbackParameters?.pitch ?: playbackPitch
         player?.setPlaybackParameters(PlaybackParameters(normalized, currentPitch))
         playbackSpeed = normalized
+    }
+    val onPlaybackPitchChange: (Float) -> Unit = { requested ->
+        val normalized = PlaybackTuningPolicy.normalizePitch(requested)
+        val currentSpeed = player?.playbackParameters?.speed ?: playbackSpeed
+        player?.setPlaybackParameters(PlaybackParameters(currentSpeed, normalized))
+        playbackPitch = normalized
     }
     val onStartSleepTimer: (Int) -> Unit = { minutes ->
         context.startService(Intent(context, PlaybackService::class.java).apply {
@@ -3767,6 +3774,8 @@ private fun PlayerScreen(
             onToggleRepeat = onToggleRepeat,
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
+            playbackPitch = playbackPitch,
+            onPlaybackPitchChange = onPlaybackPitchChange,
             onStartSleepTimer = onStartSleepTimer,
             onCancelSleepTimer = onCancelSleepTimer,
             onPickAudio = onPickAudio,
@@ -3818,8 +3827,10 @@ private fun PlayerScreen(
             item {
                 PlaybackToolsRow(
                     speed = playbackSpeed,
+                    pitch = playbackPitch,
                     enabled = hasTrack && player != null,
                     onSpeedChange = onPlaybackSpeedChange,
+                    onPitchChange = onPlaybackPitchChange,
                     onStartSleepTimer = onStartSleepTimer,
                     onCancelSleepTimer = onCancelSleepTimer
                 )
@@ -3904,8 +3915,10 @@ private fun PlayerScreen(
                 PlayerActions(hasTrack, onPickAudio, onOpenLyrics)
                 PlaybackToolsRow(
                     speed = playbackSpeed,
+                    pitch = playbackPitch,
                     enabled = hasTrack && player != null,
                     onSpeedChange = onPlaybackSpeedChange,
+                    onPitchChange = onPlaybackPitchChange,
                     onStartSleepTimer = onStartSleepTimer,
                     onCancelSleepTimer = onCancelSleepTimer
                 )

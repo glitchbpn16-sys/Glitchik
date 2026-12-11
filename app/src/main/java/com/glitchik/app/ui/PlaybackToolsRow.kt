@@ -22,12 +22,15 @@ import java.util.Locale
 @Composable
 internal fun PlaybackToolsRow(
     speed: Float,
+    pitch: Float,
     enabled: Boolean,
     onSpeedChange: (Float) -> Unit,
+    onPitchChange: (Float) -> Unit,
     onStartSleepTimer: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit
 ) {
     var showSpeedMenu by remember { mutableStateOf(false) }
+    var showPitchMenu by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
 
     Row(
@@ -48,6 +51,25 @@ internal fun PlaybackToolsRow(
                         onClick = {
                             onSpeedChange(preset)
                             showSpeedMenu = false
+                        }
+                    )
+                }
+            }
+        }
+        Column {
+            TextButton(onClick = { showPitchMenu = true }, enabled = enabled) {
+                Text(String.format(Locale.ROOT, "%.2fx тон", pitch))
+            }
+            DropdownMenu(
+                expanded = showPitchMenu,
+                onDismissRequest = { showPitchMenu = false }
+            ) {
+                PlaybackTuningPolicy.pitchPresets.forEach { preset ->
+                    DropdownMenuItem(
+                        text = { Text(String.format(Locale.ROOT, "%.2fx", preset)) },
+                        onClick = {
+                            onPitchChange(preset)
+                            showPitchMenu = false
                         }
                     )
                 }
