@@ -160,6 +160,7 @@ import com.glitchik.app.playlists.StoredPlaylistTrack
 import com.glitchik.app.playlists.M3uPlaylistCodec
 import com.glitchik.app.playlists.M3uPlaylistEntry
 import com.glitchik.app.playlists.M3uPlaylistLocationPolicy
+import com.glitchik.app.playlists.SmartPlaylistEngine
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
@@ -372,7 +373,7 @@ private enum class AppTab(val title: String) {
 }
 
 private enum class LibrarySection {
-    TRACKS, PLAYLISTS, HISTORY, SPOTIFY
+    TRACKS, PLAYLISTS, HISTORY, SMART_MIXES, SPOTIFY
 }
 
 private enum class SettingsSection(val title: String) {
@@ -3249,6 +3250,7 @@ private fun LibraryScreen(
                 LibrarySection.TRACKS to "Треки",
                 LibrarySection.PLAYLISTS to "Плейлисты",
                 LibrarySection.HISTORY to "История",
+                LibrarySection.SMART_MIXES to "Миксы",
                 LibrarySection.SPOTIFY to "Spotify"
             ).forEach { (section, label) ->
                 FilterChip(
@@ -3383,6 +3385,76 @@ private fun LibraryScreen(
                                     color = colors.muted,
                                     fontSize = 9.sp,
                                     modifier = Modifier.padding(start = 5.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        } else if (librarySection == LibrarySection.SMART_MIXES) {
+            val smartTracks = remember(listeningHistory) {
+                SmartPlaylistEngine.mostPlayed(
+                    history = listeningHistory,
+                    nowMillis = System.currentTimeMillis(),
+                    windowDays = 30,
+                    limit = 30
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Часто слушаю", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Твои повторы за последние 30 дней · только на устройстве", color = colors.muted, fontSize = 11.sp)
+                }
+                Text(smartTracks.size.toString(), color = colors.primary, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            if (smartTracks.isEmpty()) {
+                GlitchPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colors,
+                    preset = preset,
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = colors.primary, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Text("Микс появится после прослушиваний", color = colors.text, fontWeight = FontWeight.Bold)
+                        Text("Glitchik соберёт подборку по твоей локальной истории. Никакие данные не отправляются в сеть.", color = colors.muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+                    }
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    items(smartTracks, key = { it.uri }) { track ->
+                        TrackRow(
+                            track = TrackEntry(
+                                uri = Uri.parse(track.uri),
+                                title = track.title,
+                                artist = track.artist,
+                                album = track.album,
+                                artworkUri = track.artworkUri?.let(Uri::parse)
+                            ),
+                            index = 0,
+                            selected = track.uri == currentUri?.toString(),
+                            colors = colors,
+                            onClick = {
+                                onPlayHistoryItem(
+                                    PlayedTrack(
+                                        uri = track.uri,
+                                        title = track.title,
+                                        artist = track.artist,
+                                        album = track.album,
+                                        artworkUri = track.artworkUri,
+                                        playedAt = track.lastPlayedAt
+                                    )
+                                )
+                            },
+                            trailing = {
+                                Text(
+                                    "${track.playCount}×",
+                                    color = colors.primary,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 8.dp)
                                 )
                             }
                         )
