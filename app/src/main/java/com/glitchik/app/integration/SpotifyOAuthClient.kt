@@ -618,7 +618,7 @@ class SpotifyOAuthClient(
             method = "POST",
             path = "/playlists/$playlistId/items",
             body = JSONObject()
-                .put("uris", org.json.JSONArray().apply { trackUris.forEach(::put) })
+                .put("uris", org.json.JSONArray().apply { trackUris.forEach { put(it) } })
                 .toString(),
             requiredScope = requiredScope,
             scopeError = "Для добавления треков переподключи Spotify и разреши управление плейлистами."
