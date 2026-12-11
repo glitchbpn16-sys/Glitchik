@@ -147,6 +147,7 @@ internal fun SpotifyShell(
     onSelectPlaylist: (SpotifyUserPlaylist) -> Unit,
     onSelectAlbum: (SpotifySavedAlbum) -> Unit,
     onPlayTrack: (String) -> Unit,
+    onPlayTrackList: (List<String>) -> Unit,
     onPlayContext: (String, String?) -> Unit,
     onTogglePlay: () -> Unit,
     onPrevious: () -> Unit,
@@ -239,7 +240,7 @@ internal fun SpotifyShell(
                             onRefresh = onRefresh,
                             onPlayTrack = onPlayTrack,
                             onPlayAll = {
-                                tracks.firstOrNull()?.let { onPlayContext("spotify:playlist:liked", it.spotifyUri) }
+                                onPlayTrackList(tracks.map { it.spotifyUri }.take(100))
                             }
                         )
                         SpotifyShellPage.ALBUMS -> SpotifyAlbumLibraryContent(
