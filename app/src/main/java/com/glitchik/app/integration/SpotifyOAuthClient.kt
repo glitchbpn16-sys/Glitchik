@@ -403,47 +403,130 @@ class SpotifyOAuthClient(
      * catalogue or retained across app launches.
      */
     suspend fun getSavedTracks(
-        onProgress: (loaded: Int, total: Int) -> Unit
-    ): List<SpotifySavedTrack> = withContext(Dispatchers.IO) {
-        var token = tokenStore.load()
-            ?: throw IllegalStateException("Сначала подключи аккаунт Spotify.")
-        if (token.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
-            token = refresh(token)
-            tokenStore.save(token)
+        onProgress: (loaded: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<SpotifySavedTrack> = fetchAllPages(
+        endpoint = "/me/tracks",
+        requiredScope = "user-library-read",
+        pageSize = SAVED_TRACKS_PAGE_SIZE,
+        parsePage = SpotifyLibraryParser::parseSavedTracksPage,
+        stableKey = { it.id },
+        onProgress = onProgress
+    )
+
+    suspend fun getSavedAlbums(
+        onProgress: (loaded: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<SpotifySavedAlbum> = fetchAllPages(
+        endpoint = "/me/albums",
+        requiredScope = "user-library-read",
+        pageSize = SAVED_TRACKS_PAGE_SIZE,
+        parsePage = SpotifyLibraryParser::parseSavedAlbumsPage,
+        stableKey = { it.id },
+        onProgress = onProgress
+    )
+
+    suspend fun getCurrentUserPlaylists(
+        onProgress: (loaded: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<SpotifyUserPlaylist> = fetchAllPages(
+        endpoint = "/me/playlists",
+        requiredScope = "playlist-read-private",
+        pageSize = SAVED_TRACKS_PAGE_SIZE,
+        parsePage = SpotifyLibraryParser::parsePlaylistsPage,
+        stableKey = { it.id },
+        onProgress = onProgress
+    )
+
+    suspend fun getPlaylistItems(
+        playlistId: String,
+        onProgress: (loaded: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<SpotifyPlaylistTrack> {
+        require(playlistId.matches(Regex("^[A-Za-z0-9]{10,64}$"))) {
+            "Некорректный ID плейлиста Spotify."
         }
+        return try {
+            fetchAllPages(
+                endpoint = "/playlists/$playlistId/items",
+                requiredScope = "playlist-read-private",
+                pageSize = SAVED_TRACKS_PAGE_SIZE,
+                parsePage = SpotifyLibraryParser::parsePlaylistItemsPage,
+                stableKey = { it.spotifyUri },
+                onProgress = onProgress
+            )
+        } catch (error: IllegalStateException) {
+            if (error.message?.contains("403") == true) {
+                throw IllegalStateException(
+                    "Spotify не разрешил читать содержимое этого плейлиста. API открывает содержимое только плейлистов, которыми владеет пользователь или в которых он соавтор.",
+                    error
+                )
+            }
+            throw error
+        }
+    }
 
-        val result = mutableListOf<SpotifySavedTrack>()
+    suspend fun getAlbumTracks(
+        albumId: String,
+        albumName: String,
+        artworkUrl: String?,
+        onProgress: (loaded: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<SpotifyPlaylistTrack> {
+        require(albumId.matches(Regex("^[A-Za-z0-9]{10,64}$"))) {
+            "Некорректный ID альбома Spotify."
+        }
+        return fetchAllPages(
+            endpoint = "/albums/$albumId/tracks",
+            requiredScope = "user-library-read",
+            pageSize = SAVED_TRACKS_PAGE_SIZE,
+            parsePage = { SpotifyLibraryParser.parseAlbumTracksPage(it, albumName, artworkUrl) },
+            stableKey = { it.spotifyUri },
+            onProgress = onProgress
+        )
+    }
+
+    private suspend fun <T> fetchAllPages(
+        endpoint: String,
+        requiredScope: String,
+        pageSize: Int,
+        parsePage: (String) -> SpotifyPage<T>,
+        stableKey: (T) -> String,
+        onProgress: (loaded: Int, total: Int) -> Unit
+    ): List<T> = withContext(Dispatchers.IO) {
+        val collected = mutableListOf<T>()
         var offset = 0
-        var reportedTotal = 0
-        var hasNextPage = true
+        var total = 0
+        var pageNumber = 0
+        var morePages = true
 
-        while (hasNextPage) {
-            var unauthorizedRetried = false
+        while (morePages) {
+            if (pageNumber >= MAX_PAGINATION_PAGES) {
+                throw IllegalStateException("Spotify вернул слишком много страниц. Синхронизация остановлена.")
+            }
+            val path = apiPathWithQuery(
+                endpoint,
+                mapOf(
+                    "limit" to pageSize.toString(),
+                    "offset" to offset.toString(),
+                    "market" to "from_token"
+                )
+            )
+
             var rateLimitRetries = 0
-            var pageResponse: SpotifyApiResponse? = null
-            while (pageResponse == null) {
-                val response = requestSavedTracksPage(token.accessToken, offset)
-                when (response.statusCode) {
-                    200 -> pageResponse = response
-                    401 -> {
-                        if (unauthorizedRetried) {
-                            throw IllegalStateException("Сессия Spotify недействительна. Подключи аккаунт заново.")
-                        }
-                        token = refresh(token)
-                        tokenStore.save(token)
-                        unauthorizedRetried = true
+            val response = while (true) {
+                val current = authenticatedApiRequest(
+                    method = "GET",
+                    path = path,
+                    requiredScope = requiredScope,
+                    scopeError = "Для чтения этой части библиотеки переподключи Spotify и выдай необходимые разрешения."
+                )
+                when (current.statusCode) {
+                    200 -> break current
+                    403 -> {
+                        val reason = spotifyApiError(current.body)
+                        throw IllegalStateException(
+                            reason ?: "Spotify отказал в доступе к этому разделу библиотеки (HTTP 403)."
+                        )
                     }
-                    403 -> throw IllegalStateException(
-                        "Spotify отклонил чтение медиатеки (403). Проверь доступ приложения в Spotify Developer Dashboard и повтори вход."
-                    )
                     429 -> {
-                        val errorReason = runCatching {
-                            JSONObject(response.body)
-                                .optJSONObject("error")
-                                ?.optString("reason")
-                                .orEmpty()
-                        }.getOrDefault("")
-                        if (errorReason == "QUOTA_EXCEEDED") {
+                        val reason = spotifyApiErrorReason(current.body)
+                        if (reason == "QUOTA_EXCEEDED") {
                             throw IllegalStateException(
                                 "Дневная квота Spotify для приложения исчерпана. Повтори синхронизацию позже."
                             )
@@ -451,65 +534,45 @@ class SpotifyOAuthClient(
                         if (rateLimitRetries >= MAX_RATE_LIMIT_RETRIES) {
                             throw IllegalStateException("Spotify временно ограничил запросы. Попробуй позже.")
                         }
-                        val waitSeconds = (response.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
+                        val waitSeconds = (current.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
                             .coerceIn(1L, MAX_RETRY_AFTER_SECONDS)
                         rateLimitRetries += 1
                         delay(waitSeconds * 1_000L)
                     }
                     else -> throw IllegalStateException(
-                        "Не удалось получить сохранённые треки Spotify (HTTP ${response.statusCode})."
+                        spotifyApiError(current.body)
+                            ?: "Не удалось получить данные Spotify (HTTP ${current.statusCode})."
                     )
                 }
             }
 
-            val page = pageResponse ?: throw IllegalStateException("Spotify вернул пустой ответ.")
-            val json = JSONObject(page.body)
-            val items = json.optJSONArray("items") ?: org.json.JSONArray()
-            reportedTotal = json.optInt("total", offset + items.length())
-
-            for (index in 0 until items.length()) {
-                val wrapper = items.optJSONObject(index) ?: continue
-                val track = wrapper.optJSONObject("track") ?: continue
-                val id = track.optString("id").takeIf { it.isNotBlank() } ?: continue
-                val title = track.optString("name").takeIf { it.isNotBlank() } ?: continue
-                val artistArray = track.optJSONArray("artists")
-                val artists = (0 until (artistArray?.length() ?: 0))
-                    .mapNotNull { artistArray?.optJSONObject(it)?.optString("name") }
-                    .filter { it.isNotBlank() }
-                    .joinToString(", ")
-                    .ifBlank { "Неизвестный исполнитель" }
-                val albumJson = track.optJSONObject("album")
-                val album = albumJson?.optString("name").orEmpty()
-                val artworkUrl = albumJson?.optJSONArray("images")?.optJSONObject(0)
-                    ?.optString("url")?.takeIf { it.startsWith("https://") }
-                val addedAt = wrapper.optString("added_at").takeIf { it.isNotBlank() }
-                val externalUrl = track.optJSONObject("external_urls")
-                    ?.optString("spotify")
-                    ?.takeIf { it.startsWith("https://open.spotify.com/") }
-                    ?: "https://open.spotify.com/track/$id"
-
-                result += SpotifySavedTrack(
-                    id = id,
-                    title = title,
-                    artists = artists,
-                    album = album,
-                    spotifyUrl = externalUrl,
-                    addedAt = addedAt,
-                    artworkUrl = artworkUrl
-                )
-            }
-
-            offset += items.length()
-            val next = json.optString("next").takeIf { it.isNotBlank() && it != "null" }
-            hasNextPage = next != null && items.length() > 0
-
+            val page = parsePage(response.body)
+            val rawItemCount = runCatching {
+                JSONObject(response.body).optJSONArray("items")?.length() ?: 0
+            }.getOrDefault(0)
+            total = page.total
+            collected.addAll(page.items)
             withContext(Dispatchers.Main) {
-                onProgress(result.size, reportedTotal)
+                onProgress(collected.size, total)
             }
+            pageNumber += 1
+
+            morePages = page.next != null && rawItemCount > 0
+            if (morePages) offset += rawItemCount
         }
 
-        result.distinctBy { it.id }
+        collected.distinctBy(stableKey)
     }
+
+    private fun spotifyApiError(body: String): String? =
+        runCatching {
+            JSONObject(body).optJSONObject("error")?.optString("message")
+        }.getOrNull()?.takeIf(String::isNotBlank)
+
+    private fun spotifyApiErrorReason(body: String): String? =
+        runCatching {
+            JSONObject(body).optJSONObject("error")?.optString("reason")
+        }.getOrNull()?.takeIf(String::isNotBlank)
 
     /**
      * Searches Spotify catalog metadata through the official Web API.
