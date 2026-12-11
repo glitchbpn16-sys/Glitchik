@@ -22,4 +22,14 @@ class SpotifyAuthorizationConfigurationTest {
 
         assertTrue("Missing scopes: ${required - scopes}", scopes.containsAll(required))
     }
+
+    @Test
+    fun configuredRedirectUriMatchesTheAcceptedCallbackRoute() {
+        val payload = parseSpotifyRedirectPayload(
+            "${SpotifyOAuthClient.REDIRECT_URI}?code=authorization-code&state=expected-state"
+        )
+
+        assertEquals("authorization-code", payload?.code)
+        assertEquals("expected-state", payload?.state)
+    }
 }
