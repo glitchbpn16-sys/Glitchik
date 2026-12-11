@@ -65,4 +65,11 @@ class SpotifyShellLayoutPolicyTest {
         assertEquals(100L, SpotifyShellLayoutPolicy.clampProgress(120L, 100L))
         assertEquals(0L, SpotifyShellLayoutPolicy.clampProgress(120L, 0L))
     }
+
+    @Test
+    fun remoteDockIsUsedOnlyForRemotePlaybackOrWhenThereIsNoLocalTrack() {
+        assertTrue(SpotifyShellLayoutPolicy.useRemotePlayerDock(remoteSelected = true, hasLocalPlayback = true))
+        assertTrue(SpotifyShellLayoutPolicy.useRemotePlayerDock(remoteSelected = false, hasLocalPlayback = false))
+        assertFalse(SpotifyShellLayoutPolicy.useRemotePlayerDock(remoteSelected = false, hasLocalPlayback = true))
+    }
 }
