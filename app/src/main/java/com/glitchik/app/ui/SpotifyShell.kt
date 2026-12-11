@@ -510,7 +510,20 @@ private fun SpotifyListeningTimeContent(
                 }
             }
             loading -> CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(24.dp), color = SpotifyGreen)
-            errorMessage != null -> SpotifyEmptyLine("Не удалось получить историю. Исправь подключение и повтори поиск.")
+            errorMessage != null -> {
+                SpotifyEmptyLine("Не удалось получить историю. Исправь подключение и повтори поиск.")
+                if (
+                    errorMessage.contains("переподключи", ignoreCase = true) ||
+                    errorMessage.contains("подключи аккаунт заново", ignoreCase = true)
+                ) {
+                    Button(
+                        onClick = onConnect,
+                        colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black)
+                    ) {
+                        Text("Переподключить Spotify")
+                    }
+                }
+            }
             result == null -> SpotifyEmptyLine("Выбери примерное время и нажми «Найти трек».")
             result is SpotifyTimeFinderResult.Empty -> SpotifyEmptyLine("Spotify пока не вернул недавних прослушиваний.")
             result is SpotifyTimeFinderResult.TooFarBack -> {
@@ -748,7 +761,7 @@ private fun SpotifyMobileNavigation(
         SpotifyMobileNavButton("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.HOME) }
         SpotifyMobileNavButton("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.SEARCH) }
         SpotifyMobileNavButton("Время", Icons.Filled.AccessTime, page == SpotifyShellPage.TIME_FINDER, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.TIME_FINDER) }
-        SpotifyMobileNavButton("Медиатека", Icons.Filled.LibraryMusic, page !in setOf(SpotifyShellPage.HOME, SpotifyShellPage.SEARCH), Modifier.weight(1f)) { onPageChange(SpotifyShellPage.LIKED_SONGS) }
+        SpotifyMobileNavButton("Медиатека", Icons.Filled.LibraryMusic, page in setOf(SpotifyShellPage.LIKED_SONGS, SpotifyShellPage.ALBUMS, SpotifyShellPage.PLAYLISTS, SpotifyShellPage.PLAYLIST_DETAIL, SpotifyShellPage.ALBUM_DETAIL), Modifier.weight(1f)) { onPageChange(SpotifyShellPage.LIKED_SONGS) }
         SpotifyMobileNavButton("Локально", Icons.Filled.LibraryMusic, false, Modifier.weight(1f), onOpenLocalLibrary)
         SpotifyMobileNavButton("Источники", Icons.Filled.GraphicEq, false, Modifier.weight(1f), onOpenOtherSources)
     }
