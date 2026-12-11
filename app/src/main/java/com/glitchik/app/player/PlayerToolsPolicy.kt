@@ -9,12 +9,14 @@ object PlayerToolsPolicy {
 
     fun nextPlaybackSpeed(current: Float): Float {
         val currentIndex = playbackSpeeds.indexOfFirst { abs(it - current) < 0.001f }
-        return playbackSpeeds[(currentIndex + 1).coerceAtLeast(1) % playbackSpeeds.size]
+        return if (currentIndex < 0) playbackSpeeds.first()
+        else playbackSpeeds[(currentIndex + 1) % playbackSpeeds.size]
     }
 
     fun nextSleepTimerMinutes(current: Int): Int {
         val currentIndex = sleepTimerOptionsMinutes.indexOf(current)
-        return sleepTimerOptionsMinutes[(currentIndex + 1).coerceAtLeast(0) % sleepTimerOptionsMinutes.size]
+        return if (currentIndex < 0) 15
+        else sleepTimerOptionsMinutes[(currentIndex + 1) % sleepTimerOptionsMinutes.size]
     }
 
     fun sleepTimerDurationMs(minutes: Int): Long {
