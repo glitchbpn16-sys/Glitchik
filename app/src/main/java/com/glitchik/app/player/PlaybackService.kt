@@ -46,6 +46,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val persistenceHandler = Handler(Looper.getMainLooper())
+    private val sleepTimerRunnable = Runnable {
+        player?.pause()
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+            .remove(KEY_SLEEP_TIMER_DEADLINE_MS)
+            .apply()
+    }
     private val persistenceRunnable = object : Runnable {
         override fun run() {
             persistPlaybackPosition()
@@ -138,6 +144,18 @@ class PlaybackService : MediaSessionService() {
         exoPlayer.addListener(persistenceListener)
         connectEqualizerToSession(exoPlayer.audioSessionId)
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        restoreSleepTimer()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START_SLEEP_TIMER -> {
+                val minutes = intent.getIntExtra(EXTRA_SLEEP_TIMER_MINUTES, 0)
+                runCatching { startSleepTimer(minutes) }
+            }
+            ACTION_CANCEL_SLEEP_TIMER -> cancelSleepTimer()
+        }
+        return super.onStartCommand(intent, flags, startId)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -149,6 +167,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
+        persistenceHandler.removeCallbacks(sleepTimerRunnable)
         persistPlaybackState()
         releaseEqualizer()
         equalizerSettings.publishStatus("Включи музыку, чтобы подключить системный эквалайзер", available = false)
@@ -163,6 +182,38 @@ class PlaybackService : MediaSessionService() {
         if (sharedCacheManager === cacheManager) sharedCacheManager = null
         cacheManager = null
         super.onDestroy()
+    }
+
+    private fun startSleepTimer(minutes: Int) {
+        val delayMillis = SleepTimerPolicy.durationMillis(minutes)
+        val deadline = System.currentTimeMillis() + delayMillis
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+            .putLong(KEY_SLEEP_TIMER_DEADLINE_MS, deadline)
+            .apply()
+        scheduleSleepTimer(deadline)
+    }
+
+    private fun restoreSleepTimer() {
+        val deadline = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getLong(KEY_SLEEP_TIMER_DEADLINE_MS, 0L)
+        if (deadline > 0L) scheduleSleepTimer(deadline)
+    }
+
+    private fun scheduleSleepTimer(deadline: Long) {
+        persistenceHandler.removeCallbacks(sleepTimerRunnable)
+        val remaining = SleepTimerPolicy.remainingMillis(deadline, System.currentTimeMillis())
+        if (remaining == 0L) {
+            sleepTimerRunnable.run()
+        } else {
+            persistenceHandler.postDelayed(sleepTimerRunnable, remaining)
+        }
+    }
+
+    private fun cancelSleepTimer() {
+        persistenceHandler.removeCallbacks(sleepTimerRunnable)
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+            .remove(KEY_SLEEP_TIMER_DEADLINE_MS)
+            .apply()
     }
 
     private fun connectEqualizerToSession(sessionId: Int) {
@@ -434,6 +485,10 @@ class PlaybackService : MediaSessionService() {
         const val KEY_POSITION_MS = "position_ms"
         const val KEY_SHUFFLE = "shuffle_enabled"
         const val KEY_REPEAT_MODE = "repeat_mode"
+        const val KEY_SLEEP_TIMER_DEADLINE_MS = "sleep_timer_deadline_ms"
+        const val ACTION_START_SLEEP_TIMER = "com.glitchik.action.START_SLEEP_TIMER"
+        const val ACTION_CANCEL_SLEEP_TIMER = "com.glitchik.action.CANCEL_SLEEP_TIMER"
+        const val EXTRA_SLEEP_TIMER_MINUTES = "sleep_timer_minutes"
 
         const val FIELD_URI = "uri"
         const val FIELD_TITLE = "title"
