@@ -1,3 +1,12 @@
+## 0.27.1
+- Enforced sequential playback: removed shuffle controls, discard legacy shuffle preference during restore, persist shuffle as false and revert system shuffle requests.
+- Spotify play/resume commands issued by Glitchik explicitly set shuffle=false before starting playback.
+- Removed NewPipe Extractor and unsupported PeerTube/Bandcamp/media.ccc.de extractor-based search, playback and download routes.
+- YouTube and YouTube Music catalogue search now use only the official YouTube Data API v3 and require a configured API key; no page-extraction fallback remains.
+- Disabled the OpenRouter preset and reject openrouter.ai plus subdomains in custom AI endpoint validation in this age-restricted build.
+- Added sequential playback and endpoint-policy regression tests; updated provider and download boundary documentation.
+- VersionCode 30, versionName 0.27.1.
+
 ## 0.27.0
 - Rebuilt Home around search, local media and independent service entry points; replaced the previous repeated-card layout with source tiles and task-oriented settings sections.
 - Reworked Now Playing for portrait and landscape: landscape uses a split artwork / controls / queue composition; portrait keeps a vertical, scrollable player.

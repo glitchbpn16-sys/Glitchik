@@ -3875,9 +3875,6 @@ private fun SearchScreen(
         }
         state.youtubeMessage?.let { message -> item { ProviderStatusLine("YouTube", message, colors) } }
         state.soundCloudMessage?.let { message -> item { ProviderStatusLine("SoundCloud", message, colors) } }
-        state.peerTubeMessage?.let { message -> item { ProviderStatusLine("PeerTube", message, colors) } }
-        state.bandcampMessage?.let { message -> item { ProviderStatusLine("Bandcamp", message, colors) } }
-        state.mediaCccMessage?.let { message -> item { ProviderStatusLine("media.ccc.de", message, colors) } }
         if (state.items.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {

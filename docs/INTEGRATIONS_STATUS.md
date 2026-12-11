@@ -1,45 +1,43 @@
-# Статус интеграций Glitchik 0.26.0
+# Integration status — Glitchik 0.27.1
 
-## AI Hub
-- OpenAI-compatible Chat Completions, Anthropic Messages и Gemini generateContent.
-- Настройки endpoint, model ID и пользовательский API key хранятся зашифрованно AES/GCM с ключом Android Keystore.
-- YouTube Data API key мигрирует из старого plaintext-параметра в Android Keystore; старое значение удаляется только после проверки нового.
-- AI, Spotify, SoundCloud и YouTube credential stores исключены из облачного backup и device-to-device transfer; UI-настройки вынесены отдельно и сохраняются.
-- Удалённые endpoint требуют HTTPS; cleartext допускается только для localhost и 127.0.0.1 локальных AI-серверов.
-- История диалога ограничена 40 сообщениями; запросы отправляются напрямую с устройства выбранному провайдеру. Ключи и промпты не проходят через backend Glitchik.
-- Glitchik не содержит встроенной модели и не обещает бесплатный тариф: доступность моделей, цены и квоты контролирует провайдер.
+This status reflects code paths in the current branch. A provider must never be shown as connected or playable unless the adapter reports the relevant capability and required credentials are configured.
 
-## Тексты песен
-- Импорт принадлежащих пользователю LRC-файлов через системный picker.
-- LRC сохраняется локально для отдельного Media3 media ID; временная позиция и активная строка синхронизируются с плеером.
-- Поддерживаются metadata tags, signed offsets и несколько timestamp на строку.
-- Внешний поиск и скачивание текстов песен не заявлены.
-
-## Кэш Media3
-- Ограниченный кэш HTTPS-потоков с лимитом 512 MiB и LRU eviction.
-- Локальные file/content источники обходят дисковый сетевой кэш.
-- Страница Settings показывает использованный объём и число ресурсов.
-- Очистка требует паузы и удаляет только временные ресурсы кэша; пользовательские загрузки, плейлисты, история и медиатека не затрагиваются.
-
-## Загрузки
-- Внутренний список отображает только загрузки с маркером Glitchik из системного DownloadManager.
-- Обновление прогресса активно только пока экран открыт; завершённые файлы можно открыть, незавершённые — отменить.
-- SoundCloud OAuth downloads и прямые HTTPS media downloads используют общий маркер Glitchik.
+## Local playback
+- Local MediaStore and SAF document picker.
+- Media3 ExoPlayer and MediaSessionService for background playback.
+- Local queue, repeat, playlists, history, device-backed equalizer, imported LRC, bounded cache and direct-file download manager.
+- Sequential playback only. Shuffle controls are removed; legacy shuffle state is discarded and system shuffle requests are reverted.
+- Local playback remains independent of network and online provider availability.
 
 ## Spotify
-- OAuth Authorization Code + PKCE, профиль, Liked Songs metadata и команды Spotify Connect.
-- Воспроизведение защищённого аудио остаётся в официальном Spotify-приложении; Glitchik не получает raw audio stream и не скачивает Spotify-контент.
-
-## SoundCloud
-- OAuth 2.1 + PKCE через собственный HTTPS gateway, Android Keystore token storage, личные лайки и похожие треки.
-- Воспроизведение доступных треков через официальный playback URL.
-- Загрузка доступна только при downloadable=true и provider-issued download_url.
+- OAuth Authorization Code + PKCE, profile and permitted library metadata sync.
+- Official Web API catalogue search and Spotify Connect remote controls on an active Spotify device.
+- Glitchik does not receive protected Spotify audio bytes or store Spotify offline copies.
+- Actual app availability, scopes, account plan and Spotify Developer app approval determine which operations are available.
 
 ## YouTube / YouTube Music
-- Публичный поиск, метаданные и разрешённые для воспроизведения потоки через NewPipe Extractor.
-- Вход в Google-аккаунт, личные подписки и персональная библиотека не реализованы.
-- Защищённые загрузки, обход рекламы и подписок не реализованы.
+- Official YouTube Data API v3 metadata search only. A configured API key is required.
+- Results open in the official visible YouTube IFrame player.
+- No page extractor, audio extraction, hidden player, background audio, offline copy or ad suppression.
+- Personal YouTube Music library, subscriptions and account-specific recommendations are not synchronized.
 
-## Проверка
-- GitHub Actions выполняет SoundCloud gateway tests, Android unit tests и сборку debug APK.
-- Успешная сборка не заменяет тест на физическом устройстве. OAuth credentials провайдеров, Bluetooth/audio routing, тепловой режим и реальный расход батареи требуют отдельной проверки.
+## SoundCloud
+- OAuth 2.1 + PKCE and configured HTTPS gateway.
+- Metadata, likes and playable streams only through permitted registered-app API responses.
+- Downloads only when the official API marks the track `downloadable=true` and supplies `download_url`.
+- The server-side client secret must remain in the gateway's secret store, never in the Android APK or Git.
+
+## AI Hub
+- Protocol adapters include OpenAI-compatible, Anthropic Messages and Gemini generateContent; local Ollama/LM Studio endpoints are supported where the Android network policy allows them.
+- API keys are encrypted with an Android Keystore-backed key.
+- OpenRouter is disabled in this build; the preset is removed and `openrouter.ai` plus its subdomains are rejected by endpoint validation.
+- Glitchik is an API client, not a bundled model; provider plan, quota, pricing and model availability are controlled by each provider.
+
+## Advertising and telemetry
+- No ad SDK, ad slots, advertising ID, sponsored results or Glitchik-owned analytics SDK are included.
+- Ads in official third-party player surfaces are not modified.
+
+## Verification boundaries
+- GitHub Actions must pass gateway tests (when configured), Android unit tests, Android lint, APK build and emulator launch smoke tests.
+- A CI build does not replace physical-device checks for Android 15/ARM64 playback, Bluetooth routing, thermal load and battery drain.
+- Provider OAuth flows require real developer app configuration and credentials; they are not marked connected in a clean install.

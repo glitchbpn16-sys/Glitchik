@@ -1,40 +1,26 @@
-# Extractors, playback and downloads
+# Playback, provider and download policy
 
-## Extractor adapters
+## Provider boundary
 
-Glitchik uses NewPipe Extractor v0.27.1 for public catalogue metadata and public audio-stream resolution on these non-YouTube sources:
+Glitchik does not scrape service pages, resolve private endpoints, or use media extractors to turn catalogue pages into audio streams. Online results are not automatically playable or downloadable.
 
-- **PeerTube** — federated public search via Sepia; public audio streams are resolved on selection.
-- **Bandcamp** — public search and playback of the stream the page exposes. A preview/limited stream remains limited.
-- **media.ccc.de** — public talk/audio catalogue and available audio streams.
-- **YouTube / YouTube Music** — metadata search only. The app continues to open the official visible YouTube player.
-- **SoundCloud** — the dedicated HTTPS gateway and official API flow remain in use; NewPipe is not used as a second route around that integration.
-- **Spotify** — official Web API metadata and Spotify Connect controls only; protected audio is not extracted.
+- **Spotify:** official Web API metadata and remote playback control on an active Spotify Connect device. Spotify audio stays in Spotify and is not downloaded into Glitchik.
+- **YouTube / YouTube Music:** official YouTube Data API v3 metadata search, then the official visible YouTube IFrame player. Search requires a configured API key. No detached audio, hidden playback, background audio, offline copies, page extraction or ad suppression.
+- **SoundCloud:** registered OAuth/API route through the configured HTTPS gateway. Media3 playback is enabled only for provider-authorized stream URLs; downloads require the official API to return `downloadable=true` and a provider-issued `download_url`.
+- **Local files:** Media3 plays files selected by the user or indexed from Android MediaStore. Direct HTTPS downloads require the user to confirm they have the right to save that file.
 
-The extractor returns audio stream URLs only after the user selects a result. Media3 plays those URLs through the existing playback service. HLS/DASH streams can be played where Media3 supports the format; they are not treated as ordinary downloadable files.
+## Offline behavior
 
-## Download policy
+Local music, local playlists, queue state, listening history, imported LRC files and local settings remain available without a network connection. Media3 cache is bounded and stores playback cache entries; it is not an exported offline copy of a protected streaming catalogue. A stream URL or an artwork URL does not imply a right to save the underlying work.
 
-PeerTube audio download is allowed only when all checks pass:
+## Download safeguards
 
-1. The PeerTube video detail API reports `downloadEnabled=true`.
-2. The declared licence ID is one of PeerTube's standard Creative Commons licences or Public Domain Dedication (IDs 1–7).
-3. NewPipe resolves a direct HTTPS audio stream using progressive HTTP and a supported audio file format.
+- No downloads from Spotify, YouTube, YouTube Music pages, SoundCloud pages or DRM-protected manifests.
+- No HLS/DASH stream-to-file conversion, private API scraping or hidden page extraction.
+- Direct-file downloads require HTTPS, a recognized media-file format, and in-app user confirmation of download rights.
+- SoundCloud downloads require both `downloadable=true` and the provider-issued `download_url` from the official API route.
+- A download action is visible only when the relevant provider actually supports it.
 
-If any condition fails, the app refuses the download. A normal HLS/DASH playback manifest is never passed to DownloadManager as though it were a file.
+## Advertisements
 
-SoundCloud downloads continue to require the official API's `downloadable=true` flag and provider-issued `download_url`. Bandcamp and media.ccc.de currently support playback only in this integration; their extractor output is not assumed to grant offline-download rights.
-
-The existing user-supplied direct HTTPS download flow remains available only after the user confirms they have the right to save that file. It stores the original bytes and does not transcode, strip a soundtrack from a video, bypass DRM or turn a streaming page into a download.
-
-## SponsorBlock
-
-SponsorBlock is a timestamp database/API: it returns segment start/end times for a video ID; it does not provide audio bytes or an extractor. The current YouTube path uses the official visible player, so Glitchik does not detach YouTube audio into Media3, create an offline audio copy, hide the video, or alter the official player to suppress ads. SponsorBlock auto-skipping is therefore not wired into the YouTube player path.
-
-## Explicit exclusions
-
-- No YouTube / YouTube Music audio extraction, background-audio conversion, offline copies or stream downloads.
-- No Spotify audio extraction or offline file download.
-- No SoundCloud extractor fallback when the official gateway denies a stream or download.
-- No generic download button for Bandcamp/media.ccc.de just because a stream URL exists.
-- No manifest/torrent URL is sent to DownloadManager as a normal audio file.
+The Glitchik APK includes no ad SDK, ad slots, advertising identifier, sponsored placement or ad analytics. Ads and subscription rules belonging to third-party services remain inside their official player surfaces and are not blocked, skipped or altered by Glitchik.
