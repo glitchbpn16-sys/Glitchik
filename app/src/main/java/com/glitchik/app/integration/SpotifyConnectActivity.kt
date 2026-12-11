@@ -413,7 +413,7 @@ class SpotifyConnectActivity : ComponentActivity() {
         if (inbound?.action == Intent.ACTION_VIEW) {
             val payload = inbound.dataString?.let(::parseSpotifyRedirectPayload)
             if (payload == null) {
-                oauthClient.cancelPendingAuthorization()
+                // Ignore unrelated or malformed links; preserve the legitimate pending PKCE session.
                 status = "Glitchik получил неизвестную ссылку возврата Spotify. Проверь Redirect URI в Developer Dashboard."
                 busy = false
                 return
@@ -481,13 +481,21 @@ class SpotifyConnectActivity : ComponentActivity() {
         setIntent(Intent(this, SpotifyConnectActivity::class.java))
 
         if (error.isNotBlank()) {
-            oauthClient.cancelPendingAuthorization()
-            status = if (error == "access_denied") {
-                "Вход Spotify отменён. Можно повторить подключение."
-            } else {
-                "Spotify вернул ошибку авторизации: " + error
+            screenScope.launch {
+                busy = true
+                runCatching { oauthClient.rejectAuthorizationError(state) }
+                    .onSuccess {
+                        status = if (error == "access_denied") {
+                            "Вход Spotify отменён. Можно повторить подключение."
+                        } else {
+                            "Spotify вернул ошибку авторизации: " + error
+                        }
+                    }
+                    .onFailure { failure ->
+                        status = failure.message ?: "Не удалось проверить ответ Spotify."
+                    }
+                busy = false
             }
-            busy = false
             return
         }
         if (code.isBlank() || state.isBlank()) {
