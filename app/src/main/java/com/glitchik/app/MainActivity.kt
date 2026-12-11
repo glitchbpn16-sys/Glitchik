@@ -2288,7 +2288,7 @@ private fun GlitchikApp(
                             onQueueItemSelected = onPlayQueueItem,
                             onRemoveQueueItem = onRemoveQueueItem,
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri, isPlaying = isPlaying,
-                            isShuffle = isShuffle, repeatMode = repeatMode,
+                            repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
                             playbackSpeed = playbackSpeed,
@@ -2302,7 +2302,6 @@ private fun GlitchikApp(
                             onTogglePlay = { if (isPlaying) player?.pause() else player?.play() },
                             onPrevious = { player?.seekToPreviousMediaItem() },
                             onNext = { player?.seekToNextMediaItem() },
-                            onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                             onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
                             onPickAudio = onPickAudio,
                             onOpenLyrics = {
@@ -3449,7 +3448,7 @@ private fun LibraryScreen(
 @Composable
 private fun PlayerScreen(
     modifier: Modifier, player: Player?, title: String, artist: String, artworkUri: Uri?,
-    isPlaying: Boolean, isShuffle: Boolean, repeatMode: Int, positionMs: Float, durationMs: Float,
+    isPlaying: Boolean, repeatMode: Int, positionMs: Float, durationMs: Float,
     isScrubbing: Boolean, scrubPosition: Float, playbackSpeed: Float,
     sleepTimerRemainingSeconds: Long, onCyclePlaybackSpeed: () -> Unit, onCycleSleepTimer: () -> Unit,
     colors: GlitchPalette, preset: VisualPreset,
@@ -3457,7 +3456,7 @@ private fun PlayerScreen(
     onQueueItemSelected: (Int) -> Unit, onRemoveQueueItem: (Int) -> Unit,
     onScrubStart: () -> Unit, onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit, onTogglePlay: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
-    onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onPickAudio: () -> Unit,
+    onToggleRepeat: () -> Unit, onPickAudio: () -> Unit,
     onOpenLyrics: () -> Unit, onOpenSourceLink: (String) -> Unit,
     onClosePlayer: () -> Unit, onOpenQueue: () -> Unit
 ) {
@@ -3479,7 +3478,6 @@ private fun PlayerScreen(
             artist = artist,
             artworkUri = artworkUri,
             isPlaying = isPlaying,
-            isShuffle = isShuffle,
             repeatMode = repeatMode,
             positionMs = positionMs,
             durationMs = durationMs,
@@ -3496,7 +3494,6 @@ private fun PlayerScreen(
             onTogglePlay = onTogglePlay,
             onPrevious = onPrevious,
             onNext = onNext,
-            onToggleShuffle = onToggleShuffle,
             onToggleRepeat = onToggleRepeat,
             onPickAudio = onPickAudio,
             onOpenLyrics = onOpenLyrics,
@@ -3538,8 +3535,8 @@ private fun PlayerScreen(
                     Spacer(Modifier.height(9.dp))
                     PlayerProgress(position, durationMs, hasTrack && player != null && durationMs > 0f,
                         isScrubbing, colors, onScrubStart, onScrub, onScrubEnd)
-                    PlayerTransport(isPlaying, isShuffle, repeatMode, hasTrack, preset.expressive, colors,
-                        onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = false)
+                    PlayerTransport(isPlaying, repeatMode, hasTrack, preset.expressive, colors,
+                        onTogglePlay, onPrevious, onNext, onToggleRepeat, compact = false)
                     Text(
                         when {
                             !hasTrack -> "Выбери композицию в медиатеке"
@@ -3630,8 +3627,8 @@ private fun PlayerScreen(
                 Spacer(Modifier.height(6.dp))
                 PlayerProgress(position, durationMs, hasTrack && player != null && durationMs > 0f,
                     isScrubbing, colors, onScrubStart, onScrub, onScrubEnd)
-                PlayerTransport(isPlaying, isShuffle, repeatMode, hasTrack, preset.expressive, colors,
-                    onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = compactLandscape)
+                PlayerTransport(isPlaying, repeatMode, hasTrack, preset.expressive, colors,
+                    onTogglePlay, onPrevious, onNext, onToggleRepeat, compact = compactLandscape)
                 PlayerActions(hasTrack, onPickAudio, onOpenLyrics)
                 PlayerToolsRow(hasTrack, playbackSpeed, sleepTimerRemainingSeconds, onCyclePlaybackSpeed, onCycleSleepTimer)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3715,10 +3712,10 @@ private fun PlayerProgress(
 
 @Composable
 private fun PlayerTransport(
-    isPlaying: Boolean, isShuffle: Boolean, repeatMode: Int, hasTrack: Boolean,
+    isPlaying: Boolean, repeatMode: Int, hasTrack: Boolean,
     expressive: Boolean, colors: GlitchPalette,
     onTogglePlay: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
-    onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, compact: Boolean
+    onToggleRepeat: () -> Unit, compact: Boolean
 ) {
     val playScale by animateFloatAsState(
         targetValue = if (isPlaying) 1.04f else 1f,
