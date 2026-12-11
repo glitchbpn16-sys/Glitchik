@@ -154,6 +154,38 @@ class SpotifyLibraryParserTest {
     }
 
     @Test
+    fun parsesRecentlyPlayedTracksWithActualPlayedAtTimestamps() {
+        val recent = SpotifyLibraryParser.parseRecentlyPlayed(
+            """
+            {
+              "items": [{
+                "played_at": "2026-12-11T04:20:00.000Z",
+                "track": {
+                  "id": "track123456789",
+                  "type": "track",
+                  "name": "Northern Lights",
+                  "uri": "spotify:track:track123456789",
+                  "duration_ms": 213456,
+                  "artists": [{"name": "Example Artist"}],
+                  "album": {
+                    "name": "Night Drive",
+                    "images": [{"url": "https://i.scdn.co/image/recent-cover"}]
+                  },
+                  "external_urls": {"spotify": "https://open.spotify.com/track/track123456789"}
+                }
+              }, {"played_at": "missing-track"}],
+              "cursors": {"after": "cursor-next"}
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(1, recent.size)
+        assertEquals("Northern Lights", recent.single().track.title)
+        assertEquals("2026-12-11T04:20:00.000Z", recent.single().playedAt)
+        assertEquals("spotify:track:track123456789", recent.single().track.spotifyUri)
+    }
+
+    @Test
     fun returnsEmptyPagesForEmptyLibraryRatherThanSampleContent() {
         val page = SpotifyLibraryParser.parseSavedTracksPage(
             """{"total":0,"next":null,"items":[]}"""
