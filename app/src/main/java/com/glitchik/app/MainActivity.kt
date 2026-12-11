@@ -4216,6 +4216,9 @@ private fun CatalogResultCard(
                             CatalogSource.YOUTUBE_MUSIC -> "Играть здесь"
                             CatalogSource.YOUTUBE -> "Играть здесь"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
+                            CatalogSource.PEERTUBE,
+                            CatalogSource.BANDCAMP,
+                            CatalogSource.MEDIA_CCC -> if (item.playable) "Воспроизвести" else "Недоступно"
                         },
                         fontSize = 11.sp
                     )
