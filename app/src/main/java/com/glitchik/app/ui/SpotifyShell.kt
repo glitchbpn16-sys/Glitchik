@@ -1793,12 +1793,11 @@ private fun SpotifyTopTracksContent(
                     onClick = {
                         range = key
                         onLoadTopTracks(key)
-                    }
+                    },
+                    enabled = isConnected && !loading
                 ) {
                     Text(label, color = if (range == key) SpotifyGreen else SpotifySubtle, fontSize = 11.sp)
-                },
-                    enabled = isConnected && !loading
-                )
+                }
             }
         }
         if (!isConnected) {
@@ -1828,8 +1827,13 @@ private fun SpotifyTopTracksContent(
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), color = SpotifyGreen, strokeWidth = 2.dp)
             }
         }
-        errorMessage?.let {
-            Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+        errorMessage?.let { message ->
+            Text(message, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+            if (isConnected && message.contains("переподключи", ignoreCase = true)) {
+                TextButton(onClick = onConnect) {
+                    Text("Обновить разрешения Spotify", color = SpotifyGreen)
+                }
+            }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             itemsIndexed(tracks, key = { _, track -> track.spotifyUri }) { index, track ->
