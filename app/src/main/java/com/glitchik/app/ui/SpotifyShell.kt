@@ -147,6 +147,7 @@ internal fun SpotifyShell(
     selectedPlaylist: SpotifyUserPlaylist?,
     selectedAlbum: SpotifySavedAlbum?,
     remotePlayback: SpotifyRemotePlaybackState?,
+    spotifyPlaybackSelected: Boolean,
     localPlayback: SpotifyLocalPlaybackUiState?,
     recentlyPlayed: List<SpotifyRecentlyPlayedTrack>,
     page: SpotifyShellPage,
@@ -319,7 +320,7 @@ internal fun SpotifyShell(
                 }
             }
 
-            if (remotePlayback?.track != null || remotePlayback?.isPlaying == true || localPlayback == null) {
+            if (spotifyPlaybackSelected || localPlayback == null) {
                 SpotifyPlayerDock(
                     playback = remotePlayback,
                 isConnected = isConnected,
