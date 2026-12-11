@@ -1051,7 +1051,14 @@ private fun SpotifyAlbumLibraryContent(
     Column(modifier.fillMaxSize().padding(20.dp)) {
         Text("Альбомы", color = SpotifyText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text(albums.size.toString() + " сохранённых альбомов", color = SpotifySubtle, fontSize = 12.sp)
-        errorMessage?.let { Text(it, color = Color(0xFFFF8C8C), fontSize = 12.sp) }
+        errorMessage?.let { message ->
+            Text(message, color = Color(0xFFFF8C8C), fontSize = 12.sp)
+            if (isConnected && message.contains("переподключи", ignoreCase = true)) {
+                TextButton(onClick = onConnect) {
+                    Text("Обновить разрешения Spotify", color = SpotifyGreen)
+                }
+            }
+        }
         if (loading) CircularProgressIndicator(color = SpotifyGreen, modifier = Modifier.padding(16.dp).size(22.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(albums, key = { it.id }) { album ->
@@ -1851,7 +1858,7 @@ private fun SpotifyTopTracksContent(
             }
         }
         if (tracks.isEmpty() && !loading && errorMessage == null) {
-            SpotifyEmptyLine("Top Tracks появятся после загрузки истории Spotify.")
+            SpotifyEmptyLine("Spotify пока не вернул персональный список Top Tracks.")
         }
     }
 
