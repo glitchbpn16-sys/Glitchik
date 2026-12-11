@@ -236,7 +236,9 @@ internal fun SpotifyShell(
                         isConnected = isConnected,
                         onRefresh = onRefresh,
                         onConnect = onConnect,
-                        onOpenSettings = onOpenSettings
+                        onOpenSettings = onOpenSettings,
+                        onOpenQueue = onOpenQueue,
+                        onOpenBloobby = onOpenBloobby
                     )
 
                     when (page) {
@@ -479,7 +481,9 @@ private fun SpotifyTopBar(
     isConnected: Boolean,
     onRefresh: () -> Unit,
     onConnect: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onOpenBloobby: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = if (desktop) 26.dp else 16.dp),
@@ -501,6 +505,14 @@ private fun SpotifyTopBar(
                 colors = ButtonDefaults.buttonColors(containerColor = SpotifyText, contentColor = Color.Black),
                 shape = CircleShape
             ) { Text("Войти в Spotify", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        }
+        if (!desktop) {
+            IconButton(onClick = onOpenQueue) {
+                Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь Glitchik", tint = SpotifySubtle)
+            }
+            IconButton(onClick = onOpenBloobby) {
+                Icon(Icons.Filled.GraphicEq, contentDescription = "Bloobby", tint = SpotifySubtle)
+            }
         }
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Filled.Settings, contentDescription = "Настройки", tint = SpotifySubtle)
