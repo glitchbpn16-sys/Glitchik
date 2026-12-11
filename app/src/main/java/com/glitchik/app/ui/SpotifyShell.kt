@@ -1173,7 +1173,6 @@ private fun SpotifyPlayerDock(
 }
 
 @Composable
-@Composable
 private fun SpotifyLocalPlayerDock(
     playback: SpotifyLocalPlaybackUiState,
     onTogglePlay: () -> Unit,
