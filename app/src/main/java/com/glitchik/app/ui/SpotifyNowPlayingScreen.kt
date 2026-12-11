@@ -84,6 +84,10 @@ internal fun SpotifyNowPlayingScreen(
     onNext: () -> Unit,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
+    onStartSleepTimer: (Int) -> Unit,
+    onCancelSleepTimer: () -> Unit,
     onPickAudio: () -> Unit,
     onOpenLyrics: () -> Unit,
     onOpenSourceLink: (String) -> Unit
@@ -149,6 +153,13 @@ internal fun SpotifyNowPlayingScreen(
                             onToggleShuffle = onToggleShuffle,
                             onToggleRepeat = onToggleRepeat
                         )
+                        PlaybackToolsRow(
+                            speed = playbackSpeed,
+                            enabled = hasTrack,
+                            onSpeedChange = onPlaybackSpeedChange,
+                            onStartSleepTimer = onStartSleepTimer,
+                            onCancelSleepTimer = onCancelSleepTimer
+                        )
                         SpotifySecondaryActions(
                             queueCount = queueCount,
                             hasTrack = hasTrack,
@@ -197,6 +208,13 @@ internal fun SpotifyNowPlayingScreen(
                     onToggleRepeat = onToggleRepeat
                 )
                 Spacer(Modifier.height(16.dp))
+                PlaybackToolsRow(
+                    speed = playbackSpeed,
+                    enabled = hasTrack,
+                    onSpeedChange = onPlaybackSpeedChange,
+                    onStartSleepTimer = onStartSleepTimer,
+                    onCancelSleepTimer = onCancelSleepTimer
+                )
                 SpotifySecondaryActions(
                     queueCount = queueCount,
                     hasTrack = hasTrack,

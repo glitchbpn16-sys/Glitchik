@@ -145,6 +145,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
+import com.glitchik.app.player.PlaybackTuningPolicy
+import com.glitchik.app.player.PlaybackService
+import com.glitchik.app.ui.PlaybackToolsRow
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -3417,6 +3421,25 @@ private fun PlayerScreen(
     onOpenLyrics: () -> Unit, onOpenSourceLink: (String) -> Unit,
     onClosePlayer: () -> Unit, onOpenQueue: () -> Unit
 ) {
+    val context = LocalContext.current
+    var playbackSpeed by remember(player) { mutableStateOf(player?.playbackParameters?.speed ?: 1.0f) }
+    val onPlaybackSpeedChange: (Float) -> Unit = { requested ->
+        val normalized = PlaybackTuningPolicy.normalizeSpeed(requested)
+        val currentPitch = player?.playbackParameters?.pitch ?: 1.0f
+        player?.setPlaybackParameters(PlaybackParameters(normalized, currentPitch))
+        playbackSpeed = normalized
+    }
+    val onStartSleepTimer: (Int) -> Unit = { minutes ->
+        context.startService(Intent(context, PlaybackService::class.java).apply {
+            action = PlaybackService.ACTION_START_SLEEP_TIMER
+            putExtra(PlaybackService.EXTRA_SLEEP_TIMER_MINUTES, minutes)
+        })
+    }
+    val onCancelSleepTimer: () -> Unit = {
+        context.startService(Intent(context, PlaybackService::class.java).apply {
+            action = PlaybackService.ACTION_CANCEL_SLEEP_TIMER
+        })
+    }
     val configuration = LocalConfiguration.current
     val layoutMode = resolvePlayerLayoutMode(configuration.screenWidthDp, configuration.screenHeightDp)
     val position = if (isScrubbing) scrubPosition else positionMs
@@ -3453,6 +3476,10 @@ private fun PlayerScreen(
             onNext = onNext,
             onToggleShuffle = onToggleShuffle,
             onToggleRepeat = onToggleRepeat,
+            playbackSpeed = playbackSpeed,
+            onPlaybackSpeedChange = onPlaybackSpeedChange,
+            onStartSleepTimer = onStartSleepTimer,
+            onCancelSleepTimer = onCancelSleepTimer,
             onPickAudio = onPickAudio,
             onOpenLyrics = onOpenLyrics,
             onOpenSourceLink = onOpenSourceLink
@@ -3499,6 +3526,15 @@ private fun PlayerScreen(
                 }
             }
             item { PlayerActions(hasTrack, onPickAudio, onOpenLyrics) }
+            item {
+                PlaybackToolsRow(
+                    speed = playbackSpeed,
+                    enabled = hasTrack && player != null,
+                    onSpeedChange = onPlaybackSpeedChange,
+                    onStartSleepTimer = onStartSleepTimer,
+                    onCancelSleepTimer = onCancelSleepTimer
+                )
+            }
             item {
                 soundCloudLink?.let { link ->
                     TextButton(onClick = { onOpenSourceLink(link) }, modifier = Modifier.fillMaxWidth()) {
@@ -3577,6 +3613,13 @@ private fun PlayerScreen(
                 PlayerTransport(isPlaying, isShuffle, repeatMode, hasTrack, preset.expressive, colors,
                     onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = compactLandscape)
                 PlayerActions(hasTrack, onPickAudio, onOpenLyrics)
+                PlaybackToolsRow(
+                    speed = playbackSpeed,
+                    enabled = hasTrack && player != null,
+                    onSpeedChange = onPlaybackSpeedChange,
+                    onStartSleepTimer = onStartSleepTimer,
+                    onCancelSleepTimer = onCancelSleepTimer
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Далее", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f))
