@@ -35,6 +35,30 @@ class SpotifyShellLayoutPolicyTest {
     }
 
     @Test
+    fun localMedia3PlaybackKeepsTheLocalDockUntilSpotifyIsExplicitlySelected() {
+        assertFalse(SpotifyShellLayoutPolicy.useRemotePlayerDock(
+            remoteSelected = false,
+            hasLocalPlayback = true
+        ))
+    }
+
+    @Test
+    fun selectedSpotifyPlaybackUsesConnectDockEvenWhenTheRemoteStateIsTemporarilyEmpty() {
+        assertTrue(SpotifyShellLayoutPolicy.useRemotePlayerDock(
+            remoteSelected = true,
+            hasLocalPlayback = true
+        ))
+    }
+
+    @Test
+    fun connectDockRemainsVisibleWhenThereIsNoLocalMediaItem() {
+        assertTrue(SpotifyShellLayoutPolicy.useRemotePlayerDock(
+            remoteSelected = false,
+            hasLocalPlayback = false
+        ))
+    }
+
+    @Test
     fun playbackProgressIsClampedToValidTrackBounds() {
         assertEquals(0L, SpotifyShellLayoutPolicy.clampProgress(-10L, 100L))
         assertEquals(50L, SpotifyShellLayoutPolicy.clampProgress(50L, 100L))
