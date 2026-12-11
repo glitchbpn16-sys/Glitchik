@@ -416,6 +416,29 @@ class SpotifyOAuthClient(
      * Results stay in memory at the UI layer; they are not written to a local
      * catalogue or retained across app launches.
      */
+    suspend fun getRecentlyPlayed(limit: Int = 50): List<SpotifyRecentlyPlayedTrack> = withContext(Dispatchers.IO) {
+        require(limit in 1..50) { "Лимит истории Spotify должен быть от 1 до 50." }
+        val response = authenticatedApiRequest(
+            method = "GET",
+            path = apiPathWithQuery(
+                "/me/player/recently-played",
+                mapOf("limit" to limit.toString())
+            ),
+            requiredScope = "user-read-recently-played",
+            scopeError = "Для истории прослушивания переподключи Spotify и разреши чтение недавно воспроизведённых треков."
+        )
+        when (response.statusCode) {
+            200 -> SpotifyLibraryParser.parseRecentlyPlayed(response.body)
+            403 -> throw IllegalStateException(
+                spotifyApiError(response.body) ?: "Spotify не разрешил читать историю прослушивания (403)."
+            )
+            429 -> throw IllegalStateException("Spotify временно ограничил загрузку истории. Повтори попытку позже.")
+            else -> throw IllegalStateException(
+                spotifyApiError(response.body) ?: "Не удалось получить историю Spotify (HTTP ${response.statusCode})."
+            )
+        }
+    }
+
     suspend fun getSavedTracks(
         onProgress: (loaded: Int, total: Int) -> Unit = { _, _ -> }
     ): List<SpotifySavedTrack> = fetchAllPages(
