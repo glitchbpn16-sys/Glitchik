@@ -692,7 +692,7 @@ class SpotifyOAuthClient(
                         artworkUrl = artwork,
                         durationMs = track.optLong("duration_ms").takeIf { it > 0L },
                         permalinkUrl = permalink,
-                        playable = false,
+                        playable = track.optBoolean("is_playable", true),
                         attribution = "Spotify · каталог и сведения о треке"
                     )
                 )
