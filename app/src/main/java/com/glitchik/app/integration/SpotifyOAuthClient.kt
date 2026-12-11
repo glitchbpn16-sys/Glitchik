@@ -32,47 +32,8 @@ data class SpotifyAccount(
     val displayName: String
 )
 
-data class SpotifySavedTrack(
-    val id: String,
-    val title: String,
-    val artists: String,
-    val album: String,
-    val spotifyUrl: String,
-    val addedAt: String?,
-    val artworkUrl: String? = null
-)
-
-data class SpotifyConnectDevice(
-    val id: String,
-    val name: String,
-    val type: String,
-    val isActive: Boolean,
-    val isRestricted: Boolean,
-    val volumePercent: Int?
-)
-
-internal fun parseSpotifyConnectDevices(jsonText: String): List<SpotifyConnectDevice> {
-    val values = runCatching { JSONObject(jsonText).optJSONArray("devices") }.getOrNull()
-        ?: return emptyList()
-    return buildList {
-        for (index in 0 until values.length()) {
-            val item = values.optJSONObject(index) ?: continue
-            val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
-            add(
-                SpotifyConnectDevice(
-                    id = id,
-                    name = item.optString("name").ifBlank { "Spotify device" },
-                    type = item.optString("type").ifBlank { "Устройство" },
-                    isActive = item.optBoolean("is_active"),
-                    isRestricted = item.optBoolean("is_restricted"),
-                    volumePercent = if (item.has("volume_percent") && !item.isNull("volume_percent")) {
-                        item.optInt("volume_percent").coerceIn(0, 100)
-                    } else null
-                )
-            )
-        }
-    }
-}
+internal fun parseSpotifyConnectDevices(jsonText: String): List<SpotifyConnectDevice> =
+    SpotifyLibraryParser.parseConnectDevices(jsonText)
 
 private data class SpotifyApiResponse(
     val statusCode: Int,
