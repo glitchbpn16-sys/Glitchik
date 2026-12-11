@@ -1008,21 +1008,26 @@ private const val MAX_HISTORY_AUTOMATIC_RETRY_AFTER_SECONDS = 30L
 private fun spotifyPlaylistMutationError(
     response: SpotifyApiResponse,
     action: String
-): IllegalStateException = when (response.statusCode) {
-    403 -> IllegalStateException(
-        spotifyApiError(response.body)
-            ?: "Spotify отказал в операции «$action». Проверь разрешения аккаунта и доступ приложения."
-    )
-    429 -> IllegalStateException(
-        if (spotifyIsQuotaExceeded(response.body)) {
-            "Квота Spotify исчерпана. Повтори операцию позже."
-        } else {
-            "Spotify временно ограничил запросы. Повтори операцию позже."
-        }
-    )
-    else -> IllegalStateException(
-        spotifyApiError(response.body) ?: "Не удалось выполнить операцию «$action» (HTTP ${response.statusCode})."
-    )
+): IllegalStateException {
+    val detail = runCatching {
+        JSONObject(response.body).optJSONObject("error")?.optString("message")
+    }.getOrNull()?.takeIf(String::isNotBlank)
+
+    return when (response.statusCode) {
+        403 -> IllegalStateException(
+            detail ?: "Spotify отказал в операции «$action». Проверь разрешения аккаунта и доступ приложения."
+        )
+        429 -> IllegalStateException(
+            if (spotifyIsQuotaExceeded(response.body)) {
+                "Квота Spotify исчерпана. Повтори операцию позже."
+            } else {
+                "Spotify временно ограничил запросы. Повтори операцию позже."
+            }
+        )
+        else -> IllegalStateException(
+            detail ?: "Не удалось выполнить операцию «$action» (HTTP ${response.statusCode})."
+        )
+    }
 }
 
 internal fun spotifyAutomaticRetryDelaySeconds(retryAfterSeconds: Long?): Long? =
