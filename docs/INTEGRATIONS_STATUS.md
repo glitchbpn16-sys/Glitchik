@@ -1,43 +1,57 @@
-# Integration status — Glitchik 0.27.1
+# Integration status — Glitchik 0.27.2
 
-This status reflects code paths in the current branch. A provider must never be shown as connected or playable unless the adapter reports the relevant capability and required credentials are configured.
+This status reflects code and policy in the `agent/glitchik-0.27.2-player-restoration` branch. Provider credentials and user-side server configuration are still required where noted.
 
-## Local playback
-- Local MediaStore and SAF document picker.
-- Media3 ExoPlayer and MediaSessionService for background playback.
-- Local queue, repeat, playlists, history, device-backed equalizer, imported LRC, bounded cache and direct-file download manager.
-- Sequential playback only. Shuffle controls are removed; legacy shuffle state is discarded and system shuffle requests are reverted.
-- Local playback remains independent of network and online provider availability.
+## Local player
+- MediaStore and SAF local audio import, local library, Media3 playback service, queue, shuffle/repeat, playlists, listening history, device-backed Android EQ, imported LRC and bounded cache.
+- Playback speed and independent pitch controls through Media3 PlaybackParameters, each bounded to 0.5x–2.0x.
+- Sleep timer runs in PlaybackService and stores an absolute deadline so it continues while the Activity is backgrounded and can be restored if the service is recreated.
+- M3U/M3U8 export for local playlists; import accepts only readable local `content://` and `file://` URIs, with size and entry limits.
+- "Часто слушаю" smart mix is computed from on-device playback history for a 30-day window; no history is sent to a server.
+
+## NewPipe-backed public catalogues
+- NewPipe Extractor v0.27.1 (GPL-3.0-or-later) is restored.
+- Public YouTube/YouTube Music metadata search fallback only; playback stays in the official visible YouTube player.
+- Public PeerTube, Bandcamp and media.ccc.de catalogues. A stream is requested only after the user selects an item.
+- PeerTube downloads require creator-enabled downloads, a supported open licence and a direct progressive HTTPS audio file.
+- Bandcamp and media.ccc.de are playback-only; no generic download claim.
 
 ## Spotify
 - OAuth Authorization Code + PKCE, profile and permitted library metadata sync.
 - Official Web API catalogue search and Spotify Connect remote controls on an active Spotify device.
+- Shuffle/repeat controls are restored in the Spotify-style player; shuffle state can be controlled by the user.
 - Glitchik does not receive protected Spotify audio bytes or store Spotify offline copies.
-- Actual app availability, scopes, account plan and Spotify Developer app approval determine which operations are available.
 
 ## YouTube / YouTube Music
-- Official YouTube Data API v3 metadata search only. A configured API key is required.
+- Search metadata with the official YouTube Data API v3 when a key is configured; NewPipe public-search metadata fallback when no key is configured.
 - Results open in the official visible YouTube IFrame player.
-- No page extractor, audio extraction, hidden player, background audio, offline copy or ad suppression.
+- No detached audio extraction, hidden player, background audio conversion, offline copy or ad suppression.
 - Personal YouTube Music library, subscriptions and account-specific recommendations are not synchronized.
 
 ## SoundCloud
 - OAuth 2.1 + PKCE and configured HTTPS gateway.
 - Metadata, likes and playable streams only through permitted registered-app API responses.
 - Downloads only when the official API marks the track `downloadable=true` and supplies `download_url`.
-- The server-side client secret must remain in the gateway's secret store, never in the Android APK or Git.
+- NewPipe is not used as a backup stream route.
+- The server-side client secret remains in the gateway's secret store, never in the Android APK or Git.
 
 ## AI Hub
-- Protocol adapters include OpenAI-compatible, Anthropic Messages and Gemini generateContent; local Ollama/LM Studio endpoints are supported where the Android network policy allows them.
+- OpenAI-compatible, Anthropic Messages and Gemini generateContent protocol clients; local Ollama/LM Studio endpoint support.
 - API keys are encrypted with an Android Keystore-backed key.
-- OpenRouter is disabled in this build; the preset is removed and `openrouter.ai` plus its subdomains are rejected by endpoint validation.
-- Glitchik is an API client, not a bundled model; provider plan, quota, pricing and model availability are controlled by each provider.
+- Provider-specific age or account restrictions are not bypassed. A generic endpoint field is not an authorization mechanism for a restricted provider.
 
-## Advertising and telemetry
-- No ad SDK, ad slots, advertising ID, sponsored results or Glitchik-owned analytics SDK are included.
+## Ads, telemetry and privacy
+- No ad SDK, ad slots, advertising ID, sponsored results or Glitchik-owned analytics SDK.
+- Local library, smart mixes, playback history and M3U import/export remain on-device.
 - Ads in official third-party player surfaces are not modified.
 
+## Backlog — not yet claimed as shipped
+- Navidrome/Subsonic/Jellyfin server adapters and remote-library downloads.
+- Dedicated Artists/Albums/Genres/Folders library tabs, per-tab sort and excluded folders.
+- Favorites and richer smart playlists, tag editor, multi-select and backup/restore.
+- Gapless/crossfade, parametric EQ/ReplayGain, A-B repeat and real-device thermal/battery validation.
+
 ## Verification boundaries
-- GitHub Actions must pass gateway tests (when configured), Android unit tests, Android lint, APK build and emulator launch smoke tests.
-- A CI build does not replace physical-device checks for Android 15/ARM64 playback, Bluetooth routing, thermal load and battery drain.
-- Provider OAuth flows require real developer app configuration and credentials; they are not marked connected in a clean install.
+- CI must pass Android unit tests, Android lint and `:app:assembleDebug` before APK delivery.
+- Emulator boot/screenshot tests and physical Android 15/ARM64 device QA are separate checks.
+- OAuth flows require genuine developer app configuration and credentials; a clean build does not imply connected provider accounts.
