@@ -1935,6 +1935,66 @@ private fun GlitchikApp(
         expressive = visualPreset.expressive,
         cornerRadiusDp = visualPreset.cornerRadiusDp
     ) {
+        if (visualPreset.designPreset == DesignVisualPreset.SPOTIFY && !showLegacyScreens) {
+            val spotifySearchTracks = onlineSearch.items
+                .filter { it.source == CatalogSource.SPOTIFY && it.kind == CatalogItemKind.TRACK }
+                .map { item ->
+                    com.glitchik.app.integration.SpotifyPlaylistTrack(
+                        id = item.id,
+                        title = item.title,
+                        artists = item.creator,
+                        album = item.collection.orEmpty(),
+                        durationMs = item.durationMs ?: 0L,
+                        artworkUrl = item.artworkUrl,
+                        spotifyUri = "spotify:track:" + item.id,
+                        spotifyUrl = item.permalinkUrl,
+                        isPlayable = true
+                    )
+                }
+            SpotifyShell(
+                profile = spotifyAccount,
+                isConnected = spotifyAccount != null,
+                tracks = spotifySavedTracks,
+                albums = spotifySavedAlbums,
+                playlists = spotifyUserPlaylists,
+                playlistTracks = spotifyPlaylistTracks,
+                albumTracks = spotifyAlbumTracks,
+                selectedPlaylist = spotifySelectedPlaylist,
+                selectedAlbum = spotifySelectedAlbum,
+                remotePlayback = spotifyRemotePlayback,
+                page = spotifyShellPage,
+                searchQuery = searchQuery,
+                searchResults = spotifySearchTracks,
+                loading = spotifyLibraryLoading,
+                searchLoading = onlineSearch.loading,
+                syncProgress = spotifySyncProgress,
+                errorMessage = spotifyLibraryError ?: onlineSearch.spotifyMessage,
+                volumeError = spotifyVolumeError,
+                onPageChange = { spotifyShellPage = it },
+                onSearchQueryChange = { searchQuery = it },
+                onSearch = { onSearchOnline(searchQuery, setOf(CatalogSource.SPOTIFY)) },
+                onConnect = launchSpotifyLibrary,
+                onRefresh = onSpotifyRefresh,
+                onSelectPlaylist = { onSpotifySelectPlaylist(it); spotifyShellPage = SpotifyShellPage.PLAYLIST_DETAIL },
+                onSelectAlbum = { onSpotifySelectAlbum(it); spotifyShellPage = SpotifyShellPage.ALBUM_DETAIL },
+                onPlayTrack = onSpotifyPlayTrackUri,
+                onPlayTrackList = onSpotifyPlayTrackList,
+                onPlayContext = onSpotifyPlayContext,
+                onTogglePlay = onSpotifyTogglePlayback,
+                onPrevious = onSpotifyPrevious,
+                onNext = onSpotifyNext,
+                onSeek = onSpotifySeek,
+                onVolume = onSpotifyVolume,
+                onShuffle = onSpotifyShuffle,
+                onRepeat = onSpotifyRepeat,
+                onOpenLocalLibrary = { showLegacyScreens = true; selectedTab = AppTab.LIBRARY },
+                onOpenOtherSources = { showLegacyScreens = true; selectedTab = AppTab.SEARCH },
+                onOpenQueue = { showLegacyScreens = true; selectedTab = AppTab.QUEUE },
+                onOpenSettings = { showLegacyScreens = true; selectedTab = AppTab.SETTINGS },
+                onOpenEqualizer = { showLegacyScreens = true; selectedTab = AppTab.EQUALIZER },
+                onOpenBloobby = { context.startActivity(Intent(context, com.glitchik.app.mascot.MascotActivity::class.java)) }
+            )
+        } else {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2223,6 +2283,7 @@ private fun GlitchikApp(
                     )
                 }
             }
+        }
         }
     }
 }
