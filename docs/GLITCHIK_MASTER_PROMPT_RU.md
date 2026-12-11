@@ -8,11 +8,11 @@
 ## Жёсткие требования
 1. **Никакого shuffle.** Не добавлять кнопку перемешивания. Не включать shuffle в Media3, не сохранять и не восстанавливать legacy preference. Если системный MediaController запрашивает shuffle, служба возвращает sequential mode. Для Spotify Connect при старте/возобновлении через Glitchik отправлять `shuffle=false`.
 2. **Никакой рекламы в Glitchik.** Не добавлять ad SDK, ad slots, рекламный ID, sponsored recommendations или собственную аналитику. Не удалять рекламу или ограничения внутри официальных плееров третьих сторон.
-3. **Никаких экстракторов страниц сервисов.** Запрещены private API scraping, NewPipe/page extractors, detached YouTube audio, скрытый YouTube playback, DRM обход, HLS/DASH downloading и извлечение из Spotify/SoundCloud страниц.
+3. **Ограниченные extractor routes.** Разрешён NewPipe Extractor только для публичных метаданных YouTube и публичных PeerTube/Bandcamp/media.ccc.de источников. Публичные аудиопотоки этих трёх источников можно разрешать только после выбора результата. NewPipe запрещён для извлечения YouTube audio, Spotify audio и SoundCloud streams. Никаких private API scraping, hidden playback, DRM bypass или HLS/DASH downloads.
 4. **Только реальные возможности.** Никаких фальшивых подключений, sample results, декоративных кнопок, обещаний offline для защищённого потока или фиктивных EQ-полос. Unsupported state отображается как недоступный.
 5. **Источник имеет права на действие.** Каталог и метаданные сами по себе не разрешают потоковую передачу, загрузку, синхронизацию или offline access. Каждая кнопка зависит от capability конкретного адаптера.
 6. **Локальная библиотека работает без сети.** Локальные файлы, очередь и плейлисты не зависят от Spotify/YouTube/SoundCloud и сетевого состояния.
-7. **OpenRouter не подключать в этой сборке.** Этот endpoint заблокирован в коде; не просить пользователя создавать аккаунт или ключ и не предлагать обход возрастных условий. Для AI оставлять только допустимые локальные протоколы/серверы, если они настроены пользователем.
+7. **Не обходить возрастные ограничения AI-провайдеров.** Не помогать создавать аккаунты/ключи для сервисов с возрастным порогом, которому пользователь не соответствует. Сохранять общую архитектуру OpenAI-compatible, Anthropic, Gemini и локальные Ollama/LM Studio адаптеры без фиктивных кнопок.
 8. Не хранить API keys, OAuth tokens, client secrets или пароли в исходниках, логах, строках ресурсов, GitHub Actions logs или plain-text preferences. Использовать Android Keystore; backend secrets хранятся только server-side.
 
 ## Архитектурные принципы
@@ -26,8 +26,9 @@
 - Таймеры, анимации, TTS, preloading и audio effects отключаются, когда не нужны.
 
 ## Функциональный план
-**Local player:** MediaStore/SAF, поиск, сортировка, очередь, repeat, история, избранное, playlists, LRC, real device EQ, безопасное восстановление после process death. Далее — artists/albums/folders/genres, folder exclusions, M3U/M3U8, tag editor, sleep timer, playback speed, gapless/crossfade только при тестах.
-**Online:** Spotify official Web API / OAuth PKCE / active Spotify Connect controls only; YouTube Data API metadata and official visible YouTube player; SoundCloud registered OAuth/API route and gateway. Never claim these provider streams are local Media3 files unless their official API explicitly permits that specific method. Downloads are limited to user-owned direct files or provider-approved downloadable assets.
+**Local player:** MediaStore/SAF, поиск, сортировка, очередь, repeat, история, избранное, playlists, LRC, real device EQ, безопасное восстановление после process death. Далее — artists/albums/folders/genres, folder exclusions, M3U/M3U8, tag editor, gapless/crossfade.
+**Player tools:** keep playback speed presets (0.75× / 1× / 1.25× / 1.5× / 2×) and the service-process sleep timer (15/30/45/60 minutes) available from every Now Playing visual skin. Playback speed uses Media3 `PlaybackParameters`; the timer pauses the service-owned player and is released with service lifecycle.
+**Online:** Spotify official Web API / OAuth PKCE / active Spotify Connect controls only; YouTube Data API or NewPipe public metadata fallback plus official visible YouTube player; NewPipe public PeerTube/Bandcamp/media.ccc.de search and selected public audio streams; SoundCloud registered OAuth/API route and gateway. Never use NewPipe for YouTube, Spotify or SoundCloud audio. Never claim metadata is a stream or a download permission. Downloads are limited to user-owned direct files or provider-approved downloadable assets.
 **Design:** all 73 presets remain separate; no one-size-fits-all glass. Reuse shared Compose components and accessibility semantics. Use proper loading, empty, error and offline states, stable LazyList keys and touch targets.
 **Mascot/audio:** Blobby remains an original visual/audio character. Keep animations lightweight, respect mute/silent mode and lifecycle, do not synthesize loud audio unexpectedly. Audio effects are device-backed and capability-checked.
 
@@ -46,12 +47,12 @@
 ## Acceptance criteria
 - Debug APK installs and launches on an Android 15/ARM64-class device.
 - Unit tests, lint, APK build and emulator launch test pass.
-- Local playback, background media session, queue persistence, playlists, history, equalizer, LRC and no-shuffle policy pass focused tests.
+- Local playback, background media session, queue persistence, playlists, history, equalizer, LRC, playback speed, sleep timer and no-shuffle policy pass focused tests.
 - Provider UI never fabricates authentication, search, playback or downloads.
 - Airplane mode leaves local library/playlists accessible and local playback functional.
 - No shuffle button/setting and no persisted shuffle state.
 - No Glitchik ad SDK or sponsored blocks.
-- No provider stream extraction, ads circumvention, DRM bypass or unauthorized downloads.
+- No provider stream extraction outside the documented NewPipe public routes, no ads circumvention, DRM bypass or unauthorized downloads.
 - Source archive, APK, test output and changelog are attached to the PR/release; debug APK is labelled as debug and not production-signed.
 
 At every stage report exact files changed, tests run, CI run IDs, APK artifact path, unresolved blockers and what was not physically tested. Never claim success without a green test or real artifact.
