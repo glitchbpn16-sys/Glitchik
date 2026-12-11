@@ -452,25 +452,47 @@ class SpotifyOAuthClient(
      */
     suspend fun getRecentlyPlayed(limit: Int = 50): List<SpotifyRecentlyPlayedTrack> = withContext(Dispatchers.IO) {
         require(limit in 1..50) { "Лимит истории Spotify должен быть от 1 до 50." }
-        val response = authenticatedApiRequest(
-            method = "GET",
-            path = apiPathWithQuery(
-                "/me/player/recently-played",
-                mapOf("limit" to limit.toString())
-            ),
-            requiredScope = "user-read-recently-played",
-            scopeError = "Для истории прослушивания переподключи Spotify и разреши чтение недавно воспроизведённых треков."
-        )
-        when (response.statusCode) {
-            200 -> SpotifyLibraryParser.parseRecentlyPlayed(response.body)
-            403 -> throw IllegalStateException(
-                spotifyApiError(response.body) ?: "Spotify не разрешил читать историю прослушивания (403)."
+        var rateLimitRetries = 0
+        var successfulResponse: SpotifyApiResponse? = null
+        while (successfulResponse == null) {
+            val response = authenticatedApiRequest(
+                method = "GET",
+                path = apiPathWithQuery(
+                    "/me/player/recently-played",
+                    mapOf("limit" to limit.toString())
+                ),
+                requiredScope = "user-read-recently-played",
+                scopeError = "Для истории прослушивания переподключи Spotify и разреши чтение недавно воспроизведённых треков."
             )
-            429 -> throw IllegalStateException("Spotify временно ограничил загрузку истории. Повтори попытку позже.")
-            else -> throw IllegalStateException(
-                spotifyApiError(response.body) ?: "Не удалось получить историю Spotify (HTTP ${response.statusCode})."
-            )
+            when (response.statusCode) {
+                200 -> successfulResponse = response
+                403 -> throw IllegalStateException(
+                    spotifyApiError(response.body) ?: "Spotify не разрешил читать историю прослушивания (403)."
+                )
+                429 -> {
+                    if (spotifyIsQuotaExceeded(response.body)) {
+                        throw IllegalStateException(
+                            "История Spotify временно недоступна: квота приложения исчерпана. Повтори попытку позже."
+                        )
+                    }
+                    if (rateLimitRetries >= MAX_RATE_LIMIT_RETRIES) {
+                        throw IllegalStateException(
+                            "Spotify продолжает ограничивать запросы. Подожди и повтори поиск позже."
+                        )
+                    }
+                    val waitSeconds = spotifyAutomaticRetryDelaySeconds(response.retryAfterSeconds)
+                        ?: throw IllegalStateException(
+                            "Spotify просит подождать ${response.retryAfterSeconds} сек. Повтори поиск позже."
+                        )
+                    rateLimitRetries += 1
+                    delay(waitSeconds * 1_000L)
+                }
+                else -> throw IllegalStateException(
+                    spotifyApiError(response.body) ?: "Не удалось получить историю Spotify (HTTP ${response.statusCode})."
+                )
+            }
         }
+        SpotifyLibraryParser.parseRecentlyPlayed(requireNotNull(successfulResponse).body)
     }
 
     suspend fun getSavedTracks(
@@ -505,6 +527,106 @@ class SpotifyOAuthClient(
         stableKey = { it.id },
         onProgress = onProgress
     )
+
+    /** Loads the current user's top tracks for a Spotify-supported affinity window. */
+    suspend fun getTopTracks(
+        timeRange: String = "medium_term",
+        limit: Int = 20
+    ): List<SpotifyPlaylistTrack> = withContext(Dispatchers.IO) {
+        require(timeRange in setOf("short_term", "medium_term", "long_term")) {
+            "Неизвестный период Top Tracks Spotify."
+        }
+        require(limit in 1..50) { "Лимит Top Tracks должен быть от 1 до 50." }
+        val response = authenticatedApiRequest(
+            method = "GET",
+            path = apiPathWithQuery(
+                "/me/top/tracks",
+                mapOf("time_range" to timeRange, "limit" to limit.toString())
+            ),
+            requiredScope = "user-top-read",
+            scopeError = "Для Top Tracks переподключи Spotify и разреши чтение персональных рекомендаций."
+        )
+        when (response.statusCode) {
+            in 200..299 -> SpotifyLibraryParser.parseTopTracks(response.body)
+            403 -> throw IllegalStateException(
+                spotifyApiError(response.body)
+                    ?: "Spotify не разрешил читать Top Tracks. Проверь доступ приложения и разрешение user-top-read."
+            )
+            429 -> throw IllegalStateException(
+                if (spotifyIsQuotaExceeded(response.body)) {
+                    "Квота Spotify для приложения исчерпана. Повтори загрузку Top Tracks позже."
+                } else {
+                    "Spotify ограничил частоту запросов Top Tracks. Повтори позже."
+                }
+            )
+            else -> throw IllegalStateException(
+                spotifyApiError(response.body) ?: "Не удалось получить Top Tracks (HTTP ${response.statusCode})."
+            )
+        }
+    }
+
+    /** Creates a playlist owned by the signed-in Spotify user. */
+    suspend fun createPlaylist(
+        name: String,
+        description: String = "",
+        isPublic: Boolean = false
+    ): SpotifyUserPlaylist = withContext(Dispatchers.IO) {
+        val normalizedName = name.trim()
+        val normalizedDescription = description.trim()
+        require(normalizedName.isNotBlank()) { "Укажи название плейлиста." }
+        require(normalizedName.length <= 100) { "Название плейлиста не должно превышать 100 символов." }
+        require(normalizedDescription.length <= 300) { "Описание плейлиста не должно превышать 300 символов." }
+
+        val requiredScope = if (isPublic) "playlist-modify-public" else "playlist-modify-private"
+        val response = authenticatedApiRequest(
+            method = "POST",
+            path = "/me/playlists",
+            body = JSONObject()
+                .put("name", normalizedName)
+                .put("description", normalizedDescription)
+                .put("public", isPublic)
+                .put("collaborative", false)
+                .toString(),
+            requiredScope = requiredScope,
+            scopeError = "Для создания плейлиста переподключи Spotify и разреши управление ${if (isPublic) "публичными" else "приватными"} плейлистами."
+        )
+        if (response.statusCode !in 200..299) {
+            throw spotifyPlaylistMutationError(response, "создать плейлист")
+        }
+        SpotifyLibraryParser.parseCreatedPlaylist(response.body)
+            ?: throw IllegalStateException("Spotify создал плейлист, но вернул неполные данные.")
+    }
+
+    /** Adds Spotify tracks to a playlist using the current /items endpoint. */
+    suspend fun addTracksToPlaylist(
+        playlistId: String,
+        trackUris: List<String>,
+        isPublic: Boolean
+    ) = withContext(Dispatchers.IO) {
+        require(playlistId.matches(Regex("^[A-Za-z0-9]{10,64}$"))) {
+            "Некорректный ID плейлиста Spotify."
+        }
+        require(trackUris.isNotEmpty() && trackUris.size <= 100) {
+            "За один запрос можно добавить от 1 до 100 треков."
+        }
+        require(trackUris.all { it.matches(Regex("^spotify:track:[A-Za-z0-9]{10,64}$")) }) {
+            "Список содержит ссылку, которая не является Spotify-треком."
+        }
+
+        val requiredScope = if (isPublic) "playlist-modify-public" else "playlist-modify-private"
+        val response = authenticatedApiRequest(
+            method = "POST",
+            path = "/playlists/$playlistId/items",
+            body = JSONObject()
+                .put("uris", org.json.JSONArray().apply { trackUris.forEach { put(it) } })
+                .toString(),
+            requiredScope = requiredScope,
+            scopeError = "Для добавления треков переподключи Spotify и разреши управление плейлистами."
+        )
+        if (response.statusCode !in 200..299) {
+            throw spotifyPlaylistMutationError(response, "добавить треки")
+        }
+    }
 
     suspend fun getPlaylistItems(
         playlistId: String,
@@ -875,10 +997,55 @@ class SpotifyOAuthClient(
     }
 }
 
+private const val DEFAULT_HISTORY_RETRY_AFTER_SECONDS = 2L
+private const val MAX_HISTORY_AUTOMATIC_RETRY_AFTER_SECONDS = 30L
+
+/**
+ * Returns a short retry delay suitable for an interactive screen.
+ * A long server-provided Retry-After is surfaced to the user instead of
+ * suspending the screen for minutes or hours.
+ */
+private fun spotifyPlaylistMutationError(
+    response: SpotifyApiResponse,
+    action: String
+): IllegalStateException {
+    val detail = runCatching {
+        JSONObject(response.body).optJSONObject("error")?.optString("message")
+    }.getOrNull()?.takeIf(String::isNotBlank)
+
+    return when (response.statusCode) {
+        403 -> IllegalStateException(
+            detail ?: "Spotify отказал в операции «$action». Проверь разрешения аккаунта и доступ приложения."
+        )
+        429 -> IllegalStateException(
+            if (spotifyIsQuotaExceeded(response.body)) {
+                "Квота Spotify исчерпана. Повтори операцию позже."
+            } else {
+                "Spotify временно ограничил запросы. Повтори операцию позже."
+            }
+        )
+        else -> IllegalStateException(
+            detail ?: "Не удалось выполнить операцию «$action» (HTTP ${response.statusCode})."
+        )
+    }
+}
+
+internal fun spotifyAutomaticRetryDelaySeconds(retryAfterSeconds: Long?): Long? =
+    (retryAfterSeconds ?: DEFAULT_HISTORY_RETRY_AFTER_SECONDS)
+        .takeIf { it <= MAX_HISTORY_AUTOMATIC_RETRY_AFTER_SECONDS }
+        ?.coerceAtLeast(1L)
+
+internal fun spotifyIsQuotaExceeded(responseBody: String): Boolean = runCatching {
+    val json = JSONObject(responseBody)
+    val nestedReason = json.optJSONObject("error")?.optString("reason")
+    val topLevelReason = json.optString("reason")
+    nestedReason == "QUOTA_EXCEEDED" || topLevelReason == "QUOTA_EXCEEDED"
+}.getOrDefault(false)
+
 internal const val SPOTIFY_REQUESTED_SCOPES =
     "user-read-private user-read-email user-library-read playlist-read-private " +
-        "playlist-read-collaborative user-read-playback-state user-modify-playback-state " +
-        "user-read-recently-played streaming"
+        "playlist-read-collaborative playlist-modify-private playlist-modify-public " +
+        "user-read-playback-state user-modify-playback-state user-read-recently-played user-top-read"
 
 internal val SPOTIFY_REQUIRED_SCOPES: Set<String> = setOf(
     "user-read-private",
@@ -886,10 +1053,12 @@ internal val SPOTIFY_REQUIRED_SCOPES: Set<String> = setOf(
     "user-library-read",
     "playlist-read-private",
     "playlist-read-collaborative",
+    "playlist-modify-private",
+    "playlist-modify-public",
     "user-read-playback-state",
     "user-modify-playback-state",
     "user-read-recently-played",
-    "streaming"
+    "user-top-read"
 )
 
 internal fun spotifyMissingRequiredScopes(grantedScope: String): Set<String> {

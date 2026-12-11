@@ -169,6 +169,26 @@ internal object SpotifyLibraryParser {
         return SpotifyPage(parsed.distinctBy { it.id }, root.optString("next").nullableUrl(), root.optInt("total", parsed.size))
     }
 
+    fun parseTopTracks(jsonText: String): List<SpotifyPlaylistTrack> {
+        val root = JSONObject(jsonText)
+        val items = root.optJSONArray("items") ?: JSONArray()
+        return buildList {
+            for (index in 0 until items.length()) {
+                val item = items.optJSONObject(index) ?: continue
+                if (item.optNonBlankString("type")?.let { it != "track" } == true) continue
+                val track = parseTrack(item) ?: continue
+                if (!track.spotifyUri.startsWith("spotify:track:")) continue
+                add(track)
+            }
+        }.distinctBy { it.spotifyUri }
+    }
+
+    fun parseCreatedPlaylist(jsonText: String): SpotifyUserPlaylist? {
+        val playlist = runCatching { JSONObject(jsonText) }.getOrNull() ?: return null
+        val wrapped = JSONObject().put("items", JSONArray().put(playlist))
+        return parsePlaylistsPage(wrapped.toString()).items.firstOrNull()
+    }
+
     fun parsePlaylistItemsPage(jsonText: String): SpotifyPage<SpotifyPlaylistTrack> {
         val root = JSONObject(jsonText)
         val items = root.optJSONArray("items") ?: JSONArray()
