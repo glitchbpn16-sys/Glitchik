@@ -1203,112 +1203,197 @@ private fun SpotifyLocalPlayerDock(
     var volumePosition by remember(playback.volumePercent) {
         mutableFloatStateOf(playback.volumePercent.toFloat())
     }
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 640
+
     LaunchedEffect(playback.positionMs, seeking) {
         if (!seeking) seekPosition = playback.positionMs.toFloat()
     }
     LaunchedEffect(playback.volumePercent, volumeScrubbing) {
         if (!volumeScrubbing) volumePosition = playback.volumePercent.toFloat()
     }
+
+    val progressSlider: @Composable (Modifier) -> Unit = { modifier ->
+        Slider(
+            value = seekPosition.coerceIn(0f, playback.durationMs.coerceAtLeast(1L).toFloat()),
+            onValueChange = { seeking = true; seekPosition = it },
+            onValueChangeFinished = {
+                onSeek(seekPosition.toLong().coerceIn(0L, playback.durationMs.coerceAtLeast(0L)))
+                seeking = false
+            },
+            valueRange = 0f..playback.durationMs.coerceAtLeast(1L).toFloat(),
+            enabled = playback.durationMs > 0L,
+            modifier = modifier.height(22.dp)
+        )
+    }
+    val volumeSlider: @Composable (Modifier) -> Unit = { modifier ->
+        Slider(
+            value = volumePosition.coerceIn(0f, 100f),
+            onValueChange = { volumeScrubbing = true; volumePosition = it },
+            onValueChangeFinished = {
+                onVolume(volumePosition.toInt().coerceIn(0, 100))
+                volumeScrubbing = false
+            },
+            valueRange = 0f..100f,
+            modifier = modifier.height(22.dp)
+        )
+    }
+    val repeatNext = when (playback.repeatMode) {
+        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+        else -> Player.REPEAT_MODE_OFF
+    }
+
     Column(Modifier.fillMaxWidth().background(SpotifyRaised)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(SpotifyLine))
-        Row(
-            Modifier.fillMaxWidth().height(78.dp).padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SpotifyArtwork(playback.artworkUrl, 52.dp, "Обложка текущего трека")
-            Column(Modifier.weight(1f)) {
-                Text(
-                    playback.title,
-                    color = SpotifyText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    playback.artist,
-                    color = SpotifySubtle,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            IconButton(onClick = { onShuffle(!playback.isShuffle) }, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    Icons.Filled.Shuffle,
-                    contentDescription = "Перемешать локальную очередь",
-                    tint = if (playback.isShuffle) SpotifyGreen else SpotifySubtle
-                )
-            }
-            IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = SpotifyText)
-            }
-            IconButton(onClick = onTogglePlay, modifier = Modifier.size(38.dp)) {
-                Icon(
-                    if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (playback.isPlaying) "Пауза" else "Продолжить",
-                    tint = SpotifyText
-                )
-            }
-            IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = SpotifyText)
-            }
-            IconButton(
-                onClick = {
-                    val next = when (playback.repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
-                    }
-                    onRepeat(next)
-                },
-                modifier = Modifier.size(32.dp)
+        if (compact) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(
-                    Icons.Filled.Repeat,
-                    contentDescription = "Режим повтора",
-                    tint = if (playback.repeatMode != Player.REPEAT_MODE_OFF) SpotifyGreen else SpotifySubtle
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SpotifyArtwork(playback.artworkUrl, 42.dp, "Обложка текущего трека")
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            playback.title,
+                            color = SpotifyText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            playback.artist,
+                            color = SpotifySubtle,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = onTogglePlay, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (playback.isPlaying) "Пауза" else "Продолжить",
+                            tint = SpotifyText
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { onShuffle(!playback.isShuffle) }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Filled.Shuffle,
+                            contentDescription = "Перемешать локальную очередь",
+                            tint = if (playback.isShuffle) SpotifyGreen else SpotifySubtle,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                    IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = SpotifyText)
+                    }
+                    IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = SpotifyText)
+                    }
+                    IconButton(onClick = { onRepeat(repeatNext) }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Filled.Repeat,
+                            contentDescription = "Режим повтора",
+                            tint = if (playback.repeatMode != Player.REPEAT_MODE_OFF) SpotifyGreen else SpotifySubtle,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        SpotifyShellLayoutPolicy.formatDuration(seekPosition.toLong()),
+                        color = SpotifySubtle,
+                        fontSize = 8.sp
+                    )
+                    progressSlider(Modifier.weight(1f))
+                    Text(
+                        SpotifyShellLayoutPolicy.formatDuration(playback.durationMs),
+                        color = SpotifySubtle,
+                        fontSize = 8.sp
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Icon(Icons.Filled.VolumeDown, contentDescription = "Громкость", tint = SpotifySubtle, modifier = Modifier.size(15.dp))
+                    volumeSlider(Modifier.width(70.dp))
+                }
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                SpotifyShellLayoutPolicy.formatDuration(seekPosition.toLong()),
-                color = SpotifySubtle,
-                fontSize = 9.sp
-            )
-            Slider(
-                value = seekPosition.coerceIn(0f, playback.durationMs.coerceAtLeast(1L).toFloat()),
-                onValueChange = { seeking = true; seekPosition = it },
-                onValueChangeFinished = {
-                    onSeek(seekPosition.toLong().coerceIn(0L, playback.durationMs.coerceAtLeast(0L)))
-                    seeking = false
-                },
-                valueRange = 0f..playback.durationMs.coerceAtLeast(1L).toFloat(),
-                enabled = playback.durationMs > 0L,
-                modifier = Modifier.weight(1f).height(22.dp)
-            )
-            Text(
-                SpotifyShellLayoutPolicy.formatDuration(playback.durationMs),
-                color = SpotifySubtle,
-                fontSize = 9.sp
-            )
-            Spacer(Modifier.width(10.dp))
-            Icon(Icons.Filled.VolumeDown, contentDescription = "Громкость", tint = SpotifySubtle)
-            Slider(
-                value = volumePosition.coerceIn(0f, 100f),
-                onValueChange = { volumeScrubbing = true; volumePosition = it },
-                onValueChangeFinished = {
-                    onVolume(volumePosition.toInt().coerceIn(0, 100))
-                    volumeScrubbing = false
-                },
-                valueRange = 0f..100f,
-                modifier = Modifier.width(104.dp).height(22.dp)
-            )
+        } else {
+            Row(
+                Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SpotifyArtwork(playback.artworkUrl, 52.dp, "Обложка текущего трека")
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        playback.title,
+                        color = SpotifyText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        playback.artist,
+                        color = SpotifySubtle,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = { onShuffle(!playback.isShuffle) }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Filled.Shuffle,
+                        contentDescription = "Перемешать локальную очередь",
+                        tint = if (playback.isShuffle) SpotifyGreen else SpotifySubtle
+                    )
+                }
+                IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = SpotifyText)
+                }
+                IconButton(onClick = onTogglePlay, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (playback.isPlaying) "Пауза" else "Продолжить",
+                        tint = SpotifyText
+                    )
+                }
+                IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = SpotifyText)
+                }
+                IconButton(onClick = { onRepeat(repeatNext) }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Filled.Repeat,
+                        contentDescription = "Режим повтора",
+                        tint = if (playback.repeatMode != Player.REPEAT_MODE_OFF) SpotifyGreen else SpotifySubtle
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    SpotifyShellLayoutPolicy.formatDuration(seekPosition.toLong()),
+                    color = SpotifySubtle,
+                    fontSize = 9.sp
+                )
+                progressSlider(Modifier.weight(1f))
+                Text(
+                    SpotifyShellLayoutPolicy.formatDuration(playback.durationMs),
+                    color = SpotifySubtle,
+                    fontSize = 9.sp
+                )
+                Spacer(Modifier.width(10.dp))
+                Icon(Icons.Filled.VolumeDown, contentDescription = "Громкость", tint = SpotifySubtle)
+                volumeSlider(Modifier.width(104.dp))
+            }
         }
     }
 }
