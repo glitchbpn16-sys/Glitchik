@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -63,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -85,6 +87,7 @@ import com.glitchik.app.integration.SpotifySavedAlbum
 import com.glitchik.app.integration.SpotifySavedTrack
 import com.glitchik.app.integration.SpotifyUserPlaylist
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 internal enum class SpotifyShellPage {
     HOME, SEARCH, LIKED_SONGS, ALBUMS, PLAYLISTS, PLAYLIST_DETAIL, ALBUM_DETAIL
@@ -647,9 +650,9 @@ private fun SpotifySearchContent(
             CircularProgressIndicator(modifier = Modifier.padding(16.dp).size(22.dp), color = SpotifyGreen)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            items(results, key = { it.spotifyUri }) { track ->
+            itemsIndexed(results, key = { _, track -> track.spotifyUri }) { index, track ->
                 SpotifyTrackRow(
-                    index = null,
+                    index = index + 1,
                     track = track,
                     widthDp = 400,
                     onClick = { onPlayTrack(track.spotifyUri) }
@@ -686,8 +689,8 @@ private fun SpotifyTrackLibraryContent(
         errorMessage?.let { Text(it, color = Color(0xFFFF8C8C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) }
         SpotifyTrackTableHeader(widthDp)
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(tracks, key = { it.spotifyUri }) { track ->
-                SpotifyTrackRow(index = null, track = track, widthDp = widthDp) { onPlayTrack(track.spotifyUri) }
+            itemsIndexed(tracks, key = { _, track -> track.spotifyUri }) { index, track ->
+                SpotifyTrackRow(index = index + 1, track = track, widthDp = widthDp) { onPlayTrack(track.spotifyUri) }
             }
         }
         if (tracks.isEmpty() && !loading) SpotifyEmptyLine("В этом разделе пока нет сохранённых композиций.")
@@ -793,8 +796,8 @@ private fun SpotifyCollectionDetail(
         errorMessage?.let { Text(it, color = Color(0xFFFF8C8C), fontSize = 12.sp) }
         SpotifyTrackTableHeader(widthDp)
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(tracks, key = { it.spotifyUri }) { track ->
-                SpotifyTrackRow(index = null, track = track, widthDp = widthDp) { onPlayTrack(track.spotifyUri) }
+            itemsIndexed(tracks, key = { _, track -> track.spotifyUri }) { index, track ->
+                SpotifyTrackRow(index = index + 1, track = track, widthDp = widthDp) { onPlayTrack(track.spotifyUri) }
             }
         }
         if (loading) CircularProgressIndicator(color = SpotifyGreen, modifier = Modifier.padding(12.dp).size(22.dp))
@@ -926,9 +929,19 @@ private fun SpotifyPlayerDock(
     val device = playback?.device
     var isScrubbing by remember(track?.spotifyUri) { mutableStateOf(false) }
     var scrubPosition by remember(track?.spotifyUri) { mutableFloatStateOf(progress.toFloat()) }
+    var displayedProgress by remember(track?.spotifyUri) { mutableLongStateOf(progress) }
     var isVolumeScrubbing by remember(device?.id) { mutableStateOf(false) }
     var volumePosition by remember(device?.id) { mutableFloatStateOf((device?.volumePercent ?: 0).toFloat()) }
 
+    LaunchedEffect(track?.spotifyUri, progress, playback?.isPlaying, isScrubbing) {
+        displayedProgress = progress
+        if (!isScrubbing && playback?.isPlaying == true && duration > 0L) {
+            while (displayedProgress < duration) {
+                delay(500L)
+                displayedProgress = (displayedProgress + 500L).coerceAtMost(duration)
+            }
+        }
+    }
     LaunchedEffect(track?.spotifyUri, progress) {
         if (!isScrubbing) scrubPosition = progress.toFloat()
     }
@@ -936,7 +949,7 @@ private fun SpotifyPlayerDock(
         if (!isVolumeScrubbing) volumePosition = (device?.volumePercent ?: 0).toFloat()
     }
 
-    val shownPosition = if (isScrubbing) scrubPosition.toLong().coerceIn(0L, duration.coerceAtLeast(0L)) else progress
+    val shownPosition = if (isScrubbing) scrubPosition.toLong().coerceIn(0L, duration.coerceAtLeast(0L)) else displayedProgress
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 640
 
     Column(Modifier.fillMaxWidth().background(SpotifyRaised)) {
