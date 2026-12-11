@@ -30,7 +30,6 @@ class SpotifyRecentlyPlayedRateLimitTest {
         assertFalse(spotifyIsQuotaExceeded("""{"error":{"status":429}}"""))
         assertFalse(spotifyIsQuotaExceeded("not-json"))
     }
-}
 
     @Test
     fun usesShortAutomaticRetryDelayWhenServerHeaderIsMissing() {
