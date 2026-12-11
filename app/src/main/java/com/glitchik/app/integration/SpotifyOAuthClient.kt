@@ -174,6 +174,10 @@ class SpotifyOAuthClient(
         tokenStore.clearPending()
     }
 
+    suspend fun hasStoredAuthorization(): Boolean = withContext(Dispatchers.IO) {
+        tokenStore.load() != null
+    }
+
     suspend fun rejectAuthorizationError(returnedState: String) = withContext(Dispatchers.IO) {
         val pending = tokenStore.loadPending()
             ?: throw IllegalStateException("Нет ожидающего входа Spotify. Начни авторизацию заново.")
