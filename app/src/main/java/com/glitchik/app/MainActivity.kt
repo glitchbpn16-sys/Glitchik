@@ -1707,7 +1707,7 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
                 val sourceName = queryDisplayName(documentUri)
                     ?.substringBeforeLast('.')
                     ?.take(60)
-                    ?.ifBlank { null }
+                    ?.takeIf { it.isNotBlank() }
                     ?: "Импортированный плейлист"
                 val importedPlaylist = StoredPlaylist(
                     id = UUID.randomUUID().toString(),
