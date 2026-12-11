@@ -157,6 +157,9 @@ import com.glitchik.app.security.SecureValueStore
 import com.glitchik.app.playlists.LocalPlaylistStore
 import com.glitchik.app.playlists.StoredPlaylist
 import com.glitchik.app.playlists.StoredPlaylistTrack
+import com.glitchik.app.playlists.M3uPlaylistCodec
+import com.glitchik.app.playlists.M3uPlaylistEntry
+import com.glitchik.app.playlists.M3uPlaylistLocationPolicy
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
@@ -179,7 +182,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -421,6 +428,7 @@ class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var libraryScanThread: Thread? = null
+    private var pendingM3uExportPlaylistId: String? = null
 
     private val requestAudioPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -433,6 +441,20 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) addTracks(uris.map(::trackFromUri))
+    }
+
+    private val openM3uPlaylist = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let(::importM3uPlaylist)
+    }
+
+    private val createM3uPlaylist = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/x-mpegurl")
+    ) { uri ->
+        val playlistId = pendingM3uExportPlaylistId
+        pendingM3uExportPlaylistId = null
+        if (uri != null && playlistId != null) exportM3uPlaylist(playlistId, uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -573,6 +595,8 @@ class MainActivity : ComponentActivity() {
                 onPlayQueueItem = ::playQueueItem,
                 onPlayLibraryItem = ::playLibraryItem,
                 onCreatePlaylist = ::createPlaylistFromQueue,
+                onImportPlaylistM3u = ::launchM3uImport,
+                onExportPlaylistM3u = ::launchM3uExport,
                 onPlayPlaylist = ::playSavedPlaylist,
                 onAddQueueToPlaylist = ::addQueueToPlaylist,
                 onDeletePlaylist = ::deletePlaylist,
@@ -1612,6 +1636,186 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
         playlistsState.value = updated
     }
 
+    private fun launchM3uImport() {
+        openM3uPlaylist.launch(
+            arrayOf(
+                "audio/x-mpegurl",
+                "application/vnd.apple.mpegurl",
+                "text/plain",
+                "application/octet-stream"
+            )
+        )
+    }
+
+    private fun launchM3uExport(playlistId: String) {
+        val playlist = playlistsState.value.firstOrNull { it.id == playlistId } ?: return
+        pendingM3uExportPlaylistId = playlistId
+        val safeName = playlist.name
+            .replace(Regex("[^A-Za-zА-Яа-я0-9._ -]"), "_")
+            .trim()
+            .take(64)
+            .ifBlank { "Glitchik-playlist" }
+        createM3uPlaylist.launch("$safeName.m3u8")
+    }
+
+    private fun importM3uPlaylist(documentUri: Uri) {
+        onlineScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val sourceText = readM3uDocument(documentUri)
+                    val parsedEntries = M3uPlaylistCodec.parse(sourceText)
+                    val imported = ArrayList<StoredPlaylistTrack>()
+                    var skipped = 0
+
+                    parsedEntries.forEach { entry ->
+                        if (!M3uPlaylistLocationPolicy.isSupportedLocalUri(entry.location)) {
+                            skipped++
+                            return@forEach
+                        }
+
+                        val trackUri = runCatching { Uri.parse(entry.location) }.getOrNull()
+                        if (trackUri == null || !isReadableLocalPlaylistUri(trackUri)) {
+                            skipped++
+                            return@forEach
+                        }
+
+                        imported += StoredPlaylistTrack(
+                            uri = trackUri.toString(),
+                            title = entry.displayName?.takeIf { it.isNotBlank() }
+                                ?: trackUri.lastPathSegment?.substringAfterLast('/')
+                                    ?.substringBeforeLast('.')
+                                    ?.takeIf { it.isNotBlank() }
+                                ?: "Аудиофайл",
+                            artist = "Импортированный плейлист"
+                        )
+                    }
+
+                    Triple(parsedEntries.size, skipped, imported.distinctBy { it.uri })
+                }
+
+                val importedTracks = result.third
+                if (importedTracks.isEmpty()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "В M3U не найдено доступных локальных файлов. Относительные пути и сетевые потоки не импортируются.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@launch
+                }
+
+                val sourceName = queryDisplayName(documentUri)
+                    ?.substringBeforeLast('.')
+                    ?.take(60)
+                    ?.ifBlank { null }
+                    ?: "Импортированный плейлист"
+                val importedPlaylist = StoredPlaylist(
+                    id = UUID.randomUUID().toString(),
+                    name = sourceName,
+                    tracks = importedTracks
+                )
+                savePlaylists(playlistsState.value + importedPlaylist)
+                Toast.makeText(
+                    this@MainActivity,
+                    "Импортировано: ${importedTracks.size} · пропущено: ${result.second}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Не удалось импортировать M3U.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun exportM3uPlaylist(playlistId: String, documentUri: Uri) {
+        val playlist = playlistsState.value.firstOrNull { it.id == playlistId } ?: return
+        onlineScope.launch {
+            try {
+                val encoded = withContext(Dispatchers.Default) {
+                    M3uPlaylistCodec.encode(
+                        playlist.tracks.map { track ->
+                            M3uPlaylistEntry(
+                                location = track.uri,
+                                displayName = listOf(track.artist, track.title)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" - ")
+                            )
+                        }
+                    )
+                }
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(documentUri, "wt")?.use { stream ->
+                        stream.write(encoded.toByteArray(StandardCharsets.UTF_8))
+                        stream.flush()
+                    } ?: throw IllegalStateException("Не удалось создать файл M3U.")
+                }
+                Toast.makeText(this@MainActivity, "Экспортировано: ${playlist.name}", Toast.LENGTH_SHORT).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Не удалось экспортировать M3U.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun readM3uDocument(uri: Uri): String {
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("Не удалось открыть выбранный M3U-файл.")
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8_192)
+        var total = 0
+        input.use { stream ->
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                total += read
+                require(total <= M3uPlaylistCodec.MAX_INPUT_CHARS) {
+                    "M3U-файл превышает лимит 1 MiB."
+                }
+                output.write(buffer, 0, read)
+            }
+        }
+        return String(output.toByteArray(), StandardCharsets.UTF_8)
+    }
+
+    private fun isReadableLocalPlaylistUri(uri: Uri): Boolean = when (uri.scheme?.lowercase(Locale.ROOT)) {
+        "content" -> runCatching {
+            contentResolver.openFileDescriptor(uri, "r")?.use { } ?: return@runCatching false
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            true
+        }.getOrDefault(false)
+        "file" -> runCatching { File(uri.path ?: return@runCatching false).canRead() }.getOrDefault(false)
+        else -> false
+    }
+
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else null
+        }
+    }.getOrNull()
+
     private fun createPlaylistFromQueue(rawName: String) {
         val name = rawName.trim().take(60)
         val tracks = queueState.value
@@ -1838,6 +2042,8 @@ private fun GlitchikApp(
     onPlayQueueItem: (Int) -> Unit,
     onPlayLibraryItem: (Int) -> Unit,
     onCreatePlaylist: (String) -> Unit,
+    onImportPlaylistM3u: () -> Unit,
+    onExportPlaylistM3u: (String) -> Unit,
     onPlayPlaylist: (String) -> Unit,
     onAddQueueToPlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
@@ -2298,7 +2504,10 @@ private fun GlitchikApp(
                             onOpenSpotify = launchSpotifyLibrary,
                             onPlaySpotifyTrack = onPlaySpotifyTrack,
                             onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary,
-                            onCreatePlaylist = onCreatePlaylist, onPlayPlaylist = onPlayPlaylist,
+                            onCreatePlaylist = onCreatePlaylist,
+                            onImportPlaylistM3u = onImportPlaylistM3u,
+                            onExportPlaylistM3u = onExportPlaylistM3u,
+                            onPlayPlaylist = onPlayPlaylist,
                             onAddQueueToPlaylist = onAddQueueToPlaylist, onDeletePlaylist = onDeletePlaylist,
                             onPlayHistoryItem = onPlayHistoryItem, onClearHistory = onClearHistory
                         )
@@ -3007,6 +3216,8 @@ private fun LibraryScreen(
     onAdd: () -> Unit,
     onScan: () -> Unit,
     onCreatePlaylist: (String) -> Unit,
+    onImportPlaylistM3u: () -> Unit,
+    onExportPlaylistM3u: (String) -> Unit,
     onPlayPlaylist: (String) -> Unit,
     onAddQueueToPlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
@@ -3054,13 +3265,16 @@ private fun LibraryScreen(
                     Text("Твои подборки", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(playlists.size.toString() + " плейлист(ов) · " + queueCount + " трек(ов) в очереди", color = colors.muted, fontSize = 11.sp)
                 }
-                Button(
-                    onClick = { playlistName = ""; showCreateDialog = true },
-                    enabled = queueCount > 0
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(5.dp))
-                    Text("Из очереди")
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = onImportPlaylistM3u) { Text("Импорт M3U") }
+                    Button(
+                        onClick = { playlistName = ""; showCreateDialog = true },
+                        enabled = queueCount > 0
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Из очереди")
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -3104,6 +3318,9 @@ private fun LibraryScreen(
                                 ) {
                                     Text(playlist.name, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(playlist.tracks.size.toString() + " " + trackWord(playlist.tracks.size) + " · нажми, чтобы слушать", color = colors.muted, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = { onExportPlaylistM3u(playlist.id) }) {
+                                    Text("M3U")
                                 }
                                 IconButton(onClick = { onPlayPlaylist(playlist.id) }) {
                                     Icon(Icons.Filled.PlayArrow, contentDescription = "Воспроизвести " + playlist.name, tint = colors.primary)
