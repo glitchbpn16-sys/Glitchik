@@ -6,10 +6,8 @@ import org.junit.Test
 
 class SpotifyAuthorizationConfigurationTest {
     @Test
-    fun requestsEveryRequiredSpotifyPermissionIncludingSdkStreaming() {
-        val scopes = SPOTIFY_REQUESTED_SCOPES.split(Regex("\\s+")).toSet()
-
-        val required = setOf(
+    fun requestsTheLeastPrivilegeScopesForTheNativeSpotifyWebApiClient() {
+        val expected = setOf(
             "user-read-private",
             "user-read-email",
             "user-library-read",
@@ -17,11 +15,12 @@ class SpotifyAuthorizationConfigurationTest {
             "playlist-read-collaborative",
             "user-read-playback-state",
             "user-modify-playback-state",
-            "user-read-recently-played",
-            "streaming"
+            "user-read-recently-played"
         )
-
-        assertTrue("Missing scopes: ${required - scopes}", scopes.containsAll(required))
+        val scopes = SPOTIFY_REQUESTED_SCOPES.split(Regex("\\s+")).toSet()
+        assertEquals(expected, scopes)
+        assertEquals(expected, SPOTIFY_REQUIRED_SCOPES)
+        assertTrue("The native Connect app must not request the Web Playback SDK scope.", "streaming" !in scopes)
     }
 
     @Test
