@@ -236,7 +236,7 @@ internal fun SpotifyShell(
                             tracks = tracks.map { it.toSpotifyPlaylistTrack() },
                             loading = loading,
                             errorMessage = errorMessage,
-                            wide = maxWidth.value >= 920f,
+                            widthDp = maxWidth.value.toInt(),
                             onRefresh = onRefresh,
                             onPlayTrack = onPlayTrack,
                             onPlayAll = {
@@ -264,7 +264,7 @@ internal fun SpotifyShell(
                             artworkUrl = selectedPlaylist?.artworkUrl,
                             tracks = playlistTracks,
                             loading = loading,
-                            wide = maxWidth.value >= 920f,
+                            widthDp = maxWidth.value.toInt(),
                             errorMessage = errorMessage,
                             onBack = { onPageChange(SpotifyShellPage.PLAYLISTS) },
                             onPlayTrack = onPlayTrack,
@@ -279,7 +279,7 @@ internal fun SpotifyShell(
                             artworkUrl = selectedAlbum?.artworkUrl,
                             tracks = albumTracks,
                             loading = loading,
-                            wide = maxWidth.value >= 920f,
+                            widthDp = maxWidth.value.toInt(),
                             errorMessage = errorMessage,
                             onBack = { onPageChange(SpotifyShellPage.ALBUMS) },
                             onPlayTrack = onPlayTrack,
@@ -469,6 +469,7 @@ private fun SpotifyMobileNavButton(label: String, icon: androidx.compose.ui.grap
 @Composable
 private fun SpotifyHomeContent(
     modifier: Modifier,
+    widthDp: Int,
     profile: SpotifyAccount?,
     tracks: List<SpotifySavedTrack>,
     albums: List<SpotifySavedAlbum>,
@@ -562,7 +563,7 @@ private fun SpotifyHomeContent(
                         SpotifyTrackRow(
                             index = index + 1,
                             track = track.toSpotifyPlaylistTrack(),
-                            wide = false,
+                            widthDp = widthDp,
                             onClick = { onPlayTrack(track.spotifyUri) }
                         )
                     }
@@ -616,7 +617,7 @@ private fun SpotifySearchContent(
                 SpotifyTrackRow(
                     index = null,
                     track = track,
-                    wide = false,
+                    widthDp = 400,
                     onClick = { onPlayTrack(track.spotifyUri) }
                 )
             }
@@ -632,7 +633,7 @@ private fun SpotifyTrackLibraryContent(
     tracks: List<SpotifyPlaylistTrack>,
     loading: Boolean,
     errorMessage: String?,
-    wide: Boolean,
+    widthDp: Int,
     onRefresh: () -> Unit,
     onPlayTrack: (String) -> Unit,
     onPlayAll: () -> Unit
@@ -649,10 +650,10 @@ private fun SpotifyTrackLibraryContent(
             if (loading) CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SpotifyGreen, strokeWidth = 2.dp)
         }
         errorMessage?.let { Text(it, color = Color(0xFFFF8C8C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) }
-        SpotifyTrackTableHeader(wide)
+        SpotifyTrackTableHeader(widthDp)
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(tracks, key = { it.spotifyUri }) { track ->
-                SpotifyTrackRow(index = null, track = track, wide = wide) { onPlayTrack(track.spotifyUri) }
+                SpotifyTrackRow(index = null, track = track, widthDp = widthDp) { onPlayTrack(track.spotifyUri) }
             }
         }
         if (tracks.isEmpty() && !loading) SpotifyEmptyLine("В этом разделе пока нет сохранённых композиций.")
@@ -732,7 +733,7 @@ private fun SpotifyCollectionDetail(
     artworkUrl: String?,
     tracks: List<SpotifyPlaylistTrack>,
     loading: Boolean,
-    wide: Boolean,
+    widthDp: Int,
     errorMessage: String?,
     onBack: () -> Unit,
     onPlayTrack: (String) -> Unit,
@@ -756,10 +757,10 @@ private fun SpotifyCollectionDetail(
             }
         }
         errorMessage?.let { Text(it, color = Color(0xFFFF8C8C), fontSize = 12.sp) }
-        SpotifyTrackTableHeader(wide)
+        SpotifyTrackTableHeader(widthDp)
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(tracks, key = { it.spotifyUri }) { track ->
-                SpotifyTrackRow(index = null, track = track, wide = wide) { onPlayTrack(track.spotifyUri) }
+                SpotifyTrackRow(index = null, track = track, widthDp = widthDp) { onPlayTrack(track.spotifyUri) }
             }
         }
         if (loading) CircularProgressIndicator(color = SpotifyGreen, modifier = Modifier.padding(12.dp).size(22.dp))
@@ -812,15 +813,15 @@ private fun SpotifyArtworkTile(
 }
 
 @Composable
-private fun SpotifyTrackTableHeader(wide: Boolean) {
+private fun SpotifyTrackTableHeader(widthDp: Int) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("#", color = SpotifySubtle, fontSize = 11.sp, modifier = Modifier.width(24.dp))
         Text("Название", color = SpotifySubtle, fontSize = 11.sp, modifier = Modifier.weight(1.7f))
-        if (wide) Text("Альбом", color = SpotifySubtle, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        if (SpotifyShellLayoutPolicy.showsDurationColumn(if (wide) 920 else 400)) {
+        if (SpotifyShellLayoutPolicy.showsAlbumColumn(widthDp)) Text("Альбом", color = SpotifySubtle, fontSize = 11.sp, modifier = Modifier.weight(1f))
+        if (SpotifyShellLayoutPolicy.showsDurationColumn(widthDp)) {
             Text("Длительность", color = SpotifySubtle, fontSize = 11.sp, modifier = Modifier.width(80.dp))
         }
     }
@@ -831,7 +832,7 @@ private fun SpotifyTrackTableHeader(wide: Boolean) {
 private fun SpotifyTrackRow(
     index: Int?,
     track: SpotifyPlaylistTrack,
-    wide: Boolean,
+    widthDp: Int,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -852,10 +853,10 @@ private fun SpotifyTrackRow(
             Text(track.title, color = SpotifyText, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artists, color = SpotifySubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (wide) {
+        if (SpotifyShellLayoutPolicy.showsAlbumColumn(widthDp)) {
             Text(track.album, color = SpotifySubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
-        if (SpotifyShellLayoutPolicy.showsDurationColumn(if (wide) 920 else 400)) {
+        if (SpotifyShellLayoutPolicy.showsDurationColumn(widthDp)) {
             Text(SpotifyShellLayoutPolicy.formatDuration(track.durationMs), color = SpotifySubtle, fontSize = 10.sp, modifier = Modifier.width(80.dp))
         }
     }
