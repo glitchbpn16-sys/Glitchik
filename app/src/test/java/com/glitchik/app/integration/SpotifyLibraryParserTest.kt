@@ -186,6 +186,59 @@ class SpotifyLibraryParserTest {
     }
 
     @Test
+    fun marksTracksUnavailableWhenSpotifySetsIsPlayableFalse() {
+        val page = SpotifyLibraryParser.parseSavedTracksPage(
+            """
+            {
+              "total": 1,
+              "next": null,
+              "items": [{
+                "track": {
+                  "id": "track123456789",
+                  "name": "Region Locked Track",
+                  "is_playable": false,
+                  "uri": "spotify:track:track123456789",
+                  "duration_ms": 120000,
+                  "artists": [{"name": "Artist"}],
+                  "album": {"name": "Album"}
+                }
+              }]
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(1, page.items.size)
+        assertFalse(page.items.single().isPlayable)
+    }
+
+    @Test
+    fun keepsUnavailablePlaylistItemsVisibleButNotPlayable() {
+        val page = SpotifyLibraryParser.parsePlaylistItemsPage(
+            """
+            {
+              "total": 1,
+              "next": null,
+              "items": [{
+                "item": {
+                  "id": "track123456789",
+                  "type": "track",
+                  "name": "Region Locked Track",
+                  "is_playable": false,
+                  "uri": "spotify:track:track123456789",
+                  "duration_ms": 120000,
+                  "artists": [{"name": "Artist"}],
+                  "album": {"name": "Album"}
+                }
+              }]
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(1, page.items.size)
+        assertFalse(page.items.single().isPlayable)
+    }
+
+    @Test
     fun returnsEmptyPagesForEmptyLibraryRatherThanSampleContent() {
         val page = SpotifyLibraryParser.parseSavedTracksPage(
             """{"total":0,"next":null,"items":[]}"""
