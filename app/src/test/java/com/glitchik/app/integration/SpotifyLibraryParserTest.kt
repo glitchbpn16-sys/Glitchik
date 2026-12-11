@@ -186,6 +186,42 @@ class SpotifyLibraryParserTest {
     }
 
     @Test
+    fun excludesPodcastEpisodesFromRecentlyPlayedMusicHistory() {
+        val recent = SpotifyLibraryParser.parseRecentlyPlayed(
+            """
+            {
+              "items": [
+                {
+                  "played_at": "2026-12-11T04:20:00.000Z",
+                  "track": {
+                    "id": "track123456789",
+                    "type": "track",
+                    "name": "Real Music Track",
+                    "uri": "spotify:track:track123456789",
+                    "duration_ms": 180000,
+                    "artists": [{"name": "Artist"}],
+                    "album": {"name": "Album"}
+                  }
+                },
+                {
+                  "played_at": "2026-12-11T04:25:00.000Z",
+                  "track": {
+                    "id": "episode123456",
+                    "type": "episode",
+                    "name": "Podcast Episode"
+                  }
+                },
+                {"played_at": "2026-12-11T04:30:00.000Z"}
+              ]
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(1, recent.size)
+        assertEquals("Real Music Track", recent.single().track.title)
+    }
+
+    @Test
     fun marksTracksUnavailableWhenSpotifySetsIsPlayableFalse() {
         val page = SpotifyLibraryParser.parseSavedTracksPage(
             """
