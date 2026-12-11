@@ -518,18 +518,24 @@ private fun SpotifyMobileNavigation(
         modifier = Modifier.fillMaxWidth().background(SpotifyRaised).navigationBarsPadding().padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        SpotifyMobileNavButton("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME) { onPageChange(SpotifyShellPage.HOME) }
-        SpotifyMobileNavButton("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH) { onPageChange(SpotifyShellPage.SEARCH) }
-        SpotifyMobileNavButton("Медиатека", Icons.Filled.LibraryMusic, page !in setOf(SpotifyShellPage.HOME, SpotifyShellPage.SEARCH)) { onPageChange(SpotifyShellPage.LIKED_SONGS) }
-        SpotifyMobileNavButton("Локально", Icons.Filled.LibraryMusic, false, onOpenLocalLibrary)
-        SpotifyMobileNavButton("Источники", Icons.Filled.GraphicEq, false, onOpenOtherSources)
+        SpotifyMobileNavButton("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.HOME) }
+        SpotifyMobileNavButton("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.SEARCH) }
+        SpotifyMobileNavButton("Медиатека", Icons.Filled.LibraryMusic, page !in setOf(SpotifyShellPage.HOME, SpotifyShellPage.SEARCH), Modifier.weight(1f)) { onPageChange(SpotifyShellPage.LIKED_SONGS) }
+        SpotifyMobileNavButton("Локально", Icons.Filled.LibraryMusic, false, Modifier.weight(1f), onOpenLocalLibrary)
+        SpotifyMobileNavButton("Источники", Icons.Filled.GraphicEq, false, Modifier.weight(1f), onOpenOtherSources)
     }
 }
 
 @Composable
-private fun SpotifyMobileNavButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
+private fun SpotifyMobileNavButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Column(
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 5.dp),
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = null, tint = if (selected) SpotifyGreen else SpotifySubtle, modifier = Modifier.size(21.dp))
