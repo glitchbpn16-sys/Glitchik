@@ -418,6 +418,7 @@ private fun SpotifyListeningTimeContent(
     onPlayTrack: (String) -> Unit,
     onOpenSpotifyLink: (String) -> Unit
 ) {
+    val currentLocale = LocalConfiguration.current.locales[0]
     val nowAtEntry = remember { LocalTime.now() }
     val initialTime = remember {
         if (nowAtEntry.hour == 0) LocalTime.MIDNIGHT else nowAtEntry.minusHours(1)
@@ -451,7 +452,7 @@ private fun SpotifyListeningTimeContent(
             ) {
                 Column {
                     Text("СЕГОДНЯ", color = SpotifySubtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(String.format(Locale.getDefault(), "%02d:%02d", selectedHour, selectedMinute), color = SpotifyText, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                    Text(String.format(currentLocale, "%02d:%02d", selectedHour, selectedMinute), color = SpotifyText, fontSize = 36.sp, fontWeight = FontWeight.Bold)
                 }
                 Button(
                     onClick = { showTimePicker = true },
@@ -528,7 +529,7 @@ private fun SpotifyListeningTimeContent(
             result is SpotifyTimeFinderResult.Empty -> SpotifyEmptyLine("Spotify пока не вернул недавних прослушиваний.")
             result is SpotifyTimeFinderResult.TooFarBack -> {
                 val oldest = runCatching {
-                    DateTimeFormatter.ofPattern("H:mm", Locale.getDefault())
+                    DateTimeFormatter.ofPattern("H:mm", currentLocale)
                         .format(Instant.parse(result.oldestPlayedAt).atZone(ZoneId.systemDefault()))
                 }.getOrDefault("неизвестное время")
                 SpotifyEmptyLine("Это время раньше истории, которую отдаёт Spotify. Самое раннее доступное прослушивание: " + oldest + ".")
@@ -553,7 +554,7 @@ private fun SpotifyListeningTimeContent(
                                     Text(play.track.title, color = SpotifyText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(play.track.artists, color = SpotifySubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        DateTimeFormatter.ofPattern("H:mm", Locale.getDefault())
+                                        DateTimeFormatter.ofPattern("H:mm", currentLocale)
                                             .format(runCatching { Instant.parse(play.playedAt).atZone(ZoneId.systemDefault()) }.getOrDefault(Instant.EPOCH.atZone(ZoneId.systemDefault()))),
                                         color = SpotifySubtle.copy(alpha = 0.85f),
                                         fontSize = 10.sp
