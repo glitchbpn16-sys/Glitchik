@@ -880,7 +880,7 @@ private fun SpotifyHomeContent(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SpotifySectionHeading("Недавно слушали", action = "Открыть историю") { onPageChange(SpotifyShellPage.HOME) }
+                    SpotifySectionHeading("Недавно слушали", action = "Найти по времени") { onPageChange(SpotifyShellPage.TIME_FINDER) }
                     recentlyPlayed.take(5).forEachIndexed { index, entry ->
                         SpotifyTrackRow(
                             index = index + 1,
