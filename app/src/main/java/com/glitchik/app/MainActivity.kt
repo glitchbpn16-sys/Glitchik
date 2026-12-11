@@ -615,6 +615,21 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private suspend fun <T> syncSpotifySection(
+        name: String,
+        failures: MutableList<String>,
+        request: suspend () -> T,
+        onSuccess: (T) -> Unit
+    ) {
+        try {
+            onSuccess(request())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failures += "$name: " + (error.message ?: "ошибка синхронизации")
+        }
+    }
+
     private fun refreshSpotifySessionAndLibrary(force: Boolean = false) {
         if (spotifySyncJob?.isActive == true) {
             if (!force) return
@@ -641,48 +656,41 @@ class MainActivity : ComponentActivity() {
                 }
 
                 spotifySyncProgressState.value = "Синхронизация любимых треков…"
-                runCatching {
+                syncSpotifySection("Треки", failures, {
                     spotifyOAuthClient.getSavedTracks { loaded, total ->
                         spotifySyncProgressState.value = "Треки: $loaded из $total"
                     }
-                }.onSuccess { values ->
+                }) { values ->
                     spotifySavedTracksState.value = values
                     providerLibraryStore.saveSpotifyTracks(values)
-                }.onFailure { error ->
-                    failures += "Треки: " + (error.message ?: "ошибка синхронизации")
                 }
 
                 spotifySyncProgressState.value = "Загрузка альбомов…"
-                runCatching {
+                syncSpotifySection("Альбомы", failures, {
                     spotifyOAuthClient.getSavedAlbums { loaded, total ->
                         spotifySyncProgressState.value = "Альбомы: $loaded из $total"
                     }
-                }.onSuccess { values ->
+                }) { values ->
                     spotifySavedAlbumsState.value = values
                     providerLibraryStore.saveSpotifyAlbums(values)
-                }.onFailure { error ->
-                    failures += "Альбомы: " + (error.message ?: "ошибка синхронизации")
                 }
 
                 spotifySyncProgressState.value = "Загрузка плейлистов…"
-                runCatching {
+                syncSpotifySection("Плейлисты", failures, {
                     spotifyOAuthClient.getCurrentUserPlaylists { loaded, total ->
                         spotifySyncProgressState.value = "Плейлисты: $loaded из $total"
                     }
-                }.onSuccess { values ->
+                }) { values ->
                     spotifyUserPlaylistsState.value = values
                     providerLibraryStore.saveSpotifyPlaylists(values)
-                }.onFailure { error ->
-                    failures += "Плейлисты: " + (error.message ?: "ошибка синхронизации")
                 }
 
-                runCatching { spotifyOAuthClient.getRecentlyPlayed() }
-                    .onSuccess { spotifyRecentlyPlayedState.value = it }
-                    .onFailure { error -> failures += "История: " + (error.message ?: "ошибка загрузки") }
-
-                runCatching { spotifyOAuthClient.getPlaybackState() }
-                    .onSuccess { spotifyRemotePlaybackState.value = it }
-                    .onFailure { error -> failures += "Плеер: " + (error.message ?: "ошибка состояния") }
+                syncSpotifySection("История", failures, { spotifyOAuthClient.getRecentlyPlayed() }) {
+                    spotifyRecentlyPlayedState.value = it
+                }
+                syncSpotifySection("Плеер", failures, { spotifyOAuthClient.getPlaybackState() }) {
+                    spotifyRemotePlaybackState.value = it
+                }
                 spotifyLibraryErrorState.value = failures.takeIf { it.isNotEmpty() }?.joinToString("\n")
             } catch (cancelled: CancellationException) {
                 throw cancelled
