@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
@@ -49,6 +50,10 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.VolumeDown
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -63,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,14 +89,20 @@ import com.glitchik.app.integration.SpotifyAccount
 import com.glitchik.app.integration.SpotifyPlaylistTrack
 import com.glitchik.app.integration.SpotifyRemotePlaybackState
 import com.glitchik.app.integration.SpotifyRecentlyPlayedTrack
+import com.glitchik.app.integration.SpotifyTimeFinderResult
 import com.glitchik.app.integration.SpotifySavedAlbum
 import com.glitchik.app.integration.SpotifySavedTrack
 import com.glitchik.app.integration.SpotifyUserPlaylist
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 
 internal enum class SpotifyShellPage {
-    HOME, SEARCH, LIKED_SONGS, ALBUMS, PLAYLISTS, PLAYLIST_DETAIL, ALBUM_DETAIL
+    HOME, SEARCH, TIME_FINDER, LIKED_SONGS, ALBUMS, PLAYLISTS, PLAYLIST_DETAIL, ALBUM_DETAIL
 }
 
 internal data class SpotifyLocalPlaybackUiState(
@@ -155,6 +167,9 @@ internal fun SpotifyShell(
     spotifyPlaybackSelected: Boolean,
     localPlayback: SpotifyLocalPlaybackUiState?,
     recentlyPlayed: List<SpotifyRecentlyPlayedTrack>,
+    timeSearchResult: SpotifyTimeFinderResult?,
+    timeSearchLoading: Boolean,
+    timeSearchError: String?,
     page: SpotifyShellPage,
     searchQuery: String,
     searchResults: List<SpotifyPlaylistTrack>,
@@ -166,6 +181,8 @@ internal fun SpotifyShell(
     onPageChange: (SpotifyShellPage) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onFindPlaysAtTime: (Int, Int) -> Unit,
+    onOpenSpotifyLink: (String) -> Unit,
     onConnect: () -> Unit,
     onRefresh: () -> Unit,
     onSelectPlaylist: (SpotifyUserPlaylist) -> Unit,
@@ -269,6 +286,17 @@ internal fun SpotifyShell(
                             onQueryChange = onSearchQueryChange,
                             onSearch = onSearch,
                             onPlayTrack = onPlayTrack
+                        )
+                        SpotifyShellPage.TIME_FINDER -> SpotifyListeningTimeContent(
+                            modifier = Modifier.weight(1f),
+                            isConnected = isConnected,
+                            result = timeSearchResult,
+                            loading = timeSearchLoading,
+                            errorMessage = timeSearchError,
+                            onConnect = onConnect,
+                            onFindPlaysAtTime = onFindPlaysAtTime,
+                            onPlayTrack = onPlayTrack,
+                            onOpenSpotifyLink = onOpenSpotifyLink
                         )
                         SpotifyShellPage.LIKED_SONGS -> SpotifyTrackLibraryContent(
                             modifier = Modifier.weight(1f),
@@ -377,6 +405,190 @@ internal fun SpotifyShell(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpotifyListeningTimeContent(
+    modifier: Modifier,
+    isConnected: Boolean,
+    result: SpotifyTimeFinderResult?,
+    loading: Boolean,
+    errorMessage: String?,
+    onConnect: () -> Unit,
+    onFindPlaysAtTime: (Int, Int) -> Unit,
+    onPlayTrack: (String) -> Unit,
+    onOpenSpotifyLink: (String) -> Unit
+) {
+    val nowAtEntry = remember { LocalTime.now() }
+    val initialTime = remember {
+        if (nowAtEntry.hour == 0) LocalTime.MIDNIGHT else nowAtEntry.minusHours(1)
+    }
+    var selectedHour by remember { mutableIntStateOf(initialTime.hour) }
+    var selectedMinute by remember { mutableIntStateOf(initialTime.minute) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+    val pickerState = rememberTimePickerState(
+        initialHour = selectedHour,
+        initialMinute = selectedMinute,
+        is24Hour = true
+    )
+
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("ЧТО ЭТО БЫЛА ЗА ПЕСНЯ?", color = SpotifyGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("Найти по времени", color = SpotifyText, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("Вспомни, когда она играла. Мы найдём ближайшие прослушивания.", color = SpotifySubtle, fontSize = 12.sp)
+            }
+            Icon(Icons.Filled.AccessTime, contentDescription = null, tint = SpotifyGreen, modifier = Modifier.size(32.dp))
+        }
+
+        Spacer(Modifier.height(22.dp))
+        Surface(color = SpotifyRaised, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("СЕГОДНЯ", color = SpotifySubtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(String.format(Locale.getDefault(), "%02d:%02d", selectedHour, selectedMinute), color = SpotifyText, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = { showTimePicker = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = SpotifyHover, contentColor = SpotifyText),
+                    shape = CircleShape
+                ) {
+                    Icon(Icons.Filled.AccessTime, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Выбрать время")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                val zone = ZoneId.systemDefault()
+                val target = LocalDate.now(zone).atTime(selectedHour, selectedMinute).atZone(zone).toInstant()
+                if (target.isAfter(Instant.now())) {
+                    validationError = "Выбери время, которое уже прошло."
+                } else {
+                    validationError = null
+                    onFindPlaysAtTime(selectedHour, selectedMinute)
+                }
+            },
+            enabled = isConnected && !loading,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
+            shape = CircleShape
+        ) {
+            if (loading) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+                Spacer(Modifier.width(9.dp))
+            } else {
+                Icon(Icons.Filled.Search, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(if (loading) "Ищем в истории…" else "Найти трек")
+        }
+
+        validationError?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        errorMessage?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+
+        Spacer(Modifier.height(22.dp))
+        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("БЛИЖАЙШИЕ ПРОСЛУШИВАНИЯ", color = SpotifySubtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Spacer(Modifier.weight(1f))
+            Text("до 5 треков", color = SpotifySubtle.copy(alpha = 0.72f), fontSize = 10.sp)
+        }
+
+        when {
+            !isConnected -> {
+                SpotifyEmptyLine("Подключи Spotify, чтобы искать по истории прослушиваний.")
+                Button(onClick = onConnect, colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black)) {
+                    Text("Подключить Spotify")
+                }
+            }
+            loading -> CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(24.dp), color = SpotifyGreen)
+            errorMessage != null -> SpotifyEmptyLine("Не удалось получить историю. Исправь подключение и повтори поиск.")
+            result == null -> SpotifyEmptyLine("Выбери примерное время и нажми «Найти трек».")
+            result is SpotifyTimeFinderResult.Empty -> SpotifyEmptyLine("Spotify пока не вернул недавних прослушиваний.")
+            result is SpotifyTimeFinderResult.TooFarBack -> {
+                val oldest = runCatching {
+                    DateTimeFormatter.ofPattern("H:mm", Locale.getDefault())
+                        .format(Instant.parse(result.oldestPlayedAt).atZone(ZoneId.systemDefault()))
+                }.getOrDefault("неизвестное время")
+                SpotifyEmptyLine("Это время раньше истории, которую отдаёт Spotify. Самое раннее доступное прослушивание: " + oldest + ".")
+            }
+            result is SpotifyTimeFinderResult.Found -> {
+                if (result.plays.isEmpty()) {
+                    SpotifyEmptyLine("Подходящие прослушивания не найдены.")
+                } else {
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(result.plays, key = { index, play -> play.track.spotifyUri + play.playedAt + index }) { _, play ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SpotifyRaised)
+                                    .clickable { onPlayTrack(play.track.spotifyUri) }
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SpotifyArtwork(play.track.artworkUrl, 56.dp, "Обложка " + play.track.title)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(play.track.title, color = SpotifyText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(play.track.artists, color = SpotifySubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        DateTimeFormatter.ofPattern("H:mm", Locale.getDefault())
+                                            .format(runCatching { Instant.parse(play.playedAt).atZone(ZoneId.systemDefault()) }.getOrDefault(Instant.EPOCH.atZone(ZoneId.systemDefault()))),
+                                        color = SpotifySubtle.copy(alpha = 0.85f),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                play.track.spotifyUrl?.let { url ->
+                                    TextButton(onClick = { onOpenSpotifyLink(url) }) {
+                                        Text("Spotify", color = SpotifyGreen, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "История загружается заново при каждом поиске и не сохраняется в медиатеку Glitchik. Подкасты в recently played не входят; Spotify отдаёт не более 50 последних прослушиваний.",
+            color = SpotifySubtle.copy(alpha = 0.72f),
+            fontSize = 10.sp,
+            lineHeight = 14.sp
+        )
+    }
+
+    if (showTimePicker) {
+        TimePickerDialog(
+            title = { Text("Во сколько звучала песня?") },
+            onDismissRequest = { showTimePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedHour = pickerState.hour
+                    selectedMinute = pickerState.minute
+                    validationError = null
+                    showTimePicker = false
+                }) { Text("Готово", color = SpotifyGreen) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Отмена", color = SpotifySubtle) }
+            },
+            modeToggleButton = {}
+        ) {
+            TimePicker(state = pickerState)
+        }
+    }
+}
+
 @Composable
 private fun SpotifySidebar(
     modifier: Modifier,
@@ -401,6 +613,7 @@ private fun SpotifySidebar(
         Spacer(Modifier.height(18.dp))
         SpotifyNavItem("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME) { onPageChange(SpotifyShellPage.HOME) }
         SpotifyNavItem("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH) { onPageChange(SpotifyShellPage.SEARCH) }
+        SpotifyNavItem("Найти по времени", Icons.Filled.AccessTime, page == SpotifyShellPage.TIME_FINDER) { onPageChange(SpotifyShellPage.TIME_FINDER) }
         SpotifyNavItem(
             "Медиатека",
             Icons.Filled.LibraryMusic,
@@ -534,6 +747,7 @@ private fun SpotifyMobileNavigation(
     ) {
         SpotifyMobileNavButton("Главная", Icons.Filled.Home, page == SpotifyShellPage.HOME, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.HOME) }
         SpotifyMobileNavButton("Поиск", Icons.Filled.Search, page == SpotifyShellPage.SEARCH, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.SEARCH) }
+        SpotifyMobileNavButton("Время", Icons.Filled.AccessTime, page == SpotifyShellPage.TIME_FINDER, Modifier.weight(1f)) { onPageChange(SpotifyShellPage.TIME_FINDER) }
         SpotifyMobileNavButton("Медиатека", Icons.Filled.LibraryMusic, page !in setOf(SpotifyShellPage.HOME, SpotifyShellPage.SEARCH), Modifier.weight(1f)) { onPageChange(SpotifyShellPage.LIKED_SONGS) }
         SpotifyMobileNavButton("Локально", Icons.Filled.LibraryMusic, false, Modifier.weight(1f), onOpenLocalLibrary)
         SpotifyMobileNavButton("Источники", Icons.Filled.GraphicEq, false, Modifier.weight(1f), onOpenOtherSources)
@@ -1436,7 +1650,7 @@ private fun SpotifyArtwork(url: String?, modifier: Modifier, aspect: Float, desc
                 it.startsWith("android.resource://")
         } == true
         if (supportedArtworkUri) {
-            AsyncImage(model = url, contentDescription = description, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = url, contentDescription = description, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         } else {
             Icon(Icons.Filled.MusicNote, contentDescription = null, tint = SpotifySubtle.copy(alpha = 0.45f), modifier = Modifier.size(24.dp))
         }
