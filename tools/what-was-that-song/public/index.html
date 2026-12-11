@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <title>What Was That Song?</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="wordmark" href="/">What Was That Song<span>?</span></a>
+      <button id="logoutButton" class="quiet-button hidden" type="button">Log out</button>
+    </header>
+
+    <section id="loginView" class="intro" hidden>
+      <p class="eyebrow">A small listening-history finder</p>
+      <h1>What was that song?</h1>
+      <p class="intro-copy">Pick roughly when you heard it. We’ll look through your latest Spotify plays and show the closest matches.</p>
+      <a class="spotify-button" href="/login">Log in with Spotify</a>
+      <p class="privacy-note">Your listening history is fetched only when you search. This app does not save it.</p>
+    </section>
+
+    <section id="finderView" class="finder" hidden>
+      <div class="finder-heading">
+        <p class="eyebrow">Your recent listening</p>
+        <h1>When did you hear it?</h1>
+        <p class="intro-copy">Choose a time from today. We’ll find up to five plays nearest to it.</p>
+      </div>
+      <form id="searchForm" class="time-form">
+        <label for="timePicker">Around what time?</label>
+        <div class="time-controls">
+          <input id="timePicker" name="time" type="time" step="60" required>
+          <button id="findButton" class="primary-button" type="submit">Find it</button>
+        </div>
+      </form>
+      <p id="statusMessage" class="status-message" role="status" aria-live="polite"></p>
+      <section id="results" class="results" aria-label="Closest recent plays"></section>
+      <footer class="attribution">
+        <span class="attribution-label">Listening history provided by</span>
+        <a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" aria-label="Open Spotify">
+          <img src="https://developer.spotify.com/images/guidelines/design/logo.svg" alt="Spotify" width="108" height="34">
+        </a>
+      </footer>
+      <p class="footnote">Spotify’s recently played endpoint does not include podcast episodes. Spotify shares only a limited window of recent plays (up to 50 tracks).</p>
+    </section>
+    <p id="globalError" class="global-error" role="alert" hidden></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+name: What Was That Song
+on:
+  pull_request:
+    paths:
+      - "tools/what-was-that-song/**"
+      - ".github/workflows/what-was-that-song.yml"
+  push:
+    branches:
+      - "feature/what-was-that-song"
+    paths:
+      - "tools/what-was-that-song/**"
+      - ".github/workflows/what-was-that-song.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/what-was-that-song
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: npm install
+      - name: Run unit tests
+        run: npm test
+      - name: Check JavaScript syntax
+        run: npm run check
