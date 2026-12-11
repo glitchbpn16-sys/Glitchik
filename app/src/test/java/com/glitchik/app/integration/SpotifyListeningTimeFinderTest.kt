@@ -22,7 +22,7 @@ class SpotifyListeningTimeFinderTest {
 
     @Test
     fun returnsEmptyWhenSpotifyHasNoRecentlyPlayedTracks() {
-        assertTrue(SpotifyListeningTimeFinder.findClosest(emptyList(), 1_797_000_000_000L) is SpotifyTimeFinderResult.Empty)
+        assertTrue(SpotifyListeningTimeFinder.findClosest(emptyList(), java.time.Instant.parse("2026-12-11T11:00:00Z").toEpochMilli()) is SpotifyTimeFinderResult.Empty)
     }
 
     @Test
