@@ -638,7 +638,7 @@ private fun SpotifyTrackLibraryContent(
     onPlayTrack: (String) -> Unit,
     onPlayAll: () -> Unit
 ) {
-    Column(modifier.fillMaxSize().padding(horizontal = if (wide) 28.dp else 16.dp, vertical = 12.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = if (widthDp >= 840) 28.dp else 16.dp, vertical = 12.dp)) {
         Text(title, color = SpotifyText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text(subtitle, color = SpotifySubtle, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -745,9 +745,9 @@ private fun SpotifyCollectionDetail(
             Text("Назад", color = SpotifySubtle, fontSize = 12.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(vertical = 14.dp)) {
-            SpotifyArtwork(artworkUrl, if (wide) 150.dp else 104.dp, "Обложка коллекции")
+            SpotifyArtwork(artworkUrl, if (widthDp >= 840) 150.dp else 104.dp, "Обложка коллекции")
             Column(Modifier.weight(1f)) {
-                Text(title, color = SpotifyText, fontSize = if (wide) 26.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, color = SpotifyText, fontSize = if (widthDp >= 840) 26.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, color = SpotifySubtle, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(tracks.size.toString() + " треков", color = SpotifySubtle, fontSize = 11.sp)
                 Button(onClick = onPlayAll, enabled = tracks.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black), shape = CircleShape) {
