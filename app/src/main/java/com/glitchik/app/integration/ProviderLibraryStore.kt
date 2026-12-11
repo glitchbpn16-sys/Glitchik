@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets
 class ProviderLibraryStore(context: Context) {
     private val appContext = context.applicationContext
     private val spotifyFile = AtomicFile(File(appContext.filesDir, "spotify-library-v1.json"))
+    private val spotifyAlbumsFile = AtomicFile(File(appContext.filesDir, "spotify-albums-v1.json"))
+    private val spotifyPlaylistsFile = AtomicFile(File(appContext.filesDir, "spotify-playlists-v1.json"))
     private val soundCloudFile = AtomicFile(File(appContext.filesDir, "soundcloud-library-v1.json"))
 
     @Synchronized
@@ -29,7 +31,9 @@ class ProviderLibraryStore(context: Context) {
             album = item.optString("album"),
             spotifyUrl = item.optString("spotifyUrl"),
             addedAt = item.optString("addedAt").takeIf(String::isNotBlank),
-            artworkUrl = item.optString("artworkUrl").takeIf { it.startsWith("https://") }
+            artworkUrl = item.optString("artworkUrl").takeIf { it.startsWith("https://") },
+            durationMs = item.optLong("durationMs").coerceAtLeast(0L),
+            spotifyUri = item.optString("spotifyUri").takeIf { it.startsWith("spotify:track:") } ?: "spotify:track:$id"
         )
     }
 
@@ -44,12 +48,82 @@ class ProviderLibraryStore(context: Context) {
                 .put("spotifyUrl", track.spotifyUrl)
                 .put("addedAt", track.addedAt)
                 .put("artworkUrl", track.artworkUrl)
+                .put("durationMs", track.durationMs)
+                .put("spotifyUri", track.spotifyUri)
         })
     }
 
     @Synchronized
     fun clearSpotifyTracks() {
         spotifyFile.delete()
+    }
+
+    @Synchronized
+    fun loadSpotifyAlbums(): List<SpotifySavedAlbum> = readArray(spotifyAlbumsFile) { item ->
+        val id = item.optString("id")
+        val name = item.optString("name")
+        if (id.isBlank() || name.isBlank()) return@readArray null
+        SpotifySavedAlbum(
+            id = id,
+            name = name,
+            artists = item.optString("artists"),
+            albumType = item.optString("albumType"),
+            releaseDate = item.optString("releaseDate"),
+            totalTracks = item.optInt("totalTracks").coerceAtLeast(0),
+            addedAt = item.optString("addedAt").takeIf(String::isNotBlank),
+            artworkUrl = item.optString("artworkUrl").takeIf { it.startsWith("https://") },
+            spotifyUrl = item.optString("spotifyUrl").takeIf { it.startsWith("https://open.spotify.com/") }
+        )
+    }
+
+    @Synchronized
+    fun saveSpotifyAlbums(albums: List<SpotifySavedAlbum>) {
+        writeArray(spotifyAlbumsFile, albums.map { album ->
+            JSONObject()
+                .put("id", album.id)
+                .put("name", album.name)
+                .put("artists", album.artists)
+                .put("albumType", album.albumType)
+                .put("releaseDate", album.releaseDate)
+                .put("totalTracks", album.totalTracks)
+                .put("addedAt", album.addedAt)
+                .put("artworkUrl", album.artworkUrl)
+                .put("spotifyUrl", album.spotifyUrl)
+        })
+    }
+
+    @Synchronized
+    fun loadSpotifyPlaylists(): List<SpotifyUserPlaylist> = readArray(spotifyPlaylistsFile) { item ->
+        val id = item.optString("id")
+        val name = item.optString("name")
+        if (id.isBlank() || name.isBlank()) return@readArray null
+        SpotifyUserPlaylist(
+            id = id,
+            name = name,
+            description = item.optString("description").takeIf(String::isNotBlank),
+            ownerName = item.optString("ownerName").takeIf(String::isNotBlank),
+            trackCount = item.optInt("trackCount").coerceAtLeast(0),
+            isCollaborative = item.optBoolean("isCollaborative"),
+            isPublic = if (item.has("isPublic") && !item.isNull("isPublic")) item.optBoolean("isPublic") else null,
+            artworkUrl = item.optString("artworkUrl").takeIf { it.startsWith("https://") },
+            spotifyUrl = item.optString("spotifyUrl").takeIf { it.startsWith("https://open.spotify.com/") }
+        )
+    }
+
+    @Synchronized
+    fun saveSpotifyPlaylists(playlists: List<SpotifyUserPlaylist>) {
+        writeArray(spotifyPlaylistsFile, playlists.map { playlist ->
+            JSONObject()
+                .put("id", playlist.id)
+                .put("name", playlist.name)
+                .put("description", playlist.description)
+                .put("ownerName", playlist.ownerName)
+                .put("trackCount", playlist.trackCount)
+                .put("isCollaborative", playlist.isCollaborative)
+                .put("isPublic", playlist.isPublic)
+                .put("artworkUrl", playlist.artworkUrl)
+                .put("spotifyUrl", playlist.spotifyUrl)
+        })
     }
 
     @Synchronized
