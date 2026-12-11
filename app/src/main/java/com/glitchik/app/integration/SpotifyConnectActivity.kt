@@ -505,8 +505,9 @@ class SpotifyConnectActivity : ComponentActivity() {
             return
         }
         if (code.isBlank() || state.isBlank()) {
-            oauthClient.cancelPendingAuthorization()
-            status = "Spotify вернул неполный ответ авторизации. Повтори вход."
+            // A malformed callback has not proven ownership of the pending PKCE session.
+            // Keep it intact; the next valid callback must still pass state verification.
+            status = "Spotify вернул неполный ответ авторизации. Ожидающая PKCE-сессия сохранена; повтори вход."
             busy = false
             return
         }
