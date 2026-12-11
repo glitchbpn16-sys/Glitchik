@@ -1151,5 +1151,5 @@ private fun SpotifySavedTrack.toSpotifyPlaylistTrack() = SpotifyPlaylistTrack(
     artworkUrl = artworkUrl,
     spotifyUri = spotifyUri,
     spotifyUrl = spotifyUrl,
-    isPlayable = spotifyUri.startsWith("spotify:track:")
+    isPlayable = isPlayable
 )
