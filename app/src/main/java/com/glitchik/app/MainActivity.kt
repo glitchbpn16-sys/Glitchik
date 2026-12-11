@@ -1103,7 +1103,7 @@ class MainActivity : ComponentActivity() {
         controllerState.value?.pause()
         onlineScope.launch {
             runCatching {
-                spotifyOAuthClient.playTrack("spotify:track:$trackId")
+                spotifyOAuthClient.playTrack("spotify:track:$trackId", spotifyRemotePlaybackState.value?.device?.id)
             }.onSuccess {
                 Toast.makeText(
                     this@MainActivity,
