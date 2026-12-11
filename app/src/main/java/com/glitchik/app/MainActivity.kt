@@ -713,7 +713,11 @@ class MainActivity : ComponentActivity() {
             while (true) {
                 if (spotifyAccountState.value != null) {
                     try {
-                        spotifyRemotePlaybackState.value = spotifyOAuthClient.getPlaybackState()
+                        val remoteState = spotifyOAuthClient.getPlaybackState()
+                        spotifyRemotePlaybackState.value = remoteState
+                        if (remoteState?.isPlaying == true && controllerState.value?.isPlaying != true) {
+                            spotifyPlaybackSelectedState.value = true
+                        }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -780,20 +784,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun playSpotifyRemoteTrack(uri: String) {
+        spotifyPlaybackSelectedState.value = true
         controllerState.value?.pause()
         withSpotifyCommand { spotifyOAuthClient.playTrack(uri, spotifyRemotePlaybackState.value?.device?.id) }
     }
 
     private fun playSpotifyRemoteContext(contextUri: String, offsetUri: String?) {
+        spotifyPlaybackSelectedState.value = true
         controllerState.value?.pause()
         withSpotifyCommand { spotifyOAuthClient.playContext(contextUri, offsetUri, spotifyRemotePlaybackState.value?.device?.id) }
     }
     private fun playSpotifyRemoteTracks(trackUris: List<String>) {
+        spotifyPlaybackSelectedState.value = true
         controllerState.value?.pause()
         withSpotifyCommand { spotifyOAuthClient.playTracks(trackUris, spotifyRemotePlaybackState.value?.device?.id) }
     }
 
     private fun toggleSpotifyPlayback() {
+        spotifyPlaybackSelectedState.value = true
         val wasPlaying = spotifyRemotePlaybackState.value?.isPlaying == true
         withSpotifyCommand {
             if (wasPlaying) spotifyOAuthClient.pausePlayback() else spotifyOAuthClient.resumePlayback()
@@ -1091,6 +1099,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun playSpotifyTrack(trackId: String) {
+        spotifyPlaybackSelectedState.value = true
         controllerState.value?.pause()
         onlineScope.launch {
             runCatching {
@@ -1529,6 +1538,7 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
     }
 
     private fun playLibraryItem(index: Int) {
+        spotifyPlaybackSelectedState.value = false
         val controller = controllerState.value ?: return
         val tracks = libraryState.value
         if (index !in tracks.indices) return
@@ -1621,6 +1631,7 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
     }
 
     private fun playSavedPlaylist(id: String) {
+        spotifyPlaybackSelectedState.value = false
         val playlist = playlistsState.value.firstOrNull { it.id == id } ?: return
         val tracks = playlist.tracks.mapNotNull { stored ->
             runCatching {
@@ -1720,6 +1731,7 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
     }
 
     private fun playHistoryItem(item: PlayedTrack) {
+        spotifyPlaybackSelectedState.value = false
         val controller = controllerState.value ?: return
         val track = TrackEntry(
             uri = Uri.parse(item.uri),
@@ -1735,6 +1747,7 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
     }
 
     private fun playQueueItem(index: Int) {
+        spotifyPlaybackSelectedState.value = false
         val controller = controllerState.value ?: return
         if (index in 0 until controller.mediaItemCount) {
             controller.seekToDefaultPosition(index)
