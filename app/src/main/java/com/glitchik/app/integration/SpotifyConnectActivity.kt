@@ -155,7 +155,11 @@ class SpotifyConnectActivity : ComponentActivity() {
                             Button(
                                 onClick = { connectSpotify() },
                                 enabled = !busy,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF1DB954),
+                                    contentColor = Color.Black
+                                )
                             ) {
                                 Text("Войти через Spotify")
                             }
@@ -186,12 +190,15 @@ class SpotifyConnectActivity : ComponentActivity() {
                                     )
                                     Spacer(Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(
+                                        OutlinedButton(
                                             onClick = { syncSavedTracks() },
                                             enabled = !busy,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                            )
                                         ) {
-                                            Text("Загрузить Liked Songs")
+                                            Text("Синхронизировать")
                                         }
                                         OutlinedButton(
                                             onClick = {
