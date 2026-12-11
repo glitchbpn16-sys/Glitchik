@@ -13,9 +13,12 @@ class SpotifyAuthorizationConfigurationTest {
             "user-library-read",
             "playlist-read-private",
             "playlist-read-collaborative",
+            "playlist-modify-private",
+            "playlist-modify-public",
             "user-read-playback-state",
             "user-modify-playback-state",
-            "user-read-recently-played"
+            "user-read-recently-played",
+            "user-top-read"
         )
         val scopes = SPOTIFY_REQUESTED_SCOPES.split(Regex("\\s+")).toSet()
         assertEquals(expected, scopes)
