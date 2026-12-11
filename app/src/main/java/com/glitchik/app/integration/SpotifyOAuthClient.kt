@@ -764,21 +764,32 @@ class SpotifyOAuthClient(
         )
     }
 
-    private fun refresh(previous: SpotifyToken): SpotifyToken {
-        if (previous.refreshToken.isBlank()) {
+    private fun refresh(previous: SpotifyToken): SpotifyToken = synchronized(TOKEN_REFRESH_LOCK) {
+        // Several API calls can receive 401 at the same time. Reuse a token
+        // another request has already refreshed instead of rotating twice.
+        val latest = tokenStore.load() ?: previous
+        if (
+            latest.accessToken != previous.accessToken &&
+            latest.expiresAtEpochSeconds > nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS
+        ) {
+            return@synchronized latest
+        }
+        if (latest.refreshToken.isBlank()) {
             throw IllegalStateException("В сохранённой сессии Spotify отсутствует refresh token. Данные не удалены; подключи аккаунт заново.")
         }
-        val refreshed = requestToken(
+        val response = requestToken(
             mapOf(
                 "grant_type" to "refresh_token",
-                "refresh_token" to previous.refreshToken,
+                "refresh_token" to latest.refreshToken,
                 "client_id" to CLIENT_ID
             )
         )
-        return refreshed.copy(
-            refreshToken = refreshed.refreshToken.ifBlank { previous.refreshToken },
-            scope = refreshed.scope.ifBlank { previous.scope }
+        val refreshed = response.copy(
+            refreshToken = response.refreshToken.ifBlank { latest.refreshToken },
+            scope = response.scope.ifBlank { latest.scope }
         )
+        tokenStore.save(refreshed)
+        refreshed
     }
 
     private fun fetchAccount(accessToken: String): SpotifyAccount {
@@ -834,6 +845,7 @@ class SpotifyOAuthClient(
         private const val MAX_RATE_LIMIT_RETRIES = 3
         private const val DEFAULT_RETRY_AFTER_SECONDS = 2L
         private const val MAX_RETRY_AFTER_SECONDS = 30L
+        private val TOKEN_REFRESH_LOCK = Any()
 
     }
 }
