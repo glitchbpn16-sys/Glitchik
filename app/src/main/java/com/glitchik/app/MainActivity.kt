@@ -160,6 +160,7 @@ import com.glitchik.app.ui.FloatingPlaybackPanel
 import com.glitchik.app.ui.SpotifyNowPlayingScreen
 import com.glitchik.app.ui.SpotifyShell
 import com.glitchik.app.ui.SpotifyShellPage
+import com.glitchik.app.ui.SpotifyLocalPlaybackUiState
 import com.glitchik.app.ui.design.MetrolistCardItem
 import com.glitchik.app.ui.design.MetrolistCardsGroup
 import com.glitchik.app.ui.design.MetrolistFloatingTopAppBar
@@ -395,6 +396,7 @@ class MainActivity : ComponentActivity() {
     private val spotifySavedAlbumsState = mutableStateOf<List<com.glitchik.app.integration.SpotifySavedAlbum>>(emptyList())
     private val spotifyUserPlaylistsState = mutableStateOf<List<com.glitchik.app.integration.SpotifyUserPlaylist>>(emptyList())
     private val spotifyRemotePlaybackState = mutableStateOf<com.glitchik.app.integration.SpotifyRemotePlaybackState?>(null)
+    private val spotifyPlaybackSelectedState = mutableStateOf(false)
     private val spotifyRecentlyPlayedState = mutableStateOf<List<com.glitchik.app.integration.SpotifyRecentlyPlayedTrack>>(emptyList())
     private val spotifyPlaylistTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifyPlaylistTrack>>(emptyList())
     private val spotifyAlbumTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifyPlaylistTrack>>(emptyList())
@@ -524,6 +526,7 @@ class MainActivity : ComponentActivity() {
                 spotifySavedAlbums = spotifySavedAlbumsState.value,
                 spotifyUserPlaylists = spotifyUserPlaylistsState.value,
                 spotifyRemotePlayback = spotifyRemotePlaybackState.value,
+                spotifyPlaybackSelected = spotifyPlaybackSelectedState.value,
                 spotifyRecentlyPlayed = spotifyRecentlyPlayedState.value,
                 spotifyPlaylistTracks = spotifyPlaylistTracksState.value,
                 spotifyAlbumTracks = spotifyAlbumTracksState.value,
@@ -575,6 +578,7 @@ class MainActivity : ComponentActivity() {
                 onEqualizerEnabledChange = ::setEqualizerEnabled,
                 onEqualizerBandLevelChange = ::setEqualizerBandLevel,
                 onRecordPlayback = ::recordPlaybackHistory,
+                onLocalPlaybackSelected = { spotifyPlaybackSelectedState.value = false },
                 onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
@@ -1766,6 +1770,7 @@ private fun GlitchikApp(
     spotifySavedAlbums: List<com.glitchik.app.integration.SpotifySavedAlbum>,
     spotifyUserPlaylists: List<com.glitchik.app.integration.SpotifyUserPlaylist>,
     spotifyRemotePlayback: com.glitchik.app.integration.SpotifyRemotePlaybackState?,
+    spotifyPlaybackSelected: Boolean,
     spotifyRecentlyPlayed: List<com.glitchik.app.integration.SpotifyRecentlyPlayedTrack>,
     spotifyPlaylistTracks: List<com.glitchik.app.integration.SpotifyPlaylistTrack>,
     spotifyAlbumTracks: List<com.glitchik.app.integration.SpotifyPlaylistTrack>,
@@ -1815,6 +1820,7 @@ private fun GlitchikApp(
     onPlayHistoryItem: (PlayedTrack) -> Unit,
     onClearHistory: () -> Unit,
     onRecordPlayback: (Player) -> Unit,
+    onLocalPlaybackSelected: () -> Unit,
     onEqualizerEnabledChange: (Boolean) -> Unit,
     onEqualizerBandLevelChange: (Int, Int) -> Unit,
     onScanLibrary: () -> Unit,
@@ -1898,6 +1904,14 @@ private fun GlitchikApp(
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPosition by remember { mutableFloatStateOf(0f) }
     val hasTrack = (player?.mediaItemCount ?: 0) > 0
+    val localPlaybackUi = if (hasTrack) SpotifyLocalPlaybackUiState(
+        title = trackTitle,
+        artist = trackArtist,
+        artworkUrl = artworkUri?.toString(),
+        isPlaying = isPlaying,
+        positionMs = positionMs.toLong().coerceAtLeast(0L),
+        durationMs = durationMs.toLong().coerceAtLeast(0L)
+    ) else null
     val libraryCurrentIndex = library.indexOfFirst { it.uri == player?.currentMediaItem?.localConfiguration?.uri }
 
     fun syncPlayerDetails() {
@@ -1917,7 +1931,7 @@ private fun GlitchikApp(
         repeatMode = activePlayer.repeatMode
     }
 
-    DisposableEffect(player, queue) {
+    DisposableEffect(player, queue, onLocalPlaybackSelected) {
         val activePlayer = player
         if (activePlayer == null) {
             onDispose { }
@@ -1925,11 +1939,17 @@ private fun GlitchikApp(
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
-                    if (playing) onRecordPlayback(activePlayer)
+                    if (playing) {
+                        onLocalPlaybackSelected()
+                        onRecordPlayback(activePlayer)
+                    }
                 }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     syncPlayerDetails()
-                    if (activePlayer.isPlaying) onRecordPlayback(activePlayer)
+                    if (activePlayer.isPlaying) {
+                        onLocalPlaybackSelected()
+                        onRecordPlayback(activePlayer)
+                    }
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
@@ -1985,6 +2005,8 @@ private fun GlitchikApp(
                 selectedPlaylist = spotifySelectedPlaylist,
                 selectedAlbum = spotifySelectedAlbum,
                 remotePlayback = spotifyRemotePlayback,
+                spotifyPlaybackSelected = spotifyPlaybackSelected,
+                localPlayback = localPlaybackUi,
                 recentlyPlayed = spotifyRecentlyPlayed,
                 page = spotifyShellPage,
                 searchQuery = searchQuery,
@@ -2011,6 +2033,10 @@ private fun GlitchikApp(
                 onVolume = onSpotifyVolume,
                 onShuffle = onSpotifyShuffle,
                 onRepeat = onSpotifyRepeat,
+                onLocalTogglePlay = { if (isPlaying) player?.pause() else player?.play() },
+                onLocalPrevious = { player?.seekToPreviousMediaItem() },
+                onLocalNext = { player?.seekToNextMediaItem() },
+                onLocalSeek = { position -> player?.seekTo(position) },
                 onOpenLocalLibrary = { showLegacyScreens = true; selectedTab = AppTab.LIBRARY },
                 onOpenOtherSources = { showLegacyScreens = true; selectedTab = AppTab.SEARCH },
                 onOpenQueue = { showLegacyScreens = true; selectedTab = AppTab.QUEUE },
