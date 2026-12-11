@@ -564,8 +564,21 @@ class MainActivity : ComponentActivity() {
         connectController()
         if (hasAudioPermission()) scanLocalAudio()
     }
+    override fun onResume() {
+        super.onResume()
+        refreshSpotifySessionAndLibrary()
+        startSpotifyPlaybackPolling()
+    }
+
+    override fun onPause() {
+        spotifyPlaybackPollingJob?.cancel()
+        spotifyPlaybackPollingJob = null
+        super.onPause()
+    }
 
     override fun onDestroy() {
+        spotifySyncJob?.cancel()
+        spotifyPlaybackPollingJob?.cancel()
         libraryScanThread?.interrupt()
         libraryScanThread = null
         onlineScope.cancel()
