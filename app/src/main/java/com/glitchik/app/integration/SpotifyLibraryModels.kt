@@ -12,7 +12,8 @@ data class SpotifySavedTrack(
     val addedAt: String?,
     val artworkUrl: String? = null,
     val durationMs: Long = 0L,
-    val spotifyUri: String = "spotify:track:$id"
+    val spotifyUri: String = "spotify:track:$id",
+    val isPlayable: Boolean = true
 )
 
 data class SpotifySavedAlbum(
@@ -102,7 +103,8 @@ internal object SpotifyLibraryParser {
                         addedAt = wrapper.optNonBlankString("added_at"),
                         artworkUrl = item.artworkUrl,
                         durationMs = item.durationMs,
-                        spotifyUri = item.spotifyUri
+                        spotifyUri = item.spotifyUri,
+                        isPlayable = item.isPlayable
                     )
                 )
             }
@@ -187,7 +189,7 @@ internal object SpotifyLibraryParser {
                         artworkUrl = track.artworkUrl,
                         spotifyUri = uri,
                         spotifyUrl = track.spotifyUrl,
-                        isPlayable = uri.startsWith("spotify:track:")
+                        isPlayable = track.isPlayable
                     )
                 )
             }
@@ -233,7 +235,7 @@ internal object SpotifyLibraryParser {
                         artworkUrl = track.artworkUrl,
                         spotifyUri = track.spotifyUri,
                         spotifyUrl = track.spotifyUrl,
-                        isPlayable = track.spotifyUri.startsWith("spotify:track:")
+                        isPlayable = track.isPlayable
                     )
                 )
             }
@@ -334,7 +336,7 @@ internal object SpotifyLibraryParser {
             artworkUrl = albumJson?.firstImageUrl() ?: fallbackArtwork,
             spotifyUri = uri,
             spotifyUrl = item.spotifyExternalUrl(),
-            isPlayable = uri.startsWith("spotify:track:")
+            isPlayable = item.optBoolean("is_playable", true) && uri.startsWith("spotify:track:")
         )
     }
 
