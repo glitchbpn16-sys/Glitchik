@@ -413,8 +413,8 @@ class SpotifyOAuthClient(
 
     /**
      * Loads the current user's saved tracks through the official Spotify Web API.
-     * Results stay in memory at the UI layer; they are not written to a local
-     * catalogue or retained across app launches.
+     * Results are parsed from the real API and may be persisted as metadata
+     * by ProviderLibraryStore; audio bytes are never stored.
      */
     suspend fun getRecentlyPlayed(limit: Int = 50): List<SpotifyRecentlyPlayedTrack> = withContext(Dispatchers.IO) {
         require(limit in 1..50) { "Лимит истории Spotify должен быть от 1 до 50." }
@@ -540,8 +540,7 @@ class SpotifyOAuthClient(
                 endpoint,
                 mapOf(
                     "limit" to pageSize.toString(),
-                    "offset" to offset.toString(),
-                    "market" to "from_token"
+                    "offset" to offset.toString()
                 )
             )
 
