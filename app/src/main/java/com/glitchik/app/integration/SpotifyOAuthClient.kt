@@ -161,7 +161,7 @@ class SpotifyOAuthClient(
             throw SecurityException("Проверка OAuth state не пройдена. Повтори вход в Spotify.")
         }
 
-        val token = requestToken(
+        val exchangedToken = requestToken(
             mapOf(
                 "grant_type" to "authorization_code",
                 "code" to code,
@@ -169,6 +169,11 @@ class SpotifyOAuthClient(
                 "client_id" to CLIENT_ID,
                 "code_verifier" to pending.verifier
             )
+        )
+        // OAuth 2.0 allows the token response to omit scope when it is identical
+        // to the requested scope. Do not lose the granted permissions in that case.
+        val token = exchangedToken.copy(
+            scope = exchangedToken.scope.ifBlank { SPOTIFY_REQUESTED_SCOPES }
         )
         tokenStore.save(token)
         tokenStore.clearPending()
@@ -869,6 +874,23 @@ internal const val SPOTIFY_REQUESTED_SCOPES =
     "user-read-private user-read-email user-library-read playlist-read-private " +
         "playlist-read-collaborative user-read-playback-state user-modify-playback-state " +
         "user-read-recently-played streaming"
+
+internal val SPOTIFY_REQUIRED_SCOPES: Set<String> = setOf(
+    "user-read-private",
+    "user-read-email",
+    "user-library-read",
+    "playlist-read-private",
+    "playlist-read-collaborative",
+    "user-read-playback-state",
+    "user-modify-playback-state",
+    "user-read-recently-played",
+    "streaming"
+)
+
+internal fun spotifyMissingRequiredScopes(grantedScope: String): Set<String> {
+    val granted = grantedScope.split(Regex("\\s+")).filter(String::isNotBlank).toSet()
+    return SPOTIFY_REQUIRED_SCOPES - granted
+}
 
 private class SpotifyTokenStore(context: Context) {
     private val preferences = context.getSharedPreferences("spotify_tokens", Context.MODE_PRIVATE)
