@@ -583,65 +583,46 @@ class SpotifyOAuthClient(
         val normalizedQuery = query.trim()
         require(normalizedQuery.isNotBlank()) { "Введи название композиции или исполнителя." }
 
-        var token = tokenStore.load()
-            ?: throw IllegalStateException("Сначала подключи Spotify в Настройках.")
-        if (token.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
-            token = refresh(token)
-            tokenStore.save(token)
-        }
-
-        var response: SpotifyApiResponse? = null
-        var refreshAttempted = false
-        while (response == null) {
-            val requestUri = Uri.parse(SEARCH_ENDPOINT).buildUpon()
-                .appendQueryParameter("q", normalizedQuery)
-                .appendQueryParameter("type", "track")
-                .appendQueryParameter("limit", "20")
-                .appendQueryParameter("market", "from_token")
-                .build()
-            val connection = (URL(requestUri.toString()).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = NETWORK_TIMEOUT_MS
-                readTimeout = NETWORK_TIMEOUT_MS
-                setRequestProperty("Authorization", "Bearer " + token.accessToken)
-                setRequestProperty("Accept", "application/json")
-            }
-            val page = try {
-                val status = connection.responseCode
-                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                SpotifyApiResponse(
-                    statusCode = status,
-                    body = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty(),
-                    retryAfterSeconds = connection.getHeaderField("Retry-After")?.toLongOrNull()
-                )
-            } finally {
-                connection.disconnect()
-            }
-
-            when (page.statusCode) {
-                200 -> response = page
-                401 -> {
-                    if (refreshAttempted) {
-                        throw IllegalStateException("Сессия Spotify устарела. Подключи аккаунт заново.")
-                    }
-                    token = refresh(token)
-                    tokenStore.save(token)
-                    refreshAttempted = true
-                }
+        val path = apiPathWithQuery(
+            "/search",
+            mapOf(
+                "q" to normalizedQuery,
+                "type" to "track",
+                "limit" to "20",
+                "market" to "from_token"
+            )
+        )
+        var rateLimitRetries = 0
+        val response = while (true) {
+            val current = authenticatedApiRequest(
+                method = "GET",
+                path = path,
+                requiredScope = "user-read-private",
+                scopeError = "Для поиска переподключи аккаунт Spotify и разреши чтение профиля."
+            )
+            when (current.statusCode) {
+                200 -> break current
                 403 -> throw IllegalStateException(
-                    "Spotify отказал в поиске (403). Проверь доступ приложения в Spotify Developer Dashboard."
+                    spotifyApiError(current.body)
+                        ?: "Spotify отказал в поиске (403). Проверь доступ приложения в Spotify Developer Dashboard."
                 )
                 429 -> {
-                    val waitSeconds = (page.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
+                    if (rateLimitRetries >= MAX_RATE_LIMIT_RETRIES) {
+                        throw IllegalStateException("Spotify временно ограничил поиск. Попробуй позже.")
+                    }
+                    val waitSeconds = (current.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
                         .coerceIn(1L, MAX_RETRY_AFTER_SECONDS)
+                    rateLimitRetries += 1
                     delay(waitSeconds * 1_000L)
-                    throw IllegalStateException("Spotify временно ограничил запросы. Попробуй позже.")
                 }
-                else -> throw IllegalStateException("Spotify вернул HTTP ${page.statusCode} при поиске.")
+                else -> throw IllegalStateException(
+                    spotifyApiError(current.body)
+                        ?: "Spotify вернул HTTP ${current.statusCode} при поиске."
+                )
             }
         }
 
-        val tracks = JSONObject(response!!.body).optJSONObject("tracks")?.optJSONArray("items")
+        val tracks = JSONObject(response.body).optJSONObject("tracks")?.optJSONArray("items")
             ?: return@withContext emptyList()
         buildList {
             for (index in 0 until tracks.length()) {
@@ -656,12 +637,12 @@ class SpotifyOAuthClient(
                             if (!name.isNullOrBlank()) add(name)
                         }
                     }
-                }.joinToString(", ").ifBlank { "Неизвестный исполнитель" }
+                }.joinToString(", ")
                 val album = track.optJSONObject("album")
                 val images = album?.optJSONArray("images")
-                val artwork = images?.optJSONObject(0)?.optString("url")?.takeIf { it.isNotBlank() }
+                val artwork = images?.optJSONObject(0)?.optString("url")?.takeIf { it.startsWith("https://") }
                 val permalink = track.optJSONObject("external_urls")?.optString("spotify")
-                    ?.takeIf { it.isNotBlank() }
+                    ?.takeIf { it.startsWith("https://open.spotify.com/") }
                     ?: "https://open.spotify.com/track/$id"
                 add(
                     OnlineCatalogItem(
@@ -681,6 +662,8 @@ class SpotifyOAuthClient(
             }
         }
     }
+
+
 
     private fun requestSavedTracksPage(accessToken: String, offset: Int): SpotifyApiResponse {
         val requestUrl = "$SAVED_TRACKS_ENDPOINT?limit=$SAVED_TRACKS_PAGE_SIZE&offset=$offset&market=from_token"
