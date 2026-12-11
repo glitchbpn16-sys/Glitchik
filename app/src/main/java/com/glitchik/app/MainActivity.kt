@@ -586,6 +586,180 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun refreshSpotifySessionAndLibrary(force: Boolean = false) {
+        if (spotifySyncJob?.isActive == true) {
+            if (!force) return
+            spotifySyncJob?.cancel()
+        }
+        spotifySyncJob = onlineScope.launch {
+            spotifyLibraryLoadingState.value = true
+            spotifyLibraryErrorState.value = null
+            spotifySyncProgressState.value = "Проверка аккаунта Spotify…"
+            val failures = mutableListOf<String>()
+            try {
+                val account = spotifyOAuthClient.getStoredAccount()
+                spotifyAccountState.value = account
+                if (account == null) {
+                    spotifyRemotePlaybackState.value = null
+                    return@launch
+                }
+
+                spotifySyncProgressState.value = "Синхронизация любимых треков…"
+                runCatching {
+                    spotifyOAuthClient.getSavedTracks { loaded, total ->
+                        spotifySyncProgressState.value = "Треки: $loaded из $total"
+                    }
+                }.onSuccess { values ->
+                    spotifySavedTracksState.value = values
+                    providerLibraryStore.saveSpotifyTracks(values)
+                }.onFailure { error ->
+                    failures += "Треки: " + (error.message ?: "ошибка синхронизации")
+                }
+
+                spotifySyncProgressState.value = "Загрузка альбомов…"
+                runCatching {
+                    spotifyOAuthClient.getSavedAlbums { loaded, total ->
+                        spotifySyncProgressState.value = "Альбомы: $loaded из $total"
+                    }
+                }.onSuccess { values ->
+                    spotifySavedAlbumsState.value = values
+                    providerLibraryStore.saveSpotifyAlbums(values)
+                }.onFailure { error ->
+                    failures += "Альбомы: " + (error.message ?: "ошибка синхронизации")
+                }
+
+                spotifySyncProgressState.value = "Загрузка плейлистов…"
+                runCatching {
+                    spotifyOAuthClient.getCurrentUserPlaylists { loaded, total ->
+                        spotifySyncProgressState.value = "Плейлисты: $loaded из $total"
+                    }
+                }.onSuccess { values ->
+                    spotifyUserPlaylistsState.value = values
+                    providerLibraryStore.saveSpotifyPlaylists(values)
+                }.onFailure { error ->
+                    failures += "Плейлисты: " + (error.message ?: "ошибка синхронизации")
+                }
+
+                runCatching { spotifyOAuthClient.getPlaybackState() }
+                    .onSuccess { spotifyRemotePlaybackState.value = it }
+                    .onFailure { error -> failures += "Плеер: " + (error.message ?: "ошибка состояния") }
+                spotifyLibraryErrorState.value = failures.takeIf { it.isNotEmpty() }?.joinToString("\n")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                spotifyLibraryErrorState.value = error.message ?: "Не удалось проверить подключение Spotify."
+            } finally {
+                spotifyLibraryLoadingState.value = false
+                spotifySyncProgressState.value = null
+            }
+        }
+    }
+
+    private fun startSpotifyPlaybackPolling() {
+        if (spotifyPlaybackPollingJob?.isActive == true) return
+        spotifyPlaybackPollingJob = onlineScope.launch {
+            while (true) {
+                if (spotifyAccountState.value != null) {
+                    try {
+                        spotifyRemotePlaybackState.value = spotifyOAuthClient.getPlaybackState()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        spotifyLibraryErrorState.value = error.message ?: "Не удалось обновить состояние Spotify Connect."
+                    }
+                }
+                delay(5_000L)
+            }
+        }
+    }
+
+    private fun withSpotifyCommand(action: suspend () -> Unit) {
+        onlineScope.launch {
+            runCatching { action() }
+                .onSuccess {
+                    runCatching { spotifyOAuthClient.getPlaybackState() }
+                        .onSuccess { spotifyRemotePlaybackState.value = it }
+                }
+                .onFailure { error ->
+                    val message = error.message ?: "Spotify не выполнил команду."
+                    if (message.contains("Premium", ignoreCase = true)) {
+                        spotifyVolumeErrorState.value = message
+                    } else {
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                    }
+                }
+        }
+    }
+
+    private fun openSpotifyPlaylist(playlist: com.glitchik.app.integration.SpotifyUserPlaylist) {
+        spotifySelectedPlaylistState.value = playlist
+        spotifyPlaylistTracksState.value = emptyList()
+        spotifyLibraryLoadingState.value = true
+        spotifyLibraryErrorState.value = null
+        onlineScope.launch {
+            try {
+                spotifyPlaylistTracksState.value = spotifyOAuthClient.getPlaylistItems(playlist.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                spotifyLibraryErrorState.value = error.message ?: "Не удалось открыть плейлист Spotify."
+            } finally {
+                spotifyLibraryLoadingState.value = false
+            }
+        }
+    }
+
+    private fun openSpotifyAlbum(album: com.glitchik.app.integration.SpotifySavedAlbum) {
+        spotifySelectedAlbumState.value = album
+        spotifyAlbumTracksState.value = emptyList()
+        spotifyLibraryLoadingState.value = true
+        spotifyLibraryErrorState.value = null
+        onlineScope.launch {
+            try {
+                spotifyAlbumTracksState.value = spotifyOAuthClient.getAlbumTracks(album.id, album.name, album.artworkUrl)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                spotifyLibraryErrorState.value = error.message ?: "Не удалось открыть альбом Spotify."
+            } finally {
+                spotifyLibraryLoadingState.value = false
+            }
+        }
+    }
+
+    private fun playSpotifyRemoteTrack(uri: String) {
+        controllerState.value?.pause()
+        withSpotifyCommand { spotifyOAuthClient.playTrack(uri) }
+    }
+
+    private fun playSpotifyRemoteContext(contextUri: String, offsetUri: String?) {
+        controllerState.value?.pause()
+        withSpotifyCommand { spotifyOAuthClient.playContext(contextUri, offsetUri) }
+    }
+
+    private fun toggleSpotifyPlayback() {
+        val wasPlaying = spotifyRemotePlaybackState.value?.isPlaying == true
+        withSpotifyCommand {
+            if (wasPlaying) spotifyOAuthClient.pausePlayback() else spotifyOAuthClient.resumePlayback()
+        }
+    }
+
+    private fun spotifyPrevious() = withSpotifyCommand { spotifyOAuthClient.skipToPrevious() }
+    private fun spotifyNext() = withSpotifyCommand { spotifyOAuthClient.skipToNext() }
+    private fun spotifySeek(positionMs: Long) = withSpotifyCommand {
+        spotifyOAuthClient.seekTo(positionMs, spotifyRemotePlaybackState.value?.device?.id)
+    }
+    private fun spotifyVolume(percent: Int) {
+        spotifyVolumeErrorState.value = null
+        withSpotifyCommand { spotifyOAuthClient.setVolume(percent, spotifyRemotePlaybackState.value?.device?.id) }
+    }
+    private fun spotifyShuffle(enabled: Boolean) = withSpotifyCommand {
+        spotifyOAuthClient.setShuffle(enabled, spotifyRemotePlaybackState.value?.device?.id)
+    }
+    private fun spotifyRepeat(mode: String) = withSpotifyCommand {
+        spotifyOAuthClient.setRepeat(mode, spotifyRemotePlaybackState.value?.device?.id)
+    }
+
     private fun openYoutubeSearch(query: String) {
         val target = if (query.isBlank()) {
             "https://www.youtube.com/"
