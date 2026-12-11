@@ -654,7 +654,8 @@ class SpotifyOAuthClient(
             )
         )
         var rateLimitRetries = 0
-        val response = while (true) {
+        var response: SpotifyApiResponse? = null
+        while (response == null) {
             val current = authenticatedApiRequest(
                 method = "GET",
                 path = path,
@@ -662,7 +663,7 @@ class SpotifyOAuthClient(
                 scopeError = "Для поиска переподключи аккаунт Spotify и разреши чтение профиля."
             )
             when (current.statusCode) {
-                200 -> break current
+                200 -> response = current
                 403 -> throw IllegalStateException(
                     spotifyApiError(current.body)
                         ?: "Spotify отказал в поиске (403). Проверь доступ приложения в Spotify Developer Dashboard."
@@ -683,7 +684,8 @@ class SpotifyOAuthClient(
             }
         }
 
-        val tracks = JSONObject(response.body).optJSONObject("tracks")?.optJSONArray("items")
+        val successfulResponse = requireNotNull(response)
+        val tracks = JSONObject(successfulResponse.body).optJSONObject("tracks")?.optJSONArray("items")
             ?: return@withContext emptyList()
         buildList {
             for (index in 0 until tracks.length()) {
