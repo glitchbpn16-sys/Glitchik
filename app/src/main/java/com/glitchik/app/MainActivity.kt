@@ -1904,6 +1904,13 @@ private fun GlitchikApp(
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
     var isShuffle by remember(player) { mutableStateOf(player?.shuffleModeEnabled == true) }
     var repeatMode by remember(player) { mutableIntStateOf(player?.repeatMode ?: Player.REPEAT_MODE_OFF) }
+    var localVolumePercent by remember(player) {
+        mutableIntStateOf(
+            if (player?.isCommandAvailable(Player.COMMAND_GET_VOLUME) == true) {
+                (player.volume * 100f).roundToInt().coerceIn(0, 100)
+            } else 100
+        )
+    }
     var trackTitle by remember(player) {
         mutableStateOf(player?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Выбери музыку")
     }
@@ -1923,7 +1930,10 @@ private fun GlitchikApp(
         artworkUrl = artworkUri?.toString(),
         isPlaying = isPlaying,
         positionMs = positionMs.toLong().coerceAtLeast(0L),
-        durationMs = durationMs.toLong().coerceAtLeast(0L)
+        durationMs = durationMs.toLong().coerceAtLeast(0L),
+        isShuffle = isShuffle,
+        repeatMode = repeatMode,
+        volumePercent = localVolumePercent
     ) else null
     val libraryCurrentIndex = library.indexOfFirst { it.uri == player?.currentMediaItem?.localConfiguration?.uri }
 
@@ -1942,6 +1952,9 @@ private fun GlitchikApp(
         isPlaying = activePlayer.isPlaying
         isShuffle = activePlayer.shuffleModeEnabled
         repeatMode = activePlayer.repeatMode
+        if (activePlayer.isCommandAvailable(Player.COMMAND_GET_VOLUME)) {
+            localVolumePercent = (activePlayer.volume * 100f).roundToInt().coerceIn(0, 100)
+        }
     }
 
     DisposableEffect(player, queue, onLocalPlaybackSelected) {
@@ -1968,6 +1981,9 @@ private fun GlitchikApp(
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { isShuffle = shuffleModeEnabled }
                 override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
+                override fun onVolumeChanged(volume: Float) {
+                    localVolumePercent = (volume * 100f).roundToInt().coerceIn(0, 100)
+                }
             }
             activePlayer.addListener(listener)
             syncPlayerDetails()
@@ -2050,6 +2066,15 @@ private fun GlitchikApp(
                 onLocalPrevious = { player?.seekToPreviousMediaItem() },
                 onLocalNext = { player?.seekToNextMediaItem() },
                 onLocalSeek = { position -> player?.seekTo(position) },
+                onLocalShuffle = { enabled -> player?.shuffleModeEnabled = enabled },
+                onLocalRepeat = { mode -> player?.repeatMode = mode },
+                onLocalVolume = { percent ->
+                    val normalized = percent.coerceIn(0, 100)
+                    if (player?.isCommandAvailable(Player.COMMAND_SET_VOLUME) == true) {
+                        player.volume = normalized / 100f
+                        localVolumePercent = normalized
+                    }
+                },
                 onOpenLocalLibrary = { showLegacyScreens = true; selectedTab = AppTab.LIBRARY },
                 onOpenOtherSources = { showLegacyScreens = true; selectedTab = AppTab.SEARCH },
                 onOpenQueue = { showLegacyScreens = true; selectedTab = AppTab.QUEUE },
