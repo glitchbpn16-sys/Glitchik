@@ -452,25 +452,45 @@ class SpotifyOAuthClient(
      */
     suspend fun getRecentlyPlayed(limit: Int = 50): List<SpotifyRecentlyPlayedTrack> = withContext(Dispatchers.IO) {
         require(limit in 1..50) { "Лимит истории Spotify должен быть от 1 до 50." }
-        val response = authenticatedApiRequest(
-            method = "GET",
-            path = apiPathWithQuery(
-                "/me/player/recently-played",
-                mapOf("limit" to limit.toString())
-            ),
-            requiredScope = "user-read-recently-played",
-            scopeError = "Для истории прослушивания переподключи Spotify и разреши чтение недавно воспроизведённых треков."
-        )
-        when (response.statusCode) {
-            200 -> SpotifyLibraryParser.parseRecentlyPlayed(response.body)
-            403 -> throw IllegalStateException(
-                spotifyApiError(response.body) ?: "Spotify не разрешил читать историю прослушивания (403)."
+        var rateLimitRetries = 0
+        var successfulResponse: SpotifyApiResponse? = null
+        while (successfulResponse == null) {
+            val response = authenticatedApiRequest(
+                method = "GET",
+                path = apiPathWithQuery(
+                    "/me/player/recently-played",
+                    mapOf("limit" to limit.toString())
+                ),
+                requiredScope = "user-read-recently-played",
+                scopeError = "Для истории прослушивания переподключи Spotify и разреши чтение недавно воспроизведённых треков."
             )
-            429 -> throw IllegalStateException("Spotify временно ограничил загрузку истории. Повтори попытку позже.")
-            else -> throw IllegalStateException(
-                spotifyApiError(response.body) ?: "Не удалось получить историю Spotify (HTTP ${response.statusCode})."
-            )
+            when (response.statusCode) {
+                200 -> successfulResponse = response
+                403 -> throw IllegalStateException(
+                    spotifyApiError(response.body) ?: "Spotify не разрешил читать историю прослушивания (403)."
+                )
+                429 -> {
+                    if (spotifyIsQuotaExceeded(response.body)) {
+                        throw IllegalStateException(
+                            "История Spotify временно недоступна: квота приложения исчерпана. Повтори попытку позже."
+                        )
+                    }
+                    if (rateLimitRetries >= MAX_RATE_LIMIT_RETRIES) {
+                        throw IllegalStateException(
+                            "Spotify продолжает ограничивать запросы. Подожди и повтори поиск позже."
+                        )
+                    }
+                    val waitSeconds = (response.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
+                        .coerceIn(1L, 86_400L)
+                    rateLimitRetries += 1
+                    delay(waitSeconds * 1_000L)
+                }
+                else -> throw IllegalStateException(
+                    spotifyApiError(response.body) ?: "Не удалось получить историю Spotify (HTTP ${response.statusCode})."
+                )
+            }
         }
+        SpotifyLibraryParser.parseRecentlyPlayed(requireNotNull(successfulResponse).body)
     }
 
     suspend fun getSavedTracks(
@@ -874,6 +894,13 @@ class SpotifyOAuthClient(
 
     }
 }
+
+internal fun spotifyIsQuotaExceeded(responseBody: String): Boolean = runCatching {
+    val json = JSONObject(responseBody)
+    val nestedReason = json.optJSONObject("error")?.optString("reason")
+    val topLevelReason = json.optString("reason")
+    nestedReason == "QUOTA_EXCEEDED" || topLevelReason == "QUOTA_EXCEEDED"
+}.getOrDefault(false)
 
 internal const val SPOTIFY_REQUESTED_SCOPES =
     "user-read-private user-read-email user-library-read playlist-read-private " +
