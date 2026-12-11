@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -201,7 +200,8 @@ internal fun SpotifyShell(
             .background(SpotifyBackground)
             .statusBarsPadding()
     ) {
-        val desktop = SpotifyShellLayoutPolicy.usesDesktopNavigation(maxWidth.value.toInt())
+        val containerWidthDp = maxWidth.value.toInt()
+        val desktop = SpotifyShellLayoutPolicy.usesDesktopNavigation(containerWidthDp)
 
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -244,6 +244,7 @@ internal fun SpotifyShell(
                     when (page) {
                         SpotifyShellPage.HOME -> SpotifyHomeContent(
                             modifier = Modifier.weight(1f),
+                            widthDp = containerWidthDp,
                             profile = profile,
                             tracks = tracks,
                             albums = albums,
@@ -276,7 +277,7 @@ internal fun SpotifyShell(
                             tracks = tracks.map { it.toSpotifyPlaylistTrack() },
                             loading = loading,
                             errorMessage = errorMessage,
-                            widthDp = maxWidth.value.toInt(),
+                            widthDp = containerWidthDp,
                             onRefresh = onRefresh,
                             onPlayTrack = onPlayTrack,
                             onPlayAll = {
@@ -304,7 +305,7 @@ internal fun SpotifyShell(
                             artworkUrl = selectedPlaylist?.artworkUrl,
                             tracks = playlistTracks,
                             loading = loading,
-                            widthDp = maxWidth.value.toInt(),
+                            widthDp = containerWidthDp,
                             errorMessage = errorMessage,
                             onBack = { onPageChange(SpotifyShellPage.PLAYLISTS) },
                             onPlayTrack = onPlayTrack,
@@ -319,7 +320,7 @@ internal fun SpotifyShell(
                             artworkUrl = selectedAlbum?.artworkUrl,
                             tracks = albumTracks,
                             loading = loading,
-                            widthDp = maxWidth.value.toInt(),
+                            widthDp = containerWidthDp,
                             errorMessage = errorMessage,
                             onBack = { onPageChange(SpotifyShellPage.ALBUMS) },
                             onPlayTrack = onPlayTrack,
