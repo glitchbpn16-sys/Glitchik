@@ -158,6 +158,8 @@ import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.ui.FloatingPlaybackPanel
 import com.glitchik.app.ui.SpotifyNowPlayingScreen
+import com.glitchik.app.ui.SpotifyShell
+import com.glitchik.app.ui.SpotifyShellPage
 import com.glitchik.app.ui.design.MetrolistCardItem
 import com.glitchik.app.ui.design.MetrolistCardsGroup
 import com.glitchik.app.ui.design.MetrolistFloatingTopAppBar
@@ -517,6 +519,31 @@ class MainActivity : ComponentActivity() {
                 playlists = playlistsState.value,
                 listeningHistory = historyState.value,
                 spotifySavedTracks = spotifySavedTracksState.value,
+                spotifyAccount = spotifyAccountState.value,
+                spotifySavedAlbums = spotifySavedAlbumsState.value,
+                spotifyUserPlaylists = spotifyUserPlaylistsState.value,
+                spotifyRemotePlayback = spotifyRemotePlaybackState.value,
+                spotifyPlaylistTracks = spotifyPlaylistTracksState.value,
+                spotifyAlbumTracks = spotifyAlbumTracksState.value,
+                spotifySelectedPlaylist = spotifySelectedPlaylistState.value,
+                spotifySelectedAlbum = spotifySelectedAlbumState.value,
+                spotifyLibraryLoading = spotifyLibraryLoadingState.value,
+                spotifySyncProgress = spotifySyncProgressState.value,
+                spotifyLibraryError = spotifyLibraryErrorState.value,
+                spotifyVolumeError = spotifyVolumeErrorState.value,
+                onSpotifyRefresh = { refreshSpotifySessionAndLibrary(force = true) },
+                onSpotifySelectPlaylist = ::openSpotifyPlaylist,
+                onSpotifySelectAlbum = ::openSpotifyAlbum,
+                onSpotifyPlayTrackUri = ::playSpotifyRemoteTrack,
+                onSpotifyPlayTrackList = ::playSpotifyRemoteTracks,
+                onSpotifyPlayContext = ::playSpotifyRemoteContext,
+                onSpotifyTogglePlayback = ::toggleSpotifyPlayback,
+                onSpotifyPrevious = ::spotifyPrevious,
+                onSpotifyNext = ::spotifyNext,
+                onSpotifySeek = ::spotifySeek,
+                onSpotifyVolume = ::spotifyVolume,
+                onSpotifyShuffle = ::spotifyShuffle,
+                onSpotifyRepeat = ::spotifyRepeat,
                 onlineSearch = onlineSearchState.value,
                 youtubeApiKey = youtubeApiKeyState.value,
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
@@ -1714,6 +1741,31 @@ private fun GlitchikApp(
     playlists: List<StoredPlaylist>,
     listeningHistory: List<PlayedTrack>,
     spotifySavedTracks: List<com.glitchik.app.integration.SpotifySavedTrack>,
+    spotifyAccount: com.glitchik.app.integration.SpotifyAccount?,
+    spotifySavedAlbums: List<com.glitchik.app.integration.SpotifySavedAlbum>,
+    spotifyUserPlaylists: List<com.glitchik.app.integration.SpotifyUserPlaylist>,
+    spotifyRemotePlayback: com.glitchik.app.integration.SpotifyRemotePlaybackState?,
+    spotifyPlaylistTracks: List<com.glitchik.app.integration.SpotifyPlaylistTrack>,
+    spotifyAlbumTracks: List<com.glitchik.app.integration.SpotifyPlaylistTrack>,
+    spotifySelectedPlaylist: com.glitchik.app.integration.SpotifyUserPlaylist?,
+    spotifySelectedAlbum: com.glitchik.app.integration.SpotifySavedAlbum?,
+    spotifyLibraryLoading: Boolean,
+    spotifySyncProgress: String?,
+    spotifyLibraryError: String?,
+    spotifyVolumeError: String?,
+    onSpotifyRefresh: () -> Unit,
+    onSpotifySelectPlaylist: (com.glitchik.app.integration.SpotifyUserPlaylist) -> Unit,
+    onSpotifySelectAlbum: (com.glitchik.app.integration.SpotifySavedAlbum) -> Unit,
+    onSpotifyPlayTrackUri: (String) -> Unit,
+    onSpotifyPlayTrackList: (List<String>) -> Unit,
+    onSpotifyPlayContext: (String, String?) -> Unit,
+    onSpotifyTogglePlayback: () -> Unit,
+    onSpotifyPrevious: () -> Unit,
+    onSpotifyNext: () -> Unit,
+    onSpotifySeek: (Long) -> Unit,
+    onSpotifyVolume: (Int) -> Unit,
+    onSpotifyShuffle: (Boolean) -> Unit,
+    onSpotifyRepeat: (String) -> Unit,
     onlineSearch: OnlineSearchState,
     youtubeApiKey: String,
     soundCloudGatewayUrl: String,
@@ -1777,14 +1829,21 @@ private fun GlitchikApp(
     }
     val colors = baseColors
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    var showLegacyScreens by rememberSaveable { mutableStateOf(false) }
+    var spotifyShellPage by rememberSaveable { mutableStateOf(SpotifyShellPage.HOME) }
     val spotifyNowPlaying = shouldUseSpotifyNowPlayingShell(
         visualPreset.designPreset,
         isNowPlaying = selectedTab == AppTab.NOW_PLAYING
     )
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
-    BackHandler(enabled = selectedTab != AppTab.HOME) {
-        selectedTab = AppTab.HOME
+    BackHandler(enabled = showLegacyScreens || selectedTab != AppTab.HOME) {
+        if (showLegacyScreens) {
+            showLegacyScreens = false
+            selectedTab = AppTab.HOME
+        } else {
+            selectedTab = AppTab.HOME
+        }
     }
     val launchSpotifyLibrary: () -> Unit = {
         context.startActivity(
