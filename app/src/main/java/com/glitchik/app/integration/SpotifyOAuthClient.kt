@@ -878,7 +878,7 @@ class SpotifyOAuthClient(
 internal const val SPOTIFY_REQUESTED_SCOPES =
     "user-read-private user-read-email user-library-read playlist-read-private " +
         "playlist-read-collaborative user-read-playback-state user-modify-playback-state " +
-        "user-read-recently-played streaming"
+        "user-read-recently-played"
 
 internal val SPOTIFY_REQUIRED_SCOPES: Set<String> = setOf(
     "user-read-private",
@@ -888,8 +888,7 @@ internal val SPOTIFY_REQUIRED_SCOPES: Set<String> = setOf(
     "playlist-read-collaborative",
     "user-read-playback-state",
     "user-modify-playback-state",
-    "user-read-recently-played",
-    "streaming"
+    "user-read-recently-played"
 )
 
 internal fun spotifyMissingRequiredScopes(grantedScope: String): Set<String> {
