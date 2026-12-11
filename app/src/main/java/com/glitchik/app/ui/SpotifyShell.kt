@@ -329,10 +329,11 @@ internal fun SpotifyShell(
                 }
             }
 
-            if (SpotifyShellLayoutPolicy.useRemotePlayerDock(
+            if (
+                SpotifyShellLayoutPolicy.useRemotePlayerDock(
                     remoteSelected = spotifyPlaybackSelected,
                     hasLocalPlayback = localPlayback != null
-                )
+                ) || localPlayback == null
             ) {
                 SpotifyPlayerDock(
                     playback = remotePlayback,
