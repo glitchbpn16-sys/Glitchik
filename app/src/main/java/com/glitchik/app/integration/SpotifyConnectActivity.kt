@@ -199,6 +199,10 @@ class SpotifyConnectActivity : ComponentActivity() {
                                                 account = null
                                                 savedTracks = emptyList()
                                                 libraryStore.clearSpotifyTracks()
+                                                libraryStore.clearSpotifyAlbums()
+                                                libraryStore.clearSpotifyPlaylists()
+                                                devices = emptyList()
+                                                selectedDeviceId = null
                                                 loadedCount = 0
                                                 totalCount = 0
                                                 status = "Spotify отключён."
@@ -402,6 +406,7 @@ class SpotifyConnectActivity : ComponentActivity() {
         if (inbound?.action == Intent.ACTION_VIEW) {
             val payload = inbound.dataString?.let(::parseSpotifyRedirectPayload)
             if (payload == null) {
+                oauthClient.cancelPendingAuthorization()
                 status = "Glitchik получил неизвестную ссылку возврата Spotify. Проверь Redirect URI в Developer Dashboard."
                 busy = false
                 return
@@ -434,9 +439,10 @@ class SpotifyConnectActivity : ComponentActivity() {
                         syncSavedTracks()
                     }
                 }
-                .onFailure {
+                .onFailure { error ->
                     account = null
-                    status = "Не удалось проверить сессию. Можно подключить аккаунт заново."
+                    status = error.message?.takeIf(String::isNotBlank)
+                        ?: "Не удалось проверить сессию. Данные не удалены; можно подключить аккаунт заново."
                 }
         }
     }
