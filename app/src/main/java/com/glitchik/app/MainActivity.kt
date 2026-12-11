@@ -432,6 +432,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NewPipeExtractorClient.initialize()
         playlistStore = LocalPlaylistStore(applicationContext)
         spotifyOAuthClient = com.glitchik.app.integration.SpotifyOAuthClient(applicationContext)
         providerLibraryStore = com.glitchik.app.integration.ProviderLibraryStore(applicationContext)
@@ -557,6 +558,7 @@ class MainActivity : ComponentActivity() {
                 onVisualPresetChange = ::saveVisualPreset,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = { url, wifiOnly -> downloadAuthorizedMedia(url, wifiOnly) },
+                onDownloadCatalogItem = ::downloadCatalogItem,
                 onSaveOnlineSettings = ::saveOnlineSettings,
                 onSearchOnline = ::searchOnline,
                 onPlayCatalogItem = ::playCatalogItem,
@@ -994,10 +996,11 @@ class MainActivity : ComponentActivity() {
                         CatalogSource.YOUTUBE_MUSIC,
                         "Поиск YouTube Music недоступен."
                     ) {
-                        require(configuredApiKey.isNotBlank()) {
-                            "Для официального поиска YouTube Music добавь YouTube Data API v3 key в настройках. Без ключа поиск выключен."
+                        if (configuredApiKey.isNotBlank()) {
+                            YouTubeDataApi().searchMusicVideos(normalizedQuery, configuredApiKey)
+                        } else {
+                            NewPipeExtractorClient.searchYoutubeMusic(normalizedQuery)
                         }
-                        YouTubeDataApi().searchMusicVideos(normalizedQuery, configuredApiKey)
                     }
                 }
             } else null
@@ -1006,10 +1009,11 @@ class MainActivity : ComponentActivity() {
                 val configuredApiKey = youtubeApiKeyState.value.trim()
                 async {
                     captureCatalogSource(CatalogSource.YOUTUBE, "YouTube search недоступен.") {
-                        require(configuredApiKey.isNotBlank()) {
-                            "Для официального поиска YouTube добавь YouTube Data API v3 key в настройках. Без ключа поиск выключен."
+                        if (configuredApiKey.isNotBlank()) {
+                            YouTubeDataApi().searchVideos(normalizedQuery, configuredApiKey)
+                        } else {
+                            NewPipeExtractorClient.searchYoutubeVideos(normalizedQuery).take(20)
                         }
-                        YouTubeDataApi().searchVideos(normalizedQuery, configuredApiKey)
                     }
                 }
             } else null
@@ -1026,13 +1030,40 @@ class MainActivity : ComponentActivity() {
                 }
             } else null
 
+            val peerTubeTask = if (CatalogSource.PEERTUBE in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.PEERTUBE, "PeerTube search недоступен.") {
+                        NewPipeExtractorClient.searchPeerTube(normalizedQuery)
+                    }
+                }
+            } else null
+
+            val bandcampTask = if (CatalogSource.BANDCAMP in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.BANDCAMP, "Bandcamp search недоступен.") {
+                        NewPipeExtractorClient.searchBandcamp(normalizedQuery)
+                    }
+                }
+            } else null
+
+            val mediaCccTask = if (CatalogSource.MEDIA_CCC in selectedSources) {
+                async {
+                    captureCatalogSource(CatalogSource.MEDIA_CCC, "media.ccc.de search недоступен.") {
+                        NewPipeExtractorClient.searchMediaCcc(normalizedQuery)
+                    }
+                }
+            } else null
+
             // All selected sources start before the first await, so the slowest
             // provider no longer makes every other request wait in sequence.
             val sourceResults = listOfNotNull(
                 spotifyTask?.await(),
                 youtubeMusicTask?.await(),
                 youtubeTask?.await(),
-                soundCloudTask?.await()
+                soundCloudTask?.await(),
+                peerTubeTask?.await(),
+                bandcampTask?.await(),
+                mediaCccTask?.await()
             )
             if (!catalogSearchRequestGate.isCurrent(requestId)) return@launch
 
@@ -1060,6 +1091,15 @@ class MainActivity : ComponentActivity() {
                 }?.error,
                 soundCloudMessage = sourceResults.firstOrNull {
                     it.error != null && it.source == CatalogSource.SOUNDCLOUD
+                }?.error,
+                peerTubeMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.PEERTUBE
+                }?.error,
+                bandcampMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.BANDCAMP
+                }?.error,
+                mediaCccMessage = sourceResults.firstOrNull {
+                    it.error != null && it.source == CatalogSource.MEDIA_CCC
                 }?.error
             )
         }
@@ -1099,6 +1139,9 @@ private fun playCatalogItem(item: OnlineCatalogItem) {
             CatalogSource.YOUTUBE_MUSIC,
             CatalogSource.YOUTUBE -> playYouTubeItem(item)
             CatalogSource.SOUNDCLOUD -> playSoundCloudItem(item)
+            CatalogSource.PEERTUBE,
+            CatalogSource.BANDCAMP,
+            CatalogSource.MEDIA_CCC -> playOpenSourceItem(item)
         }
     }
 
@@ -1170,12 +1213,82 @@ private fun playSoundCloudItem(item: OnlineCatalogItem) {
         }
     }
 
+    private fun playOpenSourceItem(item: OnlineCatalogItem) {
+        val controller = controllerState.value
+        if (controller == null) {
+            Toast.makeText(this, "Плеер ещё подключается. Повтори нажатие через секунду.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        onlineScope.launch {
+            runCatching {
+                NewPipeExtractorClient.extractOpenSourceAudio(item.permalinkUrl, item.source)
+            }.onSuccess { stream ->
+                val track = TrackEntry(
+                    uri = Uri.parse(stream.url),
+                    title = item.title,
+                    artist = item.creator + " · " + item.source.label,
+                    album = item.permalinkUrl,
+                    artworkUri = item.artworkUrl?.let(Uri::parse),
+                    sourceId = item.source.name.lowercase(Locale.ROOT) + ":" + item.id,
+                    playbackMimeType = stream.mimeType
+                )
+                queueState.value = listOf(track)
+                controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                controller.prepare()
+                controller.play()
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Источник не предоставил доступный аудиопоток.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun downloadCatalogItem(item: OnlineCatalogItem) {
+        if (item.source != CatalogSource.PEERTUBE) {
+            Toast.makeText(this, "Для этого источника нет подтверждённой загрузки.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        onlineScope.launch {
+            runCatching {
+                NewPipeExtractorClient.resolvePermittedPeerTubeAudioDownload(item.permalinkUrl)
+            }.onSuccess { stream ->
+                val extension = stream.fileExtension ?: return@onSuccess
+                val suggestedName = item.title
+                    .replace(Regex("[^A-Za-zА-Яа-я0-9._ -]"), "_")
+                    .trim()
+                    .take(70)
+                    .ifBlank { "peertube-audio" } + "." + extension
+                downloadAuthorizedMedia(
+                    rawUrl = stream.url,
+                    wifiOnly = true,
+                    suggestedFileName = suggestedName,
+                    suggestedMimeType = stream.mimeType
+                )
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Скачивание не разрешено источником.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     private fun openProviderLink(rawUrl: String) {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
         val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
+        val isPeerTubePath = uri?.path.orEmpty().matches(
+            Regex(".*/(?:videos/(?:watch|embed)|w)/[A-Za-z0-9_-]{8,64}/?.*")
+        )
         val allowedHost = host == "youtube.com" || host.endsWith(".youtube.com") ||
             host == "youtu.be" || host == "soundcloud.com" || host.endsWith(".soundcloud.com") ||
-            host == "open.spotify.com"
+            host == "open.spotify.com" || host == "bandcamp.com" || host.endsWith(".bandcamp.com") ||
+            host == "media.ccc.de" || isPeerTubePath
         if (uri?.scheme != "https" || !allowedHost) {
             Toast.makeText(this, "Ссылка на музыкальный источник отклонена.", Toast.LENGTH_SHORT).show()
             return
@@ -1717,6 +1830,7 @@ private fun GlitchikApp(
     onVisualPresetChange: (VisualPreset) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
+    onDownloadCatalogItem: (OnlineCatalogItem) -> Unit,
     onSaveOnlineSettings: (String, String) -> Unit,
     onSearchOnline: (String, Set<CatalogSource>) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
@@ -2173,7 +2287,8 @@ private fun GlitchikApp(
                             onOpenSpotify = launchSpotifyLibrary,
                             onOpenSoundCloud = launchSoundCloudLibrary,
                             onPlayItem = onPlayCatalogItem,
-                            onOpenProviderLink = onOpenProviderLink
+                            onOpenProviderLink = onOpenProviderLink,
+                            onDownloadCatalogItem = onDownloadCatalogItem
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
@@ -3759,7 +3874,8 @@ private fun SearchScreen(
     onOpenSpotify: () -> Unit,
     onOpenSoundCloud: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
-    onOpenProviderLink: (String) -> Unit
+    onOpenProviderLink: (String) -> Unit,
+    onDownloadCatalogItem: (OnlineCatalogItem) -> Unit
 ) {
     var selectedSourceNames by rememberSaveable {
         mutableStateOf(CatalogSource.entries.joinToString(",") { it.name })
@@ -3875,6 +3991,9 @@ private fun SearchScreen(
         }
         state.youtubeMessage?.let { message -> item { ProviderStatusLine("YouTube", message, colors) } }
         state.soundCloudMessage?.let { message -> item { ProviderStatusLine("SoundCloud", message, colors) } }
+        state.peerTubeMessage?.let { message -> item { ProviderStatusLine("PeerTube", message, colors) } }
+        state.bandcampMessage?.let { message -> item { ProviderStatusLine("Bandcamp", message, colors) } }
+        state.mediaCccMessage?.let { message -> item { ProviderStatusLine("media.ccc.de", message, colors) } }
         if (state.items.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3887,7 +4006,10 @@ private fun SearchScreen(
                 CatalogResultCard(
                     item = item, colors = colors,
                     onPlay = { onPlayItem(item) },
-                    onOpenOriginal = { onOpenProviderLink(item.permalinkUrl) }
+                    onOpenOriginal = { onOpenProviderLink(item.permalinkUrl) },
+                    onDownload = if (item.source == CatalogSource.PEERTUBE) {
+                        { onDownloadCatalogItem(item) }
+                    } else null
                 )
             }
         } else if (state.query.isNotBlank() && state.query == query.trim() && !state.loading) {
@@ -3929,7 +4051,8 @@ private fun CatalogResultCard(
     item: OnlineCatalogItem,
     colors: GlitchPalette,
     onPlay: () -> Unit,
-    onOpenOriginal: () -> Unit
+    onOpenOriginal: () -> Unit,
+    onDownload: (() -> Unit)?
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
@@ -3996,6 +4119,11 @@ private fun CatalogResultCard(
                 item.durationMs?.let {
                     Text(formatTime(it.toFloat()), color = colors.muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                 } ?: Spacer(Modifier.weight(1f))
+                if (onDownload != null) {
+                    TextButton(onClick = onDownload) {
+                        Text("Скачать")
+                    }
+                }
                 if (item.source != CatalogSource.YOUTUBE_MUSIC && item.source != CatalogSource.YOUTUBE) {
                     TextButton(onClick = onOpenOriginal, enabled = item.permalinkUrl.isNotBlank()) {
                         Text("Источник")
