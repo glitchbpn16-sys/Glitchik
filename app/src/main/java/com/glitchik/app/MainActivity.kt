@@ -713,7 +713,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun withSpotifyCommand(action: suspend () -> Unit) {
+    private fun withSpotifyCommand(showAsVolumeError: Boolean = false, action: suspend () -> Unit) {
         onlineScope.launch {
             runCatching { action() }
                 .onSuccess {
@@ -722,7 +722,7 @@ class MainActivity : ComponentActivity() {
                 }
                 .onFailure { error ->
                     val message = error.message ?: "Spotify не выполнил команду."
-                    if (message.contains("Premium", ignoreCase = true)) {
+                    if (showAsVolumeError && message.contains("Premium", ignoreCase = true)) {
                         spotifyVolumeErrorState.value = message
                     } else {
                         Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
@@ -795,7 +795,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun spotifyVolume(percent: Int) {
         spotifyVolumeErrorState.value = null
-        withSpotifyCommand { spotifyOAuthClient.setVolume(percent, spotifyRemotePlaybackState.value?.device?.id) }
+        withSpotifyCommand(showAsVolumeError = true) { spotifyOAuthClient.setVolume(percent, spotifyRemotePlaybackState.value?.device?.id) }
     }
     private fun spotifyShuffle(enabled: Boolean) = withSpotifyCommand {
         spotifyOAuthClient.setShuffle(enabled, spotifyRemotePlaybackState.value?.device?.id)
