@@ -11,8 +11,8 @@ android {
         applicationId = "com.glitchik.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.27.1"
+        versionCode = 31
+        versionName = "0.27.2"
     }
 
     buildFeatures {
@@ -45,6 +45,8 @@ dependencies {
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
