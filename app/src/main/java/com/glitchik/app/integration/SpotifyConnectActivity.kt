@@ -1,9 +1,12 @@
 package com.glitchik.app.integration
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +14,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +34,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -58,9 +65,9 @@ private fun SpotifyGlitchikTheme(
     val foreground = Color(colors.text)
     val scheme = if (background.luminance() >= 0.45f) {
         lightColorScheme(
-            primary = Color(colors.primary),
-            onPrimary = Color(colors.onPrimary),
-            secondary = Color(colors.secondary),
+            primary = Color.White,
+            onPrimary = Color.Black,
+            secondary = Color(0xFFB3B3B3),
             background = background,
             surface = Color(colors.surfaceStrong),
             surfaceVariant = Color(colors.surface),
@@ -70,9 +77,9 @@ private fun SpotifyGlitchikTheme(
         )
     } else {
         darkColorScheme(
-            primary = Color(colors.primary),
-            onPrimary = Color(colors.onPrimary),
-            secondary = Color(colors.secondary),
+            primary = Color.White,
+            onPrimary = Color.Black,
+            secondary = Color(0xFFB3B3B3),
             background = background,
             surface = Color(colors.surfaceStrong),
             surfaceVariant = Color(colors.surface),
@@ -111,13 +118,14 @@ class SpotifyConnectActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var loadedCount by mutableStateOf(0)
     private var totalCount by mutableStateOf(0)
+    private var devices by mutableStateOf<List<SpotifyConnectDevice>>(emptyList())
+    private var selectedDeviceId by mutableStateOf<String?>(null)
+    private var deviceStatus by mutableStateOf("Открой Spotify на устройстве и обнови список.")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val savedPresetName = getSharedPreferences("glitchik_ui_preferences", MODE_PRIVATE)
-            .getString("visual_preset", DesignVisualPreset.MATERIAL3_EXPRESSIVE.name)
-        val selectedPreset = DesignVisualPreset.entries.firstOrNull { it.name == savedPresetName }
-            ?: DesignVisualPreset.MATERIAL3_EXPRESSIVE
+        // This provider screen deliberately uses Spotify's dark/green presentation.
+        val selectedPreset = DesignVisualPreset.SPOTIFY
         savedTracks = libraryStore.loadSpotifyTracks()
         setContent {
             SpotifyGlitchikTheme(selectedPreset) {
@@ -126,7 +134,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)
+                        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
                         Text(
                             "Spotify",
@@ -147,10 +155,25 @@ class SpotifyConnectActivity : ComponentActivity() {
                             Button(
                                 onClick = { connectSpotify() },
                                 enabled = !busy,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF1DB954),
+                                    contentColor = Color.Black
+                                )
                             ) {
                                 Text("Войти через Spotify")
                             }
+                            TextButton(
+                                onClick = { loadStoredAccount() },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Проверить сохранённую сессию", color = MaterialTheme.colorScheme.onSurface) }
+                            Text(
+                                "Client ID: ${SpotifyOAuthClient.CLIENT_ID}\nRedirect URI: ${SpotifyOAuthClient.REDIRECT_URI}",
+                                modifier = Modifier.padding(top = 8.dp),
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         } else {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
@@ -172,12 +195,15 @@ class SpotifyConnectActivity : ComponentActivity() {
                                     )
                                     Spacer(Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(
+                                        OutlinedButton(
                                             onClick = { syncSavedTracks() },
                                             enabled = !busy,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                            )
                                         ) {
-                                            Text("Загрузить Liked Songs")
+                                            Text("Синхронизировать")
                                         }
                                         OutlinedButton(
                                             onClick = {
@@ -185,6 +211,10 @@ class SpotifyConnectActivity : ComponentActivity() {
                                                 account = null
                                                 savedTracks = emptyList()
                                                 libraryStore.clearSpotifyTracks()
+                                                libraryStore.clearSpotifyAlbums()
+                                                libraryStore.clearSpotifyPlaylists()
+                                                devices = emptyList()
+                                                selectedDeviceId = null
                                                 loadedCount = 0
                                                 totalCount = 0
                                                 status = "Spotify отключён."
@@ -192,6 +222,44 @@ class SpotifyConnectActivity : ComponentActivity() {
                                             enabled = !busy
                                         ) {
                                             Text("Отключить")
+                                        }
+                                    }
+                                }
+                            }
+                            TextButton(
+                                onClick = { connectSpotify() },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Обновить разрешения Spotify") }
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Spotify Connect", color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    Text("Устройства, на которых можно продолжить воспроизведение", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = { refreshDevices() }, enabled = !busy) { Text("Обновить") }
+                            }
+                            if (devices.isEmpty()) {
+                                Text(deviceStatus, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            } else {
+                                devices.forEach { device ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                            .clickable(enabled = !busy && !device.isRestricted) { activateDevice(device) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (device.isActive) Color(0xFF282828) else MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(device.name, color = if (device.isActive) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    device.type + if (device.isActive) " · Активно" else if (device.isRestricted) " · Недоступно" else " · Нажми для переключения",
+                                                    color = if (device.isActive) Color(0xFF1DB954) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    fontSize = 10.sp
+                                                )
+                                            }
+                                            if (device.isActive) Text("Подключено", color = Color(0xFF1DB954), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            else if (!device.isRestricted) Text("Подключить", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -277,7 +345,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ) {
                             items(savedTracks, key = { it.id }) { track ->
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy && track.isPlayable) {
                                         playSavedTrack(track)
                                     },
                                     shape = RoundedCornerShape(15.dp),
@@ -287,11 +355,24 @@ class SpotifyConnectActivity : ComponentActivity() {
                                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            Icons.Filled.MusicNote,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
+                                        Surface(
+                                            modifier = Modifier.size(48.dp),
+                                            shape = RoundedCornerShape(5.dp),
+                                            color = MaterialTheme.colorScheme.surface
+                                        ) {
+                                            if (!track.artworkUrl.isNullOrBlank()) {
+                                                AsyncImage(
+                                                    model = track.artworkUrl,
+                                                    contentDescription = "Обложка ${track.title}",
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            } else {
+                                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                                }
+                                            }
+                                        }
                                         Spacer(Modifier.height(1.dp))
                                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                             Text(
@@ -302,7 +383,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
-                                                track.artists + if (track.album.isBlank()) "" else " · ${track.album}",
+                                                if (track.isPlayable) track.artists + if (track.album.isBlank()) "" else " · ${track.album}" else "Недоступно для воспроизведения в текущем регионе",
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -323,17 +404,37 @@ class SpotifyConnectActivity : ComponentActivity() {
             }
         }
 
-        if (intent?.action == ACTION_AUTH_CALLBACK) {
-            handleAuthorizationIntent(intent)
-        } else {
-            loadStoredAccount()
-        }
+        dispatchInboundIntent(intent)
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleAuthorizationIntent(intent)
+        dispatchInboundIntent(intent)
+    }
+
+    /** Handles the direct Spotify deep link and the legacy internal callback action. */
+    private fun dispatchInboundIntent(inbound: Intent?) {
+        if (inbound?.action == Intent.ACTION_VIEW) {
+            val payload = inbound.dataString?.let(::parseSpotifyRedirectPayload)
+            if (payload == null) {
+                // Do not discard the PKCE verifier when an unrelated deep link reaches this activity.
+                setIntent(Intent(this, SpotifyConnectActivity::class.java))
+                status = "Glitchik получил неизвестную ссылку возврата Spotify. Проверь Redirect URI в Developer Dashboard."
+                busy = false
+                return
+            }
+            val callback = Intent(this, SpotifyConnectActivity::class.java).apply {
+                action = ACTION_AUTH_CALLBACK
+                putExtra(EXTRA_CODE, payload.code.orEmpty())
+                putExtra(EXTRA_STATE, payload.state.orEmpty())
+                putExtra(EXTRA_ERROR, payload.error.orEmpty())
+            }
+            handleAuthorizationIntent(callback)
+            return
+        }
+        if (inbound?.action == ACTION_AUTH_CALLBACK) handleAuthorizationIntent(inbound)
+        else loadStoredAccount()
     }
 
     private fun loadStoredAccount() {
@@ -346,11 +447,15 @@ class SpotifyConnectActivity : ComponentActivity() {
                     } else {
                         "Подключение сохранено. Обновляю сохранённую медиатеку через официальный API…"
                     }
-                    if (saved != null) syncSavedTracks()
+                    if (saved != null) {
+                        refreshDevices()
+                        syncSavedTracks()
+                    }
                 }
-                .onFailure {
-                    account = null
-                    status = "Не удалось проверить сессию. Можно подключить аккаунт заново."
+                .onFailure { error ->
+                    // Keep the stored session intact. A transient /me failure must not look like logout.
+                    status = error.message?.takeIf(String::isNotBlank)
+                        ?: "Не удалось проверить сессию. Данные не удалены; повтори проверку."
                 }
         }
     }
@@ -378,20 +483,31 @@ class SpotifyConnectActivity : ComponentActivity() {
         val code = callbackIntent.getStringExtra(EXTRA_CODE).orEmpty()
         val state = callbackIntent.getStringExtra(EXTRA_STATE).orEmpty()
         callbackIntent.action = null
+        callbackIntent.data = null
+        setIntent(Intent(this, SpotifyConnectActivity::class.java))
 
         if (error.isNotBlank()) {
-            oauthClient.cancelPendingAuthorization()
-            status = if (error == "access_denied") {
-                "Вход Spotify отменён. Можно повторить подключение."
-            } else {
-                "Spotify вернул ошибку авторизации: " + error
+            screenScope.launch {
+                busy = true
+                runCatching { oauthClient.rejectAuthorizationError(state) }
+                    .onSuccess {
+                        status = if (error == "access_denied") {
+                            "Вход Spotify отменён. Можно повторить подключение."
+                        } else {
+                            "Spotify вернул ошибку авторизации: " + error
+                        }
+                    }
+                    .onFailure { failure ->
+                        status = failure.message ?: "Не удалось проверить ответ Spotify."
+                    }
+                busy = false
             }
-            busy = false
             return
         }
         if (code.isBlank() || state.isBlank()) {
-            oauthClient.cancelPendingAuthorization()
-            status = "Spotify вернул неполный ответ авторизации. Повтори вход."
+            // A malformed callback has not proven ownership of the pending PKCE session.
+            // Keep it intact; the next valid callback must still pass state verification.
+            status = "Spotify вернул неполный ответ авторизации. Ожидающая PKCE-сессия сохранена; повтори вход."
             busy = false
             return
         }
@@ -402,24 +518,76 @@ class SpotifyConnectActivity : ComponentActivity() {
             runCatching { oauthClient.completeAuthorization(code, state) }
                 .onSuccess { connected ->
                     account = connected
-                    status = "Spotify подключён: ${connected.displayName}. Синхронизирую Liked Songs…"
+                    status = "Spotify подключён: ${connected.displayName}. Проверяю Spotify Connect…"
+                    refreshDevices()
                 }
                 .onFailure { failure ->
-                    status = failure.message?.takeIf(String::isNotBlank)
-                        ?: "Не удалось завершить вход Spotify. Проверь зарегистрированный Redirect URI."
+                    status = when (failure) {
+                        is SpotifyProfileFetchException ->
+                            "${failure.message} Нажми «Проверить сохранённую сессию» после восстановления сети."
+                        else ->
+                            failure.message?.takeIf(String::isNotBlank)
+                                ?: "Не удалось завершить вход Spotify. Сверь Client ID и Redirect URI с Developer Dashboard."
+                    }
                 }
             busy = false
             if (account != null) syncSavedTracks()
         }
     }
 
+    private fun refreshDevices() {
+        screenScope.launch {
+            runCatching { oauthClient.getConnectDevices() }
+                .onSuccess { available ->
+                    devices = available
+                    selectedDeviceId = available.firstOrNull { it.isActive }?.id
+                        ?: selectedDeviceId?.takeIf { id -> available.any { it.id == id } }
+                    deviceStatus = if (available.isEmpty()) {
+                        "Активных устройств Spotify Connect пока нет. Открой Spotify на устройстве и обнови список."
+                    } else {
+                        "Найдено устройств: ${available.size}. Выбери устройство, чтобы переключить воспроизведение."
+                    }
+                }
+                .onFailure { error ->
+                    deviceStatus = error.message ?: "Не удалось получить устройства Spotify Connect."
+                }
+        }
+    }
+
+    private fun activateDevice(device: SpotifyConnectDevice) {
+        screenScope.launch {
+            busy = true
+            status = "Переключаю Spotify Connect на ${device.name}…"
+            runCatching { oauthClient.transferPlayback(device.id, play = false) }
+                .onSuccess {
+                    selectedDeviceId = device.id
+                    status = "Spotify Connect переключён на ${device.name}."
+                    deviceStatus = "Подключено: ${device.name}"
+                    refreshDevices()
+                }
+                .onFailure { error ->
+                    status = error.message ?: "Не удалось переключить устройство Spotify Connect."
+                }
+            busy = false
+        }
+    }
+
     private fun playSavedTrack(track: SpotifySavedTrack) {
+        if (!track.isPlayable) {
+            status = "Эта композиция недоступна для воспроизведения в текущем регионе."
+            return
+        }
         screenScope.launch {
             busy = true
             status = "Запускаю «${track.title}» на активном Spotify Connect-устройстве…"
-            runCatching { oauthClient.playTrack("spotify:track:${track.id}") }
+            runCatching { oauthClient.playTrack("spotify:track:${track.id}", selectedDeviceId) }
                 .onSuccess {
-                    status = "Команда отправлена: ${track.title} · ${track.artists}"
+                    val current = runCatching { oauthClient.getPlaybackState() }.getOrNull()
+                    status = if (current?.track?.id == track.id && current.isPlaying) {
+                        "Воспроизводится: ${track.title} · ${track.artists}"
+                    } else {
+                        "Spotify принял команду. Ожидаю подтверждения воспроизведения на устройстве."
+                    }
                 }
                 .onFailure { error ->
                     status = error.message ?: "Не удалось запустить композицию Spotify."
@@ -445,7 +613,12 @@ class SpotifyConnectActivity : ComponentActivity() {
                     else -> oauthClient.skipToNext()
                 }
             }.onSuccess {
-                status = "Команда Spotify выполнена."
+                val current = runCatching { oauthClient.getPlaybackState() }.getOrNull()
+                status = when {
+                    current == null -> "Spotify не сообщил об активном воспроизведении."
+                    current.isPlaying -> "Spotify воспроизводит: ${current.track?.title ?: "контент другого типа"}"
+                    else -> "Spotify подтвердил состояние паузы."
+                }
             }.onFailure { error ->
                 status = error.message ?: "Не удалось выполнить команду Spotify."
             }

@@ -183,7 +183,7 @@ jobs:
                 print("Settings accessibility node not found; keeping home screenshots.")
                 raise SystemExit(0)
 
-            values = [int(value) for value in re.findall(r"\\d+", target)]
+            values = [int(value) for value in re.findall(r"\d+", target)]
             if len(values) != 4:
                 print(f"Invalid settings bounds: {target}")
                 raise SystemExit(0)
@@ -200,6 +200,70 @@ jobs:
             else
               echo "UIAutomator timed out; preserving home screenshots."
             fi
+            adb_cmd shell pidof com.glitchik.app >/dev/null
+
+            # Capture the in-app Spotify shelf without requiring a personal Spotify account.
+            adb_cmd shell input keyevent 4
+            sleep 3
+            if python - <<'PY'
+            import re
+            import subprocess
+            import time
+            import xml.etree.ElementTree as ET
+
+            def tap_clickable_text(value):
+                try:
+                    subprocess.run(
+                        ["adb", "shell", "uiautomator", "dump", "/sdcard/glitchik-window.xml"],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25
+                    )
+                    xml = subprocess.check_output(
+                        ["adb", "shell", "cat", "/sdcard/glitchik-window.xml"],
+                        text=True, timeout=15
+                    )
+                    tree = ET.fromstring(xml)
+                except (subprocess.SubprocessError, ET.ParseError, OSError) as error:
+                    print(f"Could not inspect UI for {value}: {error}")
+                    return False
+
+                for node in tree.iter("node"):
+                    if node.attrib.get("clickable") != "true":
+                        continue
+                    if node.attrib.get("text") != value and node.attrib.get("content-desc") != value:
+                        continue
+                    bounds = [int(item) for item in re.findall(r"\d+", node.attrib.get("bounds", ""))]
+                    if len(bounds) != 4:
+                        continue
+                    x = (bounds[0] + bounds[2]) // 2
+                    y = (bounds[1] + bounds[3]) // 2
+                    subprocess.run(
+                        ["adb", "shell", "input", "tap", str(x), str(y)],
+                        check=True, timeout=15
+                    )
+                    time.sleep(3)
+                    return True
+                print(f"Clickable UI item not found: {value}")
+                return False
+
+            if not tap_clickable_text("Медиатека"):
+                raise SystemExit(1)
+            if not tap_clickable_text("Spotify"):
+                raise SystemExit(1)
+            PY
+            then
+              sleep 2
+              adb_cmd exec-out screencap -p > ui-screenshots/04-library-spotify-empty.png
+            else
+              echo "Spotify library screenshot skipped: matching navigation item was unavailable."
+            fi
+
+            adb_cmd shell am start -W -n com.glitchik.app/.mascot.MascotActivity
+            sleep 4
+            adb_cmd exec-out screencap -p > ui-screenshots/05-bloobby-mascot.png
+
+            adb_cmd shell am start -W -n com.glitchik.app/.integration.SpotifyConnectActivity
+            sleep 4
+            adb_cmd exec-out screencap -p > ui-screenshots/06-spotify-connect.png
             adb_cmd shell pidof com.glitchik.app >/dev/null
       - name: Upload emulator screenshots
         if: always()

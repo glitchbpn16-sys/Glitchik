@@ -41,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -53,10 +52,10 @@ import androidx.media3.common.Player
 import java.util.Locale
 
 private val SpotifyBlack = Color(0xFF121212)
-private val SpotifySurface = Color(0xFF242424)
+private val SpotifySurface = Color(0xFF181818)
 private val SpotifyWhite = Color(0xFFFFFFFF)
 private val SpotifyMuted = Color(0xFFB3B3B3)
-private val SpotifyGreen = Color(0xFF1ED760)
+private val SpotifyGreen = Color(0xFF1DB954)
 private val SpotifyTrack = Color(0xFF5E5E5E)
 
 @Composable
@@ -92,16 +91,7 @@ internal fun SpotifyNowPlayingScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF24382B),
-                        Color(0xFF19231C),
-                        SpotifyBlack,
-                        SpotifyBlack
-                    )
-                )
-            )
+            .background(SpotifyBlack)
     ) {
         val landscape = maxWidth > maxHeight
         val displayedPosition = if (isScrubbing) scrubPosition else positionMs
