@@ -844,14 +844,16 @@ private class SpotifyTokenStore(context: Context) {
     @Synchronized
     fun load(): SpotifyToken? {
         val json = loadEncrypted(PAYLOAD_KEY) ?: return null
-        return runCatching {
-            SpotifyToken(
-                accessToken = json.optString("access_token"),
-                refreshToken = json.optString("refresh_token"),
-                expiresAtEpochSeconds = json.optLong("expires_at"),
-                scope = json.optString("scope")
-            ).takeIf { it.accessToken.isNotBlank() }
-        }.getOrNull()
+        val token = SpotifyToken(
+            accessToken = json.optString("access_token"),
+            refreshToken = json.optString("refresh_token"),
+            expiresAtEpochSeconds = json.optLong("expires_at"),
+            scope = json.optString("scope")
+        )
+        if (token.accessToken.isBlank()) {
+            throw IllegalStateException("Сохранённая сессия Spotify не содержит access token. Запись сохранена; подключи аккаунт заново.")
+        }
+        return token
     }
 
     @Synchronized
@@ -868,15 +870,15 @@ private class SpotifyTokenStore(context: Context) {
     @Synchronized
     fun loadPending(): PendingSpotifyAuthorization? {
         val json = loadEncrypted(PENDING_KEY) ?: return null
-        return runCatching {
-            PendingSpotifyAuthorization(
-                verifier = json.optString("verifier"),
-                state = json.optString("state"),
-                redirectUri = json.optString("redirect_uri")
-            ).takeIf {
-                it.verifier.isNotBlank() && it.state.isNotBlank() && it.redirectUri.isNotBlank()
-            }
-        }.getOrNull()
+        val pending = PendingSpotifyAuthorization(
+            verifier = json.optString("verifier"),
+            state = json.optString("state"),
+            redirectUri = json.optString("redirect_uri")
+        )
+        if (pending.verifier.isBlank() || pending.state.isBlank() || pending.redirectUri.isBlank()) {
+            throw IllegalStateException("Сохранённые данные входа Spotify повреждены. Запись сохранена; начни вход заново.")
+        }
+        return pending
     }
 
     @Synchronized
@@ -915,9 +917,11 @@ private class SpotifyTokenStore(context: Context) {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
             JSONObject(String(cipher.doFinal(encrypted), StandardCharsets.UTF_8))
-        } catch (_: Exception) {
-            preferences.edit().remove(key).commit()
-            null
+        } catch (error: Exception) {
+            throw IllegalStateException(
+                "Не удалось расшифровать сохранённые данные Spotify через Android Keystore. Запись не удалена; проверь состояние хранилища устройства или подключи аккаунт заново.",
+                error
+            )
         }
     }
 
