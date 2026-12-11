@@ -202,6 +202,21 @@ class SpotifyOAuthClient(
         ensurePlaybackCommandSucceeded(response, "воспроизведение")
     }
 
+    suspend fun playTracks(trackUris: List<String>, deviceId: String? = null) = withContext(Dispatchers.IO) {
+        require(trackUris.isNotEmpty() && trackUris.size <= 100) { "Можно запустить от 1 до 100 треков за один запрос." }
+        require(trackUris.all { it.matches(Regex("^spotify:track:[A-Za-z0-9]{10,32}$")) }) {
+            "Список содержит некорректный Spotify track URI."
+        }
+        val bodyUris = org.json.JSONArray().apply { trackUris.forEach { put(it) } }
+        val response = authenticatedApiRequest(
+            method = "PUT",
+            path = apiPathWithQuery("/me/player/play", mapOf("device_id" to deviceId)),
+            body = JSONObject().put("uris", bodyUris).toString(),
+            requiredScope = "user-modify-playback-state",
+            scopeError = "Для запуска музыки переподключи Spotify и разреши управление воспроизведением."
+        )
+        ensurePlaybackCommandSucceeded(response, "воспроизведение очереди Spotify")
+    }
     suspend fun playContext(
         contextUri: String,
         offsetUri: String? = null,
