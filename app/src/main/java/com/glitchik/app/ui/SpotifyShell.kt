@@ -188,6 +188,7 @@ internal fun SpotifyShell(
                         onOpenLocalLibrary = onOpenLocalLibrary,
                         onOpenOtherSources = onOpenOtherSources,
                         onOpenSettings = onOpenSettings,
+                        onOpenEqualizer = onOpenEqualizer,
                         onOpenBloobby = onOpenBloobby
                     )
                 }
@@ -325,6 +326,7 @@ private fun SpotifySidebar(
     onOpenLocalLibrary: () -> Unit,
     onOpenOtherSources: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenEqualizer: () -> Unit,
     onOpenBloobby: () -> Unit
 ) {
     Column(modifier.background(SpotifySidebar).padding(horizontal = 12.dp, vertical = 16.dp)) {
@@ -383,6 +385,7 @@ private fun SpotifySidebar(
                 TextButton(onClick = onOpenOtherSources, modifier = Modifier.fillMaxWidth()) { Text("Другие источники", color = SpotifySubtle) }
                 TextButton(onClick = onOpenBloobby, modifier = Modifier.fillMaxWidth()) { Text("Bloobby", color = SpotifySubtle) }
                 TextButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text("Настройки Glitchik", color = SpotifySubtle) }
+                TextButton(onClick = onOpenEqualizer, modifier = Modifier.fillMaxWidth()) { Text("Эквалайзер", color = SpotifySubtle) }
             }
         }
     }
