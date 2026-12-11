@@ -132,6 +132,7 @@ internal fun SpotifyShell(
     selectedPlaylist: SpotifyUserPlaylist?,
     selectedAlbum: SpotifySavedAlbum?,
     remotePlayback: SpotifyRemotePlaybackState?,
+    recentlyPlayed: List<SpotifyRecentlyPlayedTrack>,
     page: SpotifyShellPage,
     searchQuery: String,
     searchResults: List<SpotifyPlaylistTrack>,
@@ -214,6 +215,7 @@ internal fun SpotifyShell(
                             tracks = tracks,
                             albums = albums,
                             playlists = playlists,
+                            recentlyPlayed = recentlyPlayed,
                             loading = loading,
                             syncProgress = syncProgress,
                             onPageChange = onPageChange,
@@ -478,6 +480,7 @@ private fun SpotifyHomeContent(
     tracks: List<SpotifySavedTrack>,
     albums: List<SpotifySavedAlbum>,
     playlists: List<SpotifyUserPlaylist>,
+    recentlyPlayed: List<SpotifyRecentlyPlayedTrack>,
     loading: Boolean,
     syncProgress: String?,
     onPageChange: (SpotifyShellPage) -> Unit,
@@ -495,7 +498,7 @@ private fun SpotifyHomeContent(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Главная", color = SpotifyText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    profile?.displayName?.let { "Музыка аккаунта $it" } ?: "Твои музыка и плейлисты",
+                    profile?.let { account -> account.email?.takeIf(String::isNotBlank) ?: account.displayName } ?: "Твои музыка и плейлисты",
                     color = SpotifySubtle,
                     fontSize = 13.sp
                 )
@@ -548,7 +551,7 @@ private fun SpotifyHomeContent(
                     SpotifySectionHeading("Твои плейлисты", action = "Показать все") { onPageChange(SpotifyShellPage.PLAYLISTS) }
                     if (playlists.isEmpty()) SpotifyEmptyLine("В аккаунте пока нет доступных плейлистов.")
                     else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        playlists.take(4).forEach { playlist ->
+                        playlists.take(if (widthDp >= 700) 4 else 2).forEach { playlist ->
                             SpotifyArtworkTile(
                                 modifier = Modifier.weight(1f),
                                 title = playlist.name,
@@ -562,16 +565,16 @@ private fun SpotifyHomeContent(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SpotifySectionHeading("Недавно сохранённые", action = "Открыть библиотеку") { onPageChange(SpotifyShellPage.LIKED_SONGS) }
-                    tracks.take(5).forEachIndexed { index, track ->
+                    SpotifySectionHeading("Недавно слушали", action = "Открыть историю") { onPageChange(SpotifyShellPage.HOME) }
+                    recentlyPlayed.take(5).forEachIndexed { index, entry ->
                         SpotifyTrackRow(
                             index = index + 1,
-                            track = track.toSpotifyPlaylistTrack(),
+                            track = entry.track,
                             widthDp = widthDp,
-                            onClick = { onPlayTrack(track.spotifyUri) }
+                            onClick = { onPlayTrack(entry.track.spotifyUri) }
                         )
                     }
-                    if (tracks.isEmpty() && !loading) SpotifyEmptyLine("Сохранённых композиций нет.")
+                    if (recentlyPlayed.isEmpty() && !loading) SpotifyEmptyLine("Недавние прослушивания не найдены.")
                 }
             }
         }
