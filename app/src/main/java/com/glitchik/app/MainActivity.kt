@@ -398,6 +398,10 @@ class MainActivity : ComponentActivity() {
     private val spotifyRemotePlaybackState = mutableStateOf<com.glitchik.app.integration.SpotifyRemotePlaybackState?>(null)
     private val spotifyPlaybackSelectedState = mutableStateOf(false)
     private val spotifyRecentlyPlayedState = mutableStateOf<List<com.glitchik.app.integration.SpotifyRecentlyPlayedTrack>>(emptyList())
+    private val spotifyTopTracksState = mutableStateOf<List<com.glitchik.app.integration.SpotifyPlaylistTrack>>(emptyList())
+    private val spotifyTopTracksLoadingState = mutableStateOf(false)
+    private val spotifyTopTracksErrorState = mutableStateOf<String?>(null)
+    private val spotifyTopTracksRangeState = mutableStateOf("medium_term")
     private val spotifyTimeSearchResultState = mutableStateOf<com.glitchik.app.integration.SpotifyTimeFinderResult?>(null)
     private val spotifyTimeSearchLoadingState = mutableStateOf(false)
     private val spotifyTimeSearchErrorState = mutableStateOf<String?>(null)
@@ -412,6 +416,8 @@ class MainActivity : ComponentActivity() {
     private var spotifySyncJob: Job? = null
     private var spotifyPlaybackPollingJob: Job? = null
     private var spotifyTimeSearchJob: Job? = null
+    private var spotifyTopTracksJob: Job? = null
+    private var spotifyPlaylistMutationJob: Job? = null
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         runOnUiThread { refreshEqualizerUiState() }
     }
@@ -532,6 +538,10 @@ class MainActivity : ComponentActivity() {
                 spotifyRemotePlayback = spotifyRemotePlaybackState.value,
                 spotifyPlaybackSelected = spotifyPlaybackSelectedState.value,
                 spotifyRecentlyPlayed = spotifyRecentlyPlayedState.value,
+                spotifyTopTracks = spotifyTopTracksState.value,
+                spotifyTopTracksLoading = spotifyTopTracksLoadingState.value,
+                spotifyTopTracksError = spotifyTopTracksErrorState.value,
+                spotifyTopTracksRange = spotifyTopTracksRangeState.value,
                 spotifyTimeSearchResult = spotifyTimeSearchResultState.value,
                 spotifyTimeSearchLoading = spotifyTimeSearchLoadingState.value,
                 spotifyTimeSearchError = spotifyTimeSearchErrorState.value,
@@ -545,6 +555,8 @@ class MainActivity : ComponentActivity() {
                 spotifyVolumeError = spotifyVolumeErrorState.value,
                 onSpotifyRefresh = { refreshSpotifySessionAndLibrary(force = true) },
                 onSpotifyFindPlaysAtTime = ::findSpotifyPlaysAtTime,
+                onSpotifyLoadTopTracks = ::loadSpotifyTopTracks,
+                onSpotifyCreatePlaylist = ::createSpotifyPlaylist,
                 onSpotifySelectPlaylist = ::openSpotifyPlaylist,
                 onSpotifySelectAlbum = ::openSpotifyAlbum,
                 onSpotifyPlayTrackUri = ::playSpotifyRemoteTrack,
@@ -621,6 +633,8 @@ class MainActivity : ComponentActivity() {
         spotifySyncJob?.cancel()
         spotifyPlaybackPollingJob?.cancel()
         spotifyTimeSearchJob?.cancel()
+        spotifyTopTracksJob?.cancel()
+        spotifyPlaylistMutationJob?.cancel()
         libraryScanThread?.interrupt()
         libraryScanThread = null
         onlineScope.cancel()
@@ -660,6 +674,10 @@ class MainActivity : ComponentActivity() {
                     spotifyPlaybackSelectedState.value = false
                     spotifyRemotePlaybackState.value = null
                     spotifyRecentlyPlayedState.value = emptyList()
+                    spotifyTopTracksJob?.cancel()
+                    spotifyTopTracksState.value = emptyList()
+                    spotifyTopTracksLoadingState.value = false
+                    spotifyTopTracksErrorState.value = null
                     spotifyTimeSearchJob?.cancel()
                     spotifyTimeSearchResultState.value = null
                     spotifyTimeSearchLoadingState.value = false
@@ -766,6 +784,78 @@ class MainActivity : ComponentActivity() {
                     error.message ?: "Не удалось получить историю Spotify. Попробуй подключить аккаунт заново."
             } finally {
                 spotifyTimeSearchLoadingState.value = false
+            }
+        }
+    }
+
+    private fun loadSpotifyTopTracks(timeRange: String) {
+        if (timeRange !in setOf("short_term", "medium_term", "long_term")) {
+            spotifyTopTracksErrorState.value = "Неизвестный период Top Tracks."
+            return
+        }
+        if (spotifyAccountState.value == null) {
+            spotifyTopTracksErrorState.value = "Сначала подключи Spotify."
+            return
+        }
+        spotifyTopTracksRangeState.value = timeRange
+        spotifyTopTracksJob?.cancel()
+        spotifyTopTracksJob = onlineScope.launch {
+            spotifyTopTracksLoadingState.value = true
+            spotifyTopTracksErrorState.value = null
+            try {
+                spotifyTopTracksState.value = spotifyOAuthClient.getTopTracks(timeRange, limit = 20)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                spotifyTopTracksErrorState.value = error.message
+                    ?: "Не удалось получить Top Tracks Spotify."
+            } finally {
+                spotifyTopTracksLoadingState.value = false
+            }
+        }
+    }
+
+    private fun createSpotifyPlaylist(
+        name: String,
+        description: String,
+        isPublic: Boolean,
+        trackUris: List<String>
+    ) {
+        if (spotifyPlaylistMutationJob?.isActive == true) return
+        spotifyPlaylistMutationJob = onlineScope.launch {
+            spotifyLibraryLoadingState.value = true
+            spotifyLibraryErrorState.value = null
+            spotifySyncProgressState.value = "Создание плейлиста Spotify…"
+            try {
+                val created = spotifyOAuthClient.createPlaylist(name, description, isPublic)
+                if (trackUris.isNotEmpty()) {
+                    try {
+                        spotifyOAuthClient.addTracksToPlaylist(created.id, trackUris, isPublic)
+                    } catch (error: Exception) {
+                        runCatching { spotifyOAuthClient.getCurrentUserPlaylists() }
+                            .onSuccess { values ->
+                                spotifyUserPlaylistsState.value = values
+                                providerLibraryStore.saveSpotifyPlaylists(values)
+                            }
+                        throw IllegalStateException(
+                            "Плейлист «${created.name}» создан, но добавить треки не удалось: ${error.message}",
+                            error
+                        )
+                    }
+                }
+                val refreshed = spotifyOAuthClient.getCurrentUserPlaylists()
+                spotifyUserPlaylistsState.value = refreshed
+                providerLibraryStore.saveSpotifyPlaylists(refreshed)
+                spotifySelectedPlaylistState.value = created.copy(trackCount = trackUris.size)
+                spotifyLibraryErrorState.value = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                spotifyLibraryErrorState.value = error.message
+                    ?: "Не удалось создать плейлист Spotify."
+            } finally {
+                spotifyLibraryLoadingState.value = false
+                spotifySyncProgressState.value = null
             }
         }
     }
@@ -1848,6 +1938,10 @@ private fun GlitchikApp(
     spotifyRemotePlayback: com.glitchik.app.integration.SpotifyRemotePlaybackState?,
     spotifyPlaybackSelected: Boolean,
     spotifyRecentlyPlayed: List<com.glitchik.app.integration.SpotifyRecentlyPlayedTrack>,
+    spotifyTopTracks: List<com.glitchik.app.integration.SpotifyPlaylistTrack>,
+    spotifyTopTracksLoading: Boolean,
+    spotifyTopTracksError: String?,
+    spotifyTopTracksRange: String,
     spotifyTimeSearchResult: com.glitchik.app.integration.SpotifyTimeFinderResult?,
     spotifyTimeSearchLoading: Boolean,
     spotifyTimeSearchError: String?,
@@ -1861,6 +1955,8 @@ private fun GlitchikApp(
     spotifyVolumeError: String?,
     onSpotifyRefresh: () -> Unit,
     onSpotifyFindPlaysAtTime: (Int, Int) -> Unit,
+    onSpotifyLoadTopTracks: (String) -> Unit,
+    onSpotifyCreatePlaylist: (String, String, Boolean, List<String>) -> Unit,
     onSpotifySelectPlaylist: (com.glitchik.app.integration.SpotifyUserPlaylist) -> Unit,
     onSpotifySelectAlbum: (com.glitchik.app.integration.SpotifySavedAlbum) -> Unit,
     onSpotifyPlayTrackUri: (String) -> Unit,
@@ -2106,6 +2202,10 @@ private fun GlitchikApp(
                 spotifyPlaybackSelected = spotifyPlaybackSelected,
                 localPlayback = localPlaybackUi,
                 recentlyPlayed = spotifyRecentlyPlayed,
+                topTracks = spotifyTopTracks,
+                topTracksLoading = spotifyTopTracksLoading,
+                topTracksError = spotifyTopTracksError,
+                topTracksRange = spotifyTopTracksRange,
                 timeSearchResult = spotifyTimeSearchResult,
                 timeSearchLoading = spotifyTimeSearchLoading,
                 timeSearchError = spotifyTimeSearchError,
@@ -2121,6 +2221,8 @@ private fun GlitchikApp(
                 onSearchQueryChange = { searchQuery = it },
                 onSearch = { onSearchOnline(searchQuery, setOf(CatalogSource.SPOTIFY)) },
                 onFindPlaysAtTime = onSpotifyFindPlaysAtTime,
+                onLoadTopTracks = onSpotifyLoadTopTracks,
+                onCreatePlaylist = onSpotifyCreatePlaylist,
                 onOpenSpotifyLink = onOpenProviderLink,
                 onConnect = launchSpotifyLibrary,
                 onRefresh = onSpotifyRefresh,
