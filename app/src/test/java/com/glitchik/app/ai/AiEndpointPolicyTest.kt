@@ -8,9 +8,19 @@ class AiEndpointPolicyTest {
     @Test
     fun acceptsRemoteHttpsEndpointsAndRemovesTrailingSlash() {
         assertEquals(
-            "https://openrouter.ai/api/v1",
-            AiEndpointPolicy.normalizeBaseUrl("  https://openrouter.ai/api/v1///  ")
+            "https://api.example.com/v1",
+            AiEndpointPolicy.normalizeBaseUrl("  https://api.example.com/v1///  ")
         )
+    }
+
+    @Test
+    fun rejectsOpenRouterForThisAgeRestrictedBuild() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AiEndpointPolicy.normalizeBaseUrl("https://openrouter.ai/api/v1")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AiEndpointPolicy.normalizeBaseUrl("https://custom.openrouter.ai/api/v1")
+        }
     }
 
     @Test

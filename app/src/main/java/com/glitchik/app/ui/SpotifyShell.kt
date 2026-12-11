@@ -45,7 +45,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.VolumeDown
 import androidx.compose.material3.Button
@@ -1077,13 +1076,6 @@ private fun SpotifyPlayerDock(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
-                        onClick = { onShuffle(!(playback?.shuffleEnabled ?: false)) },
-                        enabled = hasPlayback,
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать", tint = if (playback?.shuffleEnabled == true) SpotifyGreen else SpotifySubtle, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(
                         onClick = {
                             val next = when (playback?.repeatMode) {
                                 "off" -> "context"
@@ -1130,9 +1122,6 @@ private fun SpotifyPlayerDock(
                 }
                 Column(Modifier.weight(1.5f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = { onShuffle(!(playback?.shuffleEnabled ?: false)) }, enabled = hasPlayback, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать", tint = if (playback?.shuffleEnabled == true) SpotifyGreen else SpotifySubtle, modifier = Modifier.size(17.dp))
-                        }
                         IconButton(onClick = onPrevious, enabled = hasPlayback, modifier = Modifier.size(34.dp)) {
                             Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = SpotifyText)
                         }
@@ -1303,14 +1292,6 @@ private fun SpotifyLocalPlayerDock(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { onShuffle(!playback.isShuffle) }, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            Icons.Filled.Shuffle,
-                            contentDescription = "Перемешать локальную очередь",
-                            tint = if (playback.isShuffle) SpotifyGreen else SpotifySubtle,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
                     IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = SpotifyText)
                     }
@@ -1365,13 +1346,6 @@ private fun SpotifyLocalPlayerDock(
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(onClick = { onShuffle(!playback.isShuffle) }, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        Icons.Filled.Shuffle,
-                        contentDescription = "Перемешать локальную очередь",
-                        tint = if (playback.isShuffle) SpotifyGreen else SpotifySubtle
                     )
                 }
                 IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {

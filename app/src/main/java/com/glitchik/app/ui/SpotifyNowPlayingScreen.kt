@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -359,14 +358,6 @@ private fun SpotifyTransport(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
-            Icon(
-                Icons.Filled.Shuffle,
-                contentDescription = "Перемешать",
-                tint = if (isShuffle) SpotifyGreen else SpotifyMuted,
-                modifier = Modifier.size(23.dp)
-            )
-        }
         IconButton(onClick = onPrevious, enabled = hasTrack) {
             Icon(
                 Icons.Filled.SkipPrevious,

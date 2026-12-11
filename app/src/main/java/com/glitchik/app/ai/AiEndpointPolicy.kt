@@ -35,6 +35,9 @@ object AiEndpointPolicy {
             "Query-параметры и фрагменты запрещены в API Base URL."
         }
         require(uri.port == -1 || uri.port in 1..65_535) { "Некорректный порт API endpoint." }
+        require(host != "openrouter.ai" && !host.endsWith(".openrouter.ai")) {
+            "OpenRouter доступен только пользователям от 18 лет; это подключение отключено в этой сборке."
+        }
 
         when (scheme) {
             "https" -> Unit

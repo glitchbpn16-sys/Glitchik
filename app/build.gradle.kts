@@ -11,8 +11,8 @@ android {
         applicationId = "com.glitchik.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.27.0"
+        versionCode = 30
+        versionName = "0.27.1"
     }
 
     buildFeatures {
@@ -46,9 +46,6 @@ dependencies {
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
-    // NewPipe Extractor is GPL-3.0-or-later, compatible with this GPL-3.0 app.
-    // NIO desugaring keeps NewPipeExtractor compatible with minSdk 24.
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
     testImplementation("junit:junit:4.13.2")

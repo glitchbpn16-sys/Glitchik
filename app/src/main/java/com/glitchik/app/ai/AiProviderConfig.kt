@@ -26,12 +26,6 @@ data class AiProviderPreset(
 object AiProviderCatalog {
     val presets = listOf(
         AiProviderPreset(
-            id = "openrouter",
-            name = "OpenRouter",
-            baseUrl = "https://openrouter.ai/api/v1",
-            protocol = AiProtocol.OPENAI_COMPATIBLE
-        ),
-        AiProviderPreset(
             id = "openai",
             name = "OpenAI",
             baseUrl = "https://api.openai.com/v1",
