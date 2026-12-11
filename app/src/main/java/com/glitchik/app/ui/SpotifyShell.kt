@@ -218,6 +218,8 @@ internal fun SpotifyShell(
                             recentlyPlayed = recentlyPlayed,
                             loading = loading,
                             syncProgress = syncProgress,
+                            errorMessage = errorMessage,
+                            onRefresh = onRefresh,
                             onPageChange = onPageChange,
                             onSelectAlbum = onSelectAlbum,
                             onSelectPlaylist = onSelectPlaylist,
@@ -229,6 +231,7 @@ internal fun SpotifyShell(
                             query = searchQuery,
                             results = searchResults,
                             loading = searchLoading,
+                            errorMessage = errorMessage,
                             onQueryChange = onSearchQueryChange,
                             onSearch = onSearch,
                             onPlayTrack = onPlayTrack
@@ -483,6 +486,8 @@ private fun SpotifyHomeContent(
     recentlyPlayed: List<SpotifyRecentlyPlayedTrack>,
     loading: Boolean,
     syncProgress: String?,
+    errorMessage: String?,
+    onRefresh: () -> Unit,
     onPageChange: (SpotifyShellPage) -> Unit,
     onSelectAlbum: (SpotifySavedAlbum) -> Unit,
     onSelectPlaylist: (SpotifyUserPlaylist) -> Unit,
@@ -509,6 +514,20 @@ private fun SpotifyHomeContent(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = SpotifyGreen, strokeWidth = 2.dp)
                     Text(syncProgress ?: "Синхронизация медиатеки Spotify…", color = SpotifySubtle, fontSize = 12.sp)
+                }
+            }
+        }
+        errorMessage?.let { message ->
+            item {
+                Surface(color = SpotifyRaised, shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(message, color = Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onRefresh) { Text("Повторить", color = SpotifyText, fontSize = 10.sp) }
+                    }
                 }
             }
         }
@@ -587,6 +606,7 @@ private fun SpotifySearchContent(
     query: String,
     results: List<SpotifyPlaylistTrack>,
     loading: Boolean,
+    errorMessage: String?,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onPlayTrack: (String) -> Unit
@@ -616,6 +636,7 @@ private fun SpotifySearchContent(
         Button(onClick = onSearch, enabled = query.isNotBlank() && !loading, colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black)) {
             Text("Найти")
         }
+        errorMessage?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.padding(vertical = 6.dp)) }
         if (loading) {
             CircularProgressIndicator(modifier = Modifier.padding(16.dp).size(22.dp), color = SpotifyGreen)
         }
@@ -853,7 +874,15 @@ private fun SpotifyTrackRow(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(index?.toString() ?: "♪", color = SpotifySubtle, fontSize = 11.sp, modifier = Modifier.width(24.dp))
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+            if (hovered) {
+                IconButton(onClick = onClick, enabled = track.isPlayable, modifier = Modifier.size(26.dp)) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "Воспроизвести ${track.title}", tint = SpotifyGreen, modifier = Modifier.size(18.dp))
+                }
+            } else {
+                Text(index?.toString() ?: "♪", color = SpotifySubtle, fontSize = 11.sp)
+            }
+        }
         SpotifyArtwork(track.artworkUrl, 42.dp, "Обложка трека")
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1.7f)) {
