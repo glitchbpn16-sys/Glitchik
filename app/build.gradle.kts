@@ -46,6 +46,9 @@ dependencies {
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
+    // NewPipe Extractor is GPL-3.0-or-later; its source adapters are restricted to public providers.
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
     testImplementation("junit:junit:4.13.2")
