@@ -273,7 +273,7 @@ internal object SpotifyLibraryParser {
                 artworkUrl = parsed.artworkUrl,
                 spotifyUri = parsed.spotifyUri,
                 spotifyUrl = parsed.spotifyUrl,
-                isPlayable = parsed.spotifyUri.startsWith("spotify:track:")
+                isPlayable = parsed.isPlayable
             )
         }
 
