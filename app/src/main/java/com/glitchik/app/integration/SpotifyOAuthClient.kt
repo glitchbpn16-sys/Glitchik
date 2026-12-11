@@ -31,6 +31,11 @@ data class SpotifyAccount(
     val email: String? = null
 )
 
+internal class SpotifyProfileFetchException(cause: Exception) : IllegalStateException(
+    "Токен Spotify сохранён, но профиль не загрузился: ${cause.message ?: "ошибка API профиля"}",
+    cause
+)
+
 internal fun parseSpotifyConnectDevices(jsonText: String): List<SpotifyConnectDevice> =
     SpotifyLibraryParser.parseConnectDevices(jsonText)
 
@@ -167,7 +172,11 @@ class SpotifyOAuthClient(
         )
         tokenStore.save(token)
         tokenStore.clearPending()
-        fetchAccount(token.accessToken)
+        try {
+            fetchAccount(token.accessToken)
+        } catch (error: Exception) {
+            throw SpotifyProfileFetchException(error)
+        }
     }
 
     fun cancelPendingAuthorization() {
