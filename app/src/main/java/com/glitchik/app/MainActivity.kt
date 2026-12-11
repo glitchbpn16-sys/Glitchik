@@ -104,6 +104,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,10 +145,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.glitchik.app.player.PlaybackService
+import com.glitchik.app.player.PlayerToolsPolicy
+import com.glitchik.app.player.SleepTimerController
 import com.glitchik.app.security.SecureValueStore
 import com.glitchik.app.playlists.LocalPlaylistStore
 import com.glitchik.app.playlists.StoredPlaylist
@@ -1915,6 +1919,9 @@ private fun GlitchikApp(
     }
 
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
+    var playbackSpeed by remember(player) { mutableFloatStateOf(player?.playbackParameters?.speed ?: 1f) }
+    val sleepTimerRemainingSeconds by SleepTimerController.remainingSeconds.collectAsState()
+    val sleepTimerSelectedMinutes by SleepTimerController.selectedMinutes.collectAsState()
     var isShuffle by remember(player) { mutableStateOf(player?.shuffleModeEnabled == true) }
     var repeatMode by remember(player) { mutableIntStateOf(player?.repeatMode ?: Player.REPEAT_MODE_OFF) }
     var localVolumePercent by remember(player) {
@@ -1950,6 +1957,27 @@ private fun GlitchikApp(
     ) else null
     val libraryCurrentIndex = library.indexOfFirst { it.uri == player?.currentMediaItem?.localConfiguration?.uri }
 
+    val onCyclePlaybackSpeed: () -> Unit = {
+
+        val nextSpeed = PlayerToolsPolicy.nextPlaybackSpeed(playbackSpeed)
+
+        player?.setPlaybackParameters(PlaybackParameters(nextSpeed))
+
+        playbackSpeed = nextSpeed
+
+    }
+
+    val onCycleSleepTimer: () -> Unit = {
+
+        val nextMinutes = PlayerToolsPolicy.nextSleepTimerMinutes(sleepTimerSelectedMinutes)
+
+        if (nextMinutes == 0) SleepTimerController.cancel()
+
+        else player?.let { SleepTimerController.start(it, nextMinutes) }
+
+    }
+
+
     fun syncPlayerDetails() {
         val activePlayer = player ?: return
         currentIndex = activePlayer.currentMediaItemIndex.coerceAtLeast(0)
@@ -1963,6 +1991,7 @@ private fun GlitchikApp(
         durationMs = activePlayer.duration.takeIf { it > 0L }?.toFloat() ?: 0f
         if (!isScrubbing) positionMs = activePlayer.currentPosition.coerceAtLeast(0L).toFloat()
         isPlaying = activePlayer.isPlaying
+        playbackSpeed = activePlayer.playbackParameters.speed
         isShuffle = activePlayer.shuffleModeEnabled
         repeatMode = activePlayer.repeatMode
         if (activePlayer.isCommandAvailable(Player.COMMAND_GET_VOLUME)) {
@@ -1992,6 +2021,9 @@ private fun GlitchikApp(
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { artworkUri = mediaMetadata.artworkUri }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncPlayerDetails() }
+                override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                    playbackSpeed = playbackParameters.speed
+                }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { isShuffle = shuffleModeEnabled }
                 override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
                 override fun onVolumeChanged(volume: Float) {
@@ -2259,6 +2291,10 @@ private fun GlitchikApp(
                             isShuffle = isShuffle, repeatMode = repeatMode,
                             positionMs = positionMs, durationMs = durationMs,
                             isScrubbing = isScrubbing, scrubPosition = scrubPosition,
+                            playbackSpeed = playbackSpeed,
+                            sleepTimerRemainingSeconds = sleepTimerRemainingSeconds,
+                            onCyclePlaybackSpeed = onCyclePlaybackSpeed,
+                            onCycleSleepTimer = onCycleSleepTimer,
                             colors = colors, preset = visualPreset, hasTrack = hasTrack,
                             onScrubStart = { isScrubbing = true; scrubPosition = positionMs },
                             onScrub = { scrubPosition = it },
@@ -3414,7 +3450,9 @@ private fun LibraryScreen(
 private fun PlayerScreen(
     modifier: Modifier, player: Player?, title: String, artist: String, artworkUri: Uri?,
     isPlaying: Boolean, isShuffle: Boolean, repeatMode: Int, positionMs: Float, durationMs: Float,
-    isScrubbing: Boolean, scrubPosition: Float, colors: GlitchPalette, preset: VisualPreset,
+    isScrubbing: Boolean, scrubPosition: Float, playbackSpeed: Float,
+    sleepTimerRemainingSeconds: Long, onCyclePlaybackSpeed: () -> Unit, onCycleSleepTimer: () -> Unit,
+    colors: GlitchPalette, preset: VisualPreset,
     hasTrack: Boolean, queue: List<TrackEntry>, currentIndex: Int,
     onQueueItemSelected: (Int) -> Unit, onRemoveQueueItem: (Int) -> Unit,
     onScrubStart: () -> Unit, onScrub: (Float) -> Unit,
@@ -3434,8 +3472,9 @@ private fun PlayerScreen(
         ?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.startsWith("https://soundcloud.com/") }
 
     if (shouldUseSpotifyNowPlayingShell(preset.designPreset, isNowPlaying = true)) {
+        Column(modifier = modifier.fillMaxSize()) {
         SpotifyNowPlayingScreen(
-            modifier = modifier,
+            modifier = Modifier.weight(1f),
             title = title,
             artist = artist,
             artworkUri = artworkUri,
@@ -3463,6 +3502,14 @@ private fun PlayerScreen(
             onOpenLyrics = onOpenLyrics,
             onOpenSourceLink = onOpenSourceLink
         )
+        PlayerToolsRow(
+            hasTrack = hasTrack,
+            playbackSpeed = playbackSpeed,
+            sleepTimerRemainingSeconds = sleepTimerRemainingSeconds,
+            onCyclePlaybackSpeed = onCyclePlaybackSpeed,
+            onCycleSleepTimer = onCycleSleepTimer
+        )
+        }
         return
     }
 
@@ -3505,6 +3552,9 @@ private fun PlayerScreen(
                 }
             }
             item { PlayerActions(hasTrack, onPickAudio, onOpenLyrics) }
+            item {
+                PlayerToolsRow(hasTrack, playbackSpeed, sleepTimerRemainingSeconds, onCyclePlaybackSpeed, onCycleSleepTimer)
+            }
             item {
                 soundCloudLink?.let { link ->
                     TextButton(onClick = { onOpenSourceLink(link) }, modifier = Modifier.fillMaxWidth()) {
@@ -3583,6 +3633,7 @@ private fun PlayerScreen(
                 PlayerTransport(isPlaying, isShuffle, repeatMode, hasTrack, preset.expressive, colors,
                     onTogglePlay, onPrevious, onNext, onToggleShuffle, onToggleRepeat, compact = compactLandscape)
                 PlayerActions(hasTrack, onPickAudio, onOpenLyrics)
+                PlayerToolsRow(hasTrack, playbackSpeed, sleepTimerRemainingSeconds, onCyclePlaybackSpeed, onCycleSleepTimer)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Далее", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f))
@@ -3701,6 +3752,34 @@ private fun PlayerTransport(
     }
 }
 
+@Composable
+private fun PlayerToolsRow(
+    hasTrack: Boolean,
+    playbackSpeed: Float,
+    sleepTimerRemainingSeconds: Long,
+    onCyclePlaybackSpeed: () -> Unit,
+    onCycleSleepTimer: () -> Unit
+) {
+    val timerLabel = if (sleepTimerRemainingSeconds <= 0L) {
+        "Сон — выкл."
+    } else {
+        val minutes = sleepTimerRemainingSeconds / 60L
+        val seconds = sleepTimerRemainingSeconds % 60L
+        "Сон · " + String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = onCyclePlaybackSpeed, enabled = hasTrack) {
+            Text("Скорость · " + String.format(Locale.ROOT, "%.2fx", playbackSpeed))
+        }
+        TextButton(onClick = onCycleSleepTimer, enabled = hasTrack) {
+            Text(timerLabel)
+        }
+    }
+}
 @Composable
 private fun PlayerActions(
     hasTrack: Boolean, onPickAudio: () -> Unit, onOpenLyrics: () -> Unit
