@@ -480,8 +480,10 @@ class SpotifyOAuthClient(
                             "Spotify продолжает ограничивать запросы. Подожди и повтори поиск позже."
                         )
                     }
-                    val waitSeconds = (response.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
-                        .coerceIn(1L, 86_400L)
+                    val waitSeconds = spotifyAutomaticRetryDelaySeconds(response.retryAfterSeconds)
+                        ?: throw IllegalStateException(
+                            "Spotify просит подождать ${response.retryAfterSeconds} сек. Повтори поиск позже."
+                        )
                     rateLimitRetries += 1
                     delay(waitSeconds * 1_000L)
                 }
@@ -894,6 +896,19 @@ class SpotifyOAuthClient(
 
     }
 }
+
+private const val DEFAULT_HISTORY_RETRY_AFTER_SECONDS = 2L
+private const val MAX_HISTORY_AUTOMATIC_RETRY_AFTER_SECONDS = 30L
+
+/**
+ * Returns a short retry delay suitable for an interactive screen.
+ * A long server-provided Retry-After is surfaced to the user instead of
+ * suspending the screen for minutes or hours.
+ */
+internal fun spotifyAutomaticRetryDelaySeconds(retryAfterSeconds: Long?): Long? =
+    (retryAfterSeconds ?: DEFAULT_HISTORY_RETRY_AFTER_SECONDS)
+        .takeIf { it <= MAX_HISTORY_AUTOMATIC_RETRY_AFTER_SECONDS }
+        ?.coerceAtLeast(1L)
 
 internal fun spotifyIsQuotaExceeded(responseBody: String): Boolean = runCatching {
     val json = JSONObject(responseBody)
