@@ -649,8 +649,7 @@ class SpotifyOAuthClient(
             mapOf(
                 "q" to normalizedQuery,
                 "type" to "track",
-                "limit" to "20",
-                "market" to "from_token"
+                "limit" to "20"
             )
         )
         var rateLimitRetries = 0
