@@ -888,7 +888,10 @@ private class SpotifyTokenStore(context: Context) {
 
     @Synchronized
     fun clear() {
-        preferences.edit().remove(PAYLOAD_KEY).apply()
+        preferences.edit()
+            .remove(PAYLOAD_KEY)
+            .remove(PENDING_KEY)
+            .commit()
     }
 
     private fun saveEncrypted(key: String, json: JSONObject) {
