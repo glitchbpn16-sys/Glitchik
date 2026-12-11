@@ -6,6 +6,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +80,7 @@ import coil3.compose.AsyncImage
 import com.glitchik.app.integration.SpotifyAccount
 import com.glitchik.app.integration.SpotifyPlaylistTrack
 import com.glitchik.app.integration.SpotifyRemotePlaybackState
+import com.glitchik.app.integration.SpotifyRecentlyPlayedTrack
 import com.glitchik.app.integration.SpotifySavedAlbum
 import com.glitchik.app.integration.SpotifySavedTrack
 import com.glitchik.app.integration.SpotifyUserPlaylist
