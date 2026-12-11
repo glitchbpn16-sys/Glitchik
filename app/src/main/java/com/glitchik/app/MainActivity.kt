@@ -736,6 +736,10 @@ class MainActivity : ComponentActivity() {
         controllerState.value?.pause()
         withSpotifyCommand { spotifyOAuthClient.playContext(contextUri, offsetUri) }
     }
+    private fun playSpotifyRemoteTracks(trackUris: List<String>) {
+        controllerState.value?.pause()
+        withSpotifyCommand { spotifyOAuthClient.playTracks(trackUris) }
+    }
 
     private fun toggleSpotifyPlayback() {
         val wasPlaying = spotifyRemotePlaybackState.value?.isPlaying == true
