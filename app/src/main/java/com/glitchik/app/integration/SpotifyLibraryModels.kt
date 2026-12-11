@@ -235,7 +235,7 @@ internal object SpotifyLibraryParser {
         val trackJson = root.optJSONObject("item")
         val track = trackJson?.takeIf {
             it.optNonBlankString("type").let { type -> type == null || type == "track" }
-        }?.let(::parseTrack)?.let { parsed ->
+        }?.let { parseTrack(it) }?.let { parsed ->
             SpotifyPlaylistTrack(
                 id = parsed.id,
                 title = parsed.title,
