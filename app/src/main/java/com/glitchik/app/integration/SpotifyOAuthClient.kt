@@ -607,9 +607,10 @@ class SpotifyOAuthClient(
                 }
             }
 
-            val page = parsePage(requireNotNull(pageResponse).body)
+            val successfulPageResponse = requireNotNull(pageResponse)
+            val page = parsePage(successfulPageResponse.body)
             val rawItemCount = runCatching {
-                JSONObject(response.body).optJSONArray("items")?.length() ?: 0
+                JSONObject(successfulPageResponse.body).optJSONArray("items")?.length() ?: 0
             }.getOrDefault(0)
             total = page.total
             collected.addAll(page.items)
