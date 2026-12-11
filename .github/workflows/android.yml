@@ -130,17 +130,19 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 600
+          force-avd-creation: true
+          emulator-boot-timeout: 900
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
           script: |
             set -euo pipefail
             mkdir -p ui-screenshots
             adb_cmd() { timeout --foreground 45s adb "$@"; }
 
+            adb devices -l || true
             adb_cmd wait-for-device
             timeout --foreground 90s adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
             timeout --foreground 60s adb install artifacts/app-debug.apk
@@ -269,7 +271,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Glitchik-0.27.0-ui-screenshots
+          name: Glitchik-0.27.2-ui-screenshots
           path: ui-screenshots/
           if-no-files-found: warn
           retention-days: 14
