@@ -19,10 +19,21 @@ If the browser remains on the consent page, verify that the exact URI above is r
 - `user-read-private`
 - `user-read-email`
 - `user-library-read`
+- `playlist-read-private`
+- `playlist-read-collaborative`
 - `user-read-playback-state`
 - `user-modify-playback-state`
+- `user-read-recently-played`
 
-The connection screen has an explicit reauthorization action for existing sessions that need the added Connect-device permission.
+The app does not request `streaming`: it controls the official Spotify Connect player and does not stream Spotify audio inside Media3 or the Web Playback SDK. The connection screen has an explicit reauthorization action for existing sessions that need a newly added permission.
+
+## Find a song by approximate time
+
+In the Spotify-style shell, open **Найти по времени** from the navigation or use the action beside the **Недавно слушали** shelf. Select a time from today (the default is about one hour ago) and tap **Найти трек**.
+
+Glitchik calls `GET /v1/me/player/recently-played?limit=50` for every search. It compares Spotify's UTC `played_at` timestamps against the selected local time, shows up to five closest plays in chronological order, displays them in the device's local time zone, and links each result back to Spotify. Selecting a result uses the existing Spotify Connect command path; its Spotify button opens the original Spotify track.
+
+The search result is held only in the current screen state. It is not written to Room, the local listening-history database, or the provider-library metadata cache. Spotify's recently-played endpoint does not include podcast episodes and only exposes a limited recent window; when the selected time predates the oldest returned play, Glitchik shows that oldest available time instead of an empty result.
 
 ## Connect behavior
 
