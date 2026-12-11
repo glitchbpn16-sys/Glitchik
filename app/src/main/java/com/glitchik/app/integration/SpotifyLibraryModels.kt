@@ -57,6 +57,12 @@ data class SpotifyPage<T>(
     val total: Int
 )
 
+data class SpotifyRecentlyPlayedTrack(
+    val track: SpotifyPlaylistTrack,
+    val playedAt: String
+)
+
+
 data class SpotifyConnectDevice(
     val id: String,
     val name: String,
@@ -187,6 +193,26 @@ internal object SpotifyLibraryParser {
             }
         }
         return SpotifyPage(parsed, root.optString("next").nullableUrl(), root.optInt("total", parsed.size))
+    }
+
+    fun parseRecentlyPlayed(jsonText: String): List<SpotifyRecentlyPlayedTrack> {
+        val root = JSONObject(jsonText)
+        val items = root.optJSONArray("items") ?: JSONArray()
+        return buildList {
+            for (index in 0 until items.length()) {
+                val wrapper = items.optJSONObject(index) ?: continue
+                val trackJson = wrapper.optJSONObject("track") ?: continue
+                if (trackJson.optNonBlankString("type")?.let { it != "track" } == true) continue
+                val track = parseTrack(trackJson) ?: continue
+                val playedAt = wrapper.optNonBlankString("played_at") ?: continue
+                add(
+                    SpotifyRecentlyPlayedTrack(
+                        track = track,
+                        playedAt = playedAt
+                    )
+                )
+            }
+        }
     }
 
     fun parseAlbumTracksPage(jsonText: String, albumName: String, artworkUrl: String?): SpotifyPage<SpotifyPlaylistTrack> {
