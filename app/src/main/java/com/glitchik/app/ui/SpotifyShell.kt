@@ -743,7 +743,7 @@ private fun SpotifyCollectionDetail(
     onPlayTrack: (String) -> Unit,
     onPlayAll: () -> Unit
 ) {
-    Column(modifier.fillMaxSize().padding(horizontal = if (wide) 28.dp else 16.dp, vertical = 12.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = if (widthDp >= 840) 28.dp else 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = SpotifySubtle) }
             Text("Назад", color = SpotifySubtle, fontSize = 12.sp)
