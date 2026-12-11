@@ -152,7 +152,7 @@ class SpotifyOAuthClient(
         val pending = tokenStore.loadPending()
             ?: throw IllegalStateException("Сессия входа Spotify устарела. Запусти вход снова.")
         if (!spotifyOAuthStateMatches(pending.state, returnedState)) {
-            tokenStore.clearPending()
+            // Do not let an unsolicited callback invalidate the user's pending login.
             throw SecurityException("Проверка OAuth state не пройдена. Повтори вход в Spotify.")
         }
 
@@ -171,6 +171,15 @@ class SpotifyOAuthClient(
     }
 
     fun cancelPendingAuthorization() {
+        tokenStore.clearPending()
+    }
+
+    suspend fun rejectAuthorizationError(returnedState: String) = withContext(Dispatchers.IO) {
+        val pending = tokenStore.loadPending()
+            ?: throw IllegalStateException("Нет ожидающего входа Spotify. Начни авторизацию заново.")
+        if (!spotifyOAuthStateMatches(pending.state, returnedState)) {
+            throw SecurityException("Spotify вернул ошибку с несовпадающим OAuth state. Ожидающий вход сохранён.")
+        }
         tokenStore.clearPending()
     }
 
