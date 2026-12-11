@@ -355,6 +355,8 @@ internal fun SpotifyShell(
                         )
                         SpotifyShellPage.PLAYLISTS -> SpotifyPlaylistLibraryContent(
                             modifier = Modifier.weight(1f),
+                            isConnected = isConnected,
+                            onConnect = onConnect,
                             playlists = playlists,
                             loading = loading,
                             errorMessage = errorMessage,
@@ -1074,6 +1076,8 @@ private fun SpotifyAlbumLibraryContent(
 @Composable
 private fun SpotifyPlaylistLibraryContent(
     modifier: Modifier,
+    isConnected: Boolean,
+    onConnect: () -> Unit,
     playlists: List<SpotifyUserPlaylist>,
     loading: Boolean,
     errorMessage: String?,
@@ -1087,10 +1091,14 @@ private fun SpotifyPlaylistLibraryContent(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = { showCreateDialog = true },
+                enabled = isConnected && !loading,
                 colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
                 shape = CircleShape
             ) {
                 Text("Создать плейлист")
+            }
+            if (!isConnected) {
+                TextButton(onClick = onConnect) { Text("Подключить Spotify", color = SpotifyGreen) }
             }
         }
         errorMessage?.let { Text(it, color = Color(0xFFFF8C8C), fontSize = 12.sp) }
@@ -1788,7 +1796,9 @@ private fun SpotifyTopTracksContent(
                     }
                 ) {
                     Text(label, color = if (range == key) SpotifyGreen else SpotifySubtle, fontSize = 11.sp)
-                }
+                },
+                    enabled = isConnected && !loading
+                )
             }
         }
         if (!isConnected) {
@@ -1802,14 +1812,14 @@ private fun SpotifyTopTracksContent(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = { onLoadTopTracks(range) },
-                enabled = !loading,
+                enabled = isConnected && !loading,
                 colors = ButtonDefaults.buttonColors(containerColor = SpotifyHover, contentColor = SpotifyText),
                 shape = CircleShape
             ) { Text("Обновить") }
             Spacer(Modifier.width(10.dp))
             Button(
                 onClick = { showCreateDialog = true },
-                enabled = tracks.isNotEmpty() && !loading,
+                enabled = tracks.any { it.isPlayable } && isConnected && !loading,
                 colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
                 shape = CircleShape
             ) { Text("Создать плейлист из Top Tracks") }
