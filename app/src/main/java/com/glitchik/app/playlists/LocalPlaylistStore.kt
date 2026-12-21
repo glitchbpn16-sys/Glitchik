@@ -3,6 +3,7 @@ package com.glitchik.app.playlists
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import com.glitchik.app.nativebridge.GlitchikNative
 
 data class StoredPlaylistTrack(
     val uri: String,
@@ -29,7 +30,9 @@ class LocalPlaylistStore(context: Context) {
 
     @Synchronized
     fun loadAll(): List<StoredPlaylist> = runCatching {
-        val root = JSONArray(preferences.getString(KEY_PLAYLISTS, "[]") ?: "[]")
+        val storedJson = preferences.getString(KEY_PLAYLISTS, "[]") ?: "[]"
+        val normalizedJson = GlitchikNative.nativeNormalizePlaylists(storedJson)
+        val root = JSONArray(normalizedJson)
         buildList {
             for (index in 0 until root.length()) {
                 val playlistJson = root.optJSONObject(index) ?: continue
@@ -78,7 +81,8 @@ class LocalPlaylistStore(context: Context) {
                     .put("tracks", tracks)
             )
         }
-        preferences.edit().putString(KEY_PLAYLISTS, root.toString()).apply()
+        val normalizedJson = GlitchikNative.nativeNormalizePlaylists(root.toString())
+        preferences.edit().putString(KEY_PLAYLISTS, normalizedJson).apply()
     }
 
     private companion object {

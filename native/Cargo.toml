@@ -1,0 +1,3 @@
+[workspace]
+members = ["glitchik-core", "glitchik-android"]
+resolver = "2"

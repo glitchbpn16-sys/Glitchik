@@ -1,40 +1,45 @@
-# Glitchik SoundCloud API gateway
+# Glitchik SoundCloud API gateway (Rust)
 
-This small Cloudflare Worker keeps the SoundCloud Client Secret out of the Android APK.
-The Android client only stores this Worker's HTTPS base URL.
+This Cloudflare Worker is implemented in Rust with the official workers-rs SDK and compiled to WebAssembly. It keeps the SoundCloud Client Secret on the server; the Android app stores only the Worker's HTTPS base URL.
 
-## Prerequisite
+## Prerequisites
 
-SoundCloud's current developer documentation states that creating/registering API
-applications requires Artist Pro. Do not buy a subscription just for Glitchik.
-Use this gateway only if you already have legitimately issued SoundCloud API
-credentials or later obtain access through SoundCloud.
+- Rust stable
+- Node.js and npm
+- The Rust wasm32-unknown-unknown target
+- Wrangler (invoked through npx below)
 
-## Configure and deploy
+Install the WebAssembly target:
 
-1. Install Wrangler and sign in to Cloudflare.
-2. From this folder, set the server-side secrets:
+    rustup target add wasm32-unknown-unknown
 
-   `npx wrangler secret put SC_CLIENT_ID`
+## SoundCloud credentials
 
-   `npx wrangler secret put SC_CLIENT_SECRET`
+SoundCloud developer API access is subject to SoundCloud's current developer eligibility requirements. Use only credentials legitimately issued to you.
 
-3. Deploy:
+Configure secrets in Cloudflare:
 
-   `npx wrangler deploy`
+    npx wrangler secret put SC_CLIENT_ID
+    npx wrangler secret put SC_CLIENT_SECRET
 
-4. In Glitchik > Settings > Online sources, enter the deployed HTTPS Worker URL
-   as the SoundCloud gateway address.
+Never put these values in wrangler.toml, Android preferences, the APK, the repository, screenshots, or chat messages.
 
-The Client Secret must never be copied into Android preferences, source code,
-GitHub, screenshots, or chat messages.
+## Local development and deployment
 
-## Endpoints
+From this directory:
 
-- `GET /api/soundcloud/search?q=...` — returns normalized, playable public tracks.
-- `GET /api/soundcloud/tracks/{id}/stream` — resolves the official API's
-  authorized HLS stream URL just before playback.
+    npx wrangler dev
 
-The Worker does not download, save, rehost, or modify audio. Glitchik must keep
-SoundCloud and uploader attribution visible and link to the original track.
-Only tracks returned by the official API as playable are shown as playable.
+Deploy after signing in to the intended Cloudflare account:
+
+    npx wrangler deploy
+
+The Worker uses the existing name and compatibility date. Deploying the Rust replacement is a separate Cloudflare action; changing this source code does not deploy it automatically.
+
+## HTTP endpoints
+
+- GET /api/soundcloud/search?q=... — returns normalized, playable public tracks.
+- GET /api/soundcloud/tracks/{id}/stream — resolves the official API's authorized HLS stream URL immediately before playback.
+- OPTIONS — handles the existing CORS preflight contract.
+
+The Worker does not download, save, rehost, or modify audio. Glitchik must keep SoundCloud and uploader attribution visible and link to the original track. Only tracks returned by the official API as playable are shown as playable.

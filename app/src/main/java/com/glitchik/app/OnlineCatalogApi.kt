@@ -1,11 +1,10 @@
 package com.glitchik.app
 
-import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import com.glitchik.app.nativebridge.GlitchikNative
 
 enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
@@ -47,148 +46,88 @@ data class OnlineSearchState(
     val soundCloudMessage: String? = null
 )
 
+private fun catalogData(raw: String): JSONObject {
+    val result = JSONObject(raw)
+    if (!result.optBoolean("ok")) {
+        throw IllegalStateException(
+            result.optString("error").takeIf { it.isNotBlank() && it != "null" }
+                ?: "Не удалось выполнить запрос к музыкальному источнику."
+        )
+    }
+    return result.optJSONObject("data") ?: JSONObject()
+}
+
+private fun JSONObject.stringOrNull(key: String): String? =
+    optString(key).takeIf { it.isNotBlank() && it != "null" }
+
+private fun catalogItems(raw: String): List<OnlineCatalogItem> {
+    val data = catalogData(raw)
+    val items = data.optJSONArray("items") ?: JSONArray()
+    return buildList {
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val source = runCatching {
+                CatalogSource.valueOf(item.optString("source"))
+            }.getOrNull() ?: continue
+            val kind = runCatching {
+                CatalogItemKind.valueOf(item.optString("kind"))
+            }.getOrNull() ?: continue
+            val id = item.stringOrNull("id") ?: continue
+            val title = item.stringOrNull("title") ?: continue
+            add(
+                OnlineCatalogItem(
+                    source = source,
+                    kind = kind,
+                    id = id,
+                    title = title,
+                    creator = item.stringOrNull("creator") ?: "Unknown",
+                    collection = item.stringOrNull("collection"),
+                    artworkUrl = item.stringOrNull("artworkUrl"),
+                    durationMs = if (item.isNull("durationMs")) null else item.optLong("durationMs"),
+                    permalinkUrl = item.stringOrNull("permalinkUrl").orEmpty(),
+                    playable = item.optBoolean("playable", false),
+                    attribution = item.stringOrNull("attribution")
+                )
+            )
+        }
+    }
+}
+
 /**
- * Official YouTube Data API v3 adapter. It returns video metadata only.
- * The Data API does not return downloadable media files or audio streams.
+ * Official YouTube Data API v3 adapter. Rust handles HTTP requests and JSON
+ * normalization. The Data API returns video metadata only, not audio streams.
  */
 class YouTubeDataApi {
     suspend fun searchVideos(query: String, apiKey: String): List<OnlineCatalogItem> =
         withContext(Dispatchers.IO) {
-            require(query.isNotBlank()) { "Введи название трека или исполнителя." }
-            require(apiKey.isNotBlank()) { "Добавь YouTube Data API key в Настройках." }
-
-            val uri = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
-                .appendQueryParameter("part", "snippet")
-                .appendQueryParameter("type", "video")
-                .appendQueryParameter("videoEmbeddable", "true")
-                .appendQueryParameter("videoCategoryId", "10")
-                .appendQueryParameter("maxResults", "20")
-                .appendQueryParameter("q", query.trim())
-                .appendQueryParameter("key", apiKey.trim())
-                .build()
-
-            val json = getJson(uri.toString())
-            val items = json.optJSONArray("items") ?: return@withContext emptyList()
-            buildList {
-                for (index in 0 until items.length()) {
-                    val item = items.optJSONObject(index) ?: continue
-                    val id = item.optJSONObject("id")?.optString("videoId").orEmpty()
-                    val snippet = item.optJSONObject("snippet") ?: continue
-                    val title = snippet.optString("title").takeIf(String::isNotBlank) ?: continue
-                    if (id.isBlank()) continue
-                    val thumbnails = snippet.optJSONObject("thumbnails")
-                    val image = thumbnails?.optJSONObject("high")?.optString("url")
-                        ?.takeIf(String::isNotBlank)
-                        ?: thumbnails?.optJSONObject("medium")?.optString("url")
-                    add(
-                        OnlineCatalogItem(
-                            source = CatalogSource.YOUTUBE,
-                            kind = CatalogItemKind.VIDEO,
-                            id = id,
-                            title = title,
-                            creator = snippet.optString("channelTitle", "YouTube"),
-                            artworkUrl = image,
-                            permalinkUrl = "https://www.youtube.com/watch?v=$id",
-                            playable = false,
-                            attribution = "Видео YouTube · просмотр через официальный плеер"
-                        )
-                    )
-                }
-            }
+            catalogItems(GlitchikNative.nativeSearchYouTube(query, apiKey))
         }
 }
 
 /**
- * Native client for the Glitchik SoundCloud gateway.
- *
- * SoundCloud currently treats public API applications as confidential clients.
- * The Client Secret therefore belongs in the gateway's server-side secrets,
- * never in this Android APK.
+ * SoundCloud requests are sent through the official API gateway. Its Client
+ * Secret remains in Cloudflare Secrets and is never bundled in this APK.
  */
 data class SoundCloudResolvedStream(val url: String, val mimeType: String)
 
 class SoundCloudGatewayApi(baseUrl: String) {
-    private val base = normalizeGatewayUrl(baseUrl)
+    private val base = baseUrl.trim().trimEnd('/')
 
     suspend fun searchTracks(query: String): List<OnlineCatalogItem> =
         withContext(Dispatchers.IO) {
-            require(query.isNotBlank()) { "Введи название трека или исполнителя." }
-            val request = Uri.parse("$base/api/soundcloud/search").buildUpon()
-                .appendQueryParameter("q", query.trim())
-                .build()
-            val json = getJson(request.toString())
-            val items = json.optJSONArray("items") ?: return@withContext emptyList()
-            buildList {
-                for (index in 0 until items.length()) {
-                    val item = items.optJSONObject(index) ?: continue
-                    val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
-                    val title = item.optString("title").takeIf(String::isNotBlank) ?: continue
-                    val artist = item.optString("artist").takeIf(String::isNotBlank) ?: "SoundCloud creator"
-                    val duration = item.optLong("duration_ms", -1L).takeIf { it >= 0L }
-                    add(
-                        OnlineCatalogItem(
-                            source = CatalogSource.SOUNDCLOUD,
-                            kind = CatalogItemKind.TRACK,
-                            id = id,
-                            title = title,
-                            creator = artist,
-                            artworkUrl = item.optString("artwork_url").takeIf(String::isNotBlank),
-                            durationMs = duration,
-                            permalinkUrl = item.optString("permalink_url"),
-                            playable = item.optBoolean("playable", false),
-                            attribution = "SoundCloud · $artist"
-                        )
-                    )
-                }
-            }
+            catalogItems(GlitchikNative.nativeSearchSoundCloud(query, base))
         }
 
-    /**
-     * Resolves a short-lived, provider-approved stream URL on demand.
-     * The gateway never returns a permanent cached media URL to the app.
-     */
-    suspend fun resolveStream(itemId: String): SoundCloudResolvedStream = withContext(Dispatchers.IO) {
-        require(itemId.matches(Regex("soundcloud:tracks:[0-9]{1,24}"))) {
-            "Некорректный идентификатор SoundCloud."
+    suspend fun resolveStream(itemId: String): SoundCloudResolvedStream =
+        withContext(Dispatchers.IO) {
+            val data = catalogData(
+                GlitchikNative.nativeResolveSoundCloud(itemId, base)
+            )
+            val url = data.stringOrNull("url")
+                ?: throw IllegalStateException(
+                    "SoundCloud не вернул разрешённый поток для этого трека."
+                )
+            val mimeType = data.stringOrNull("mimeType") ?: "audio/*"
+            SoundCloudResolvedStream(url, mimeType)
         }
-        val json = getJson("$base/api/soundcloud/tracks/$itemId/stream")
-        val streamUrl = json.optString("stream_url")
-        require(streamUrl.startsWith("https://")) {
-            "SoundCloud не вернул разрешённый поток для этого трека."
-        }
-        val mimeType = json.optString("mime_type").takeIf(String::isNotBlank)
-            ?: "audio/*"
-        SoundCloudResolvedStream(streamUrl, mimeType)
-    }
-
-    private fun normalizeGatewayUrl(value: String): String {
-        val uri = Uri.parse(value.trim())
-        require(uri.scheme == "https" && !uri.host.isNullOrBlank()) {
-            "Для SoundCloud gateway нужен HTTPS-адрес."
-        }
-        return uri.toString().trimEnd('/')
-    }
-}
-
-private fun getJson(rawUrl: String): JSONObject {
-    val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
-        connectTimeout = 15_000
-        readTimeout = 20_000
-        setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Glitchik-Android/0.20")
-    }
-    try {
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-        if (status !in 200..299) {
-            val detail = runCatching { JSONObject(body).optString("error_description") }.getOrNull()
-                ?.takeIf(String::isNotBlank)
-            throw IllegalStateException(detail ?: "Источник вернул HTTP $status.")
-        }
-        return JSONObject(body)
-    } finally {
-        connection.disconnect()
-    }
 }
