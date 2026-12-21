@@ -142,15 +142,36 @@ jobs:
         with:
           script: |
             const { execSync } = require('child_process');
+            const py = [
+              'import glob, xml.etree.ElementTree as ET, os',
+              'out = []',
+              'for path in glob.glob("app/build/test-results/**/*.xml", recursive=True):',
+              '    try:',
+              '        root = ET.parse(path).getroot()',
+              '    except Exception as exc:',
+              '        out.append(path + " parse error: " + str(exc))',
+              '        continue',
+              '    for case in root.iter("testcase"):',
+              '        for failure in list(case.iter("failure")) + list(case.iter("error")):',
+              '            out.append("TEST " + case.get("classname","") + "." + case.get("name","") + " -> " + (failure.get("message") or ""))',
+              '            text = (failure.text or "").strip().splitlines()',
+              '            out.extend("    " + line for line in text[:8])',
+              'for path in glob.glob("app/build/outputs/logs/*.txt"):',
+              '    lines = open(path, encoding="utf-8", errors="replace").read().splitlines()',
+              '    for line in lines[-400:]:',
+              '        if "error:" in line or "FAILURE" in line or "What went wrong" in line:',
+              '            out.append(line)',
+              'print("\\n".join(out[:400]))',
+            ].join('\n');
             let body = '';
             try {
-              body = execSync(
-                'tail -n 200 app/build/reports/lint-results-debug.txt 2>/dev/null; ' +
-                'tail -n 120 app/build/outputs/logs/* 2>/dev/null',
-                { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
-              );
+              body = execSync('python3 -c ' + JSON.stringify(py), {
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'ignore'],
+                maxBuffer: 8 * 1024 * 1024,
+              });
             } catch (e) {
-              body = String(e.message || e);
+              body = String(e.stdout || e.message || e);
             }
             const summary = (body || 'No build output captured.').slice(0, 4000);
             const { data: runs } = await github.rest.checks.listForRef({
