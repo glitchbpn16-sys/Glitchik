@@ -28,6 +28,7 @@ on:
 permissions:
   contents: read
 
+
 concurrency:
   group: rust-core-${{ github.ref }}
   cancel-in-progress: true
@@ -49,22 +50,42 @@ jobs:
           workspaces: rust
       - name: cargo check
         run: |
+          emit_log_annotation() {
+            # One annotation carrying the log tail (%0A-escaped, single line).
+            local title="$1" file="$2"
+            local tail_text
+            tail_text=$(tail -c 4000 "$file" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=${title}::${tail_text}"
+          }
+
+
           set +e
           cargo check --workspace --all-targets --manifest-path rust/Cargo.toml 2>&1 | tee /tmp/cargo-check.log
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^error(\[|:)/{msg=$0; extra=""; if ((getline ln) > 0 && ln ~ /-->/) extra=" | " ln; print "::error::" msg extra}' /tmp/cargo-check.log | head -n 10
+            awk '/^error(\[|:)/{msg=$0; extra=""; if ((getline ln) > 0 && ln ~ /-->/) extra=" | " ln; print "::error::" msg extra}' /tmp/cargo-check.log | head -n 10 || true
+            emit_log_annotation "cargo check failed (exit $code)" /tmp/cargo-check.log
             exit "$code"
           fi
       - name: cargo test
         run: |
+          emit_log_annotation() {
+            # One annotation carrying the log tail (%0A-escaped, single line).
+            local title="$1" file="$2"
+            local tail_text
+            tail_text=$(tail -c 4000 "$file" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=${title}::${tail_text}"
+          }
+
+
           set +e
           cargo test --workspace --manifest-path rust/Cargo.toml 2>&1 | tee /tmp/cargo-test.log
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^error(\[|:)|^test .* FAILED|^failures:/{print "::error::" $0}' /tmp/cargo-test.log | head -n 10
+            awk '/^error(\[|:)|^test .* FAILED|^failures:/{print "::error::" $0}' /tmp/cargo-test.log | head -n 10 || true
+            emit_log_annotation "cargo test failed (exit $code)" /tmp/cargo-test.log
             exit "$code"
           fi
 
@@ -108,13 +129,22 @@ jobs:
           gradle-version: '9.4.1'
       - name: Build debug APK with Rust core
         run: |
+          emit_log_annotation() {
+            # One annotation carrying the log tail (%0A-escaped, single line).
+            local title="$1" file="$2"
+            local tail_text
+            tail_text=$(tail -c 4000 "$file" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=${title}::${tail_text}"
+          }
+
+
           set +e
           gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee /tmp/gradle-build.log
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^e: /{print "::error::" $0}' /tmp/gradle-build.log | head -n 10
-            grep -E "^(FAILURE:|What went wrong)" -A2 /tmp/gradle-build.log | head -n 20 | sed 's/^/::error::/'
+            awk '/^e: /{print "::error::" $0}' /tmp/gradle-build.log | head -n 10 || true
+            emit_log_annotation "gradle assembleDebug failed (exit $code)" /tmp/gradle-build.log
             exit "$code"
           fi
       - uses: actions/upload-artifact@v4

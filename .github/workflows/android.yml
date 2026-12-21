@@ -56,9 +56,9 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^e: /{print "::error::" $0}' /tmp/gradle-build.log | head -n 10
-            awk '/^> Task .*FAILED/{print "::error::" $0}' /tmp/gradle-build.log | head -n 5
-            grep -E "^(FAILURE:|What went wrong)" -A2 /tmp/gradle-build.log | head -n 20 | sed 's/^/::error::/'
+            awk '/^e: /{print "::error::" $0}' /tmp/gradle-build.log | head -n 10 || true
+            tail_text=$(tail -c 4000 /tmp/gradle-build.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=gradle assembleDebug failed (exit $code)::${tail_text}"
             exit "$code"
           fi
       - uses: actions/upload-artifact@v4
