@@ -1,6 +1,8 @@
 //! Platform-independent domain rules for Glitchik.
 //! Android framework access stays at the JNI boundary.
 
+pub mod catalog;
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 

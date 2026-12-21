@@ -1,4 +1,4 @@
-use glitchik_core::{ListeningHistory, PlaylistLibrary, PlayedTrack};
+use glitchik_core::{catalog, ListeningHistory, PlaylistLibrary, PlayedTrack};
 use jni::objects::{JClass, JString};
 use jni::sys::{jint, jstring};
 use jni::JNIEnv;
@@ -52,4 +52,51 @@ pub extern "system" fn Java_com_glitchik_app_nativebridge_GlitchikNative_nativeR
     let response = serde_json::to_string(&history.recent(limit.max(1) as usize))
         .unwrap_or_else(|_| "[]".to_owned());
     write_string(&mut env, response)
+}
+
+
+fn catalog_result<T: serde::Serialize>(result: Result<T, String>) -> String {
+    match result {
+        Ok(value) => serde_json::json!({ "ok": true, "data": value }).to_string(),
+        Err(error) => serde_json::json!({ "ok": false, "error": error }).to_string(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_glitchik_app_nativebridge_GlitchikNative_nativeSearchYouTube(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    query: JString<'_>,
+    api_key: JString<'_>,
+) -> jstring {
+    let query = read_string(&mut env, query).unwrap_or_default();
+    let api_key = read_string(&mut env, api_key).unwrap_or_default();
+    let result = catalog::search_youtube_videos(&query, &api_key);
+    write_string(&mut env, catalog_result(result))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_glitchik_app_nativebridge_GlitchikNative_nativeSearchSoundCloud(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    query: JString<'_>,
+    gateway_base: JString<'_>,
+) -> jstring {
+    let query = read_string(&mut env, query).unwrap_or_default();
+    let gateway_base = read_string(&mut env, gateway_base).unwrap_or_default();
+    let result = catalog::search_soundcloud_tracks(&query, &gateway_base);
+    write_string(&mut env, catalog_result(result))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_glitchik_app_nativebridge_GlitchikNative_nativeResolveSoundCloud(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    item_id: JString<'_>,
+    gateway_base: JString<'_>,
+) -> jstring {
+    let item_id = read_string(&mut env, item_id).unwrap_or_default();
+    let gateway_base = read_string(&mut env, gateway_base).unwrap_or_default();
+    let result = catalog::resolve_soundcloud_stream(&item_id, &gateway_base);
+    write_string(&mut env, catalog_result(result))
 }
