@@ -286,9 +286,16 @@ async fn search_tracks(env: &Env, query: &str) -> GatewayResult<Response> {
                         .and_then(|user| user.username.clone())
                 })
                 .unwrap_or_else(|| "SoundCloud creator".to_owned());
-            let artwork_url = track.artwork_url.or_else(|| {
-                track.user.and_then(|user| user.avatar_url)
-            });
+            let artwork_url = track
+                .artwork_url
+                .filter(|value| !value.trim().is_empty())
+                .or_else(|| {
+                    track
+                        .user
+                        .as_ref()
+                        .and_then(|user| user.avatar_url.clone())
+                        .filter(|value| !value.trim().is_empty())
+                });
 
             Some(SearchItem {
                 id,
@@ -356,7 +363,7 @@ async fn route(request: &Request, env: &Env) -> GatewayResult<Response> {
     Err(GatewayError::not_found("Not found"))
 }
 
-#[event(fetch)]
+#[worker::event(fetch)]
 pub async fn main(
     request: Request,
     env: Env,
