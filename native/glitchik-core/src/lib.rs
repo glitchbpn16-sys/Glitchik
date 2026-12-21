@@ -413,6 +413,38 @@ mod tests {
     }
 
     #[test]
+    fn playlist_json_skips_invalid_records_and_defaults_legacy_metadata() {
+        let raw = r#"[{
+            "id": " playlist-1 ",
+            "name": "  Favourites  ",
+            "tracks": [
+                {"uri": "content://track/1", "album": null, "artworkUri": null},
+                {"uri": " ", "title": "Invalid", "artist": "Artist"}
+            ]
+        }, {
+            "id": "",
+            "name": "Invalid playlist",
+            "tracks": []
+        }]"#;
+
+        let library = PlaylistLibrary::from_json_or_empty(raw);
+
+        assert_eq!(library.all().len(), 1);
+        assert_eq!(library.all()[0].id, "playlist-1");
+        assert_eq!(library.all()[0].name, "Favourites");
+        assert_eq!(library.all()[0].tracks.len(), 1);
+        assert_eq!(library.all()[0].tracks[0].title, "Без названия");
+        assert_eq!(
+            library.all()[0].tracks[0].artist,
+            "Неизвестный исполнитель"
+        );
+
+        let saved = library.to_json();
+        assert!(saved.contains(r#""artworkUri":null"#));
+        assert!(!saved.contains("artwork_uri"));
+    }
+
+    #[test]
     fn playlists_trim_names_and_deduplicate_track_uris() {
         let mut library = PlaylistLibrary::default();
         library.create("playlist-1".to_owned(), "  Favourites  ".to_owned(),
