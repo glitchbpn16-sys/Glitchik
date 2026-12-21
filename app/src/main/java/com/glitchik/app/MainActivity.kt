@@ -140,6 +140,8 @@ import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
+import com.glitchik.app.youtube.YouTubeScreen
+import com.glitchik.app.rust.GlitchikRustBridge
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -178,14 +180,30 @@ private data class TrackEntry(
     }
 }
 
-private enum class VisualPreset(val title: String, val description: String) {
-    LIQUID_GLASS(
-        title = "Liquid Glass",
-        description = "Светопреломление, стеклянные слои и мягкая глубина"
+internal enum class VisualPreset(val title: String, val description: String) {
+    MATERIAL1(
+        title = "Material 1",
+        description = "Классический Material Design: чёткие тени, плотные формы, FAB-геометрия"
+    ),
+    MATERIAL2(
+        title = "Material 2",
+        description = "Округлые поверхности, тональные цвета и мягкая иерархия"
+    ),
+    MATERIAL3(
+        title = "Material 3",
+        description = "Тональные палитры, рольевая типографика и чистые состояния"
+    ),
+    MATERIAL_YOU(
+        title = "Material You",
+        description = "Динамические цвета из обоев устройства и живые акценты"
     ),
     MATERIAL3_EXPRESSIVE(
         title = "Material 3 Expressive",
         description = "Пружинящие переходы, адаптивные формы и выразительная геометрия"
+    ),
+    LIQUID_GLASS(
+        title = "Liquid Glass",
+        description = "Светопреломление, стеклянные слои и мягкая глубина"
     )
 }
 
@@ -211,7 +229,7 @@ private enum class MiniPlayerPlacement(val title: String, val description: Strin
     RIGHT("Справа", "Узкая боковая панель")
 }
 
-private data class GlitchPalette(
+internal data class GlitchPalette(
     val backgroundTop: Color,
     val backgroundBottom: Color,
     val surface: Color,
@@ -229,6 +247,70 @@ private data class GlitchPalette(
 )
 
 private fun paletteFor(preset: VisualPreset) = when (preset) {
+    VisualPreset.MATERIAL1 -> GlitchPalette(
+        backgroundTop = Color(0xFF263238),
+        backgroundBottom = Color(0xFF171A1C),
+        surface = Color(0xFF37474F),
+        surfaceStrong = Color(0xFF455A64),
+        primary = Color(0xFF40C4FF),
+        onPrimary = Color(0xFF00202E),
+        secondary = Color(0xFFFFAB40),
+        text = Color(0xFFF5F5F5),
+        muted = Color(0xFFB0BEC5),
+        border = Color(0xFF546E7A),
+        coverStart = Color(0xFF0277BD),
+        coverMiddle = Color(0xFF00838F),
+        coverEnd = Color(0xFF2E7D32),
+        nav = Color(0xE6263238)
+    )
+    VisualPreset.MATERIAL2 -> GlitchPalette(
+        backgroundTop = Color(0xFF1E2025),
+        backgroundBottom = Color(0xFF121316),
+        surface = Color(0xFF2A2C31),
+        surfaceStrong = Color(0xFF35373D),
+        primary = Color(0xFF6200EE),
+        onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF03DAC6),
+        text = Color(0xFFFFFFFF),
+        muted = Color(0xFFB3B6BD),
+        border = Color(0xFF46484F),
+        coverStart = Color(0xFF7C4DFF),
+        coverMiddle = Color(0xFF536DFE),
+        coverEnd = Color(0xFF00BCD4),
+        nav = Color(0xF21E2025)
+    )
+    VisualPreset.MATERIAL3 -> GlitchPalette(
+        backgroundTop = Color(0xFF1B1B1F),
+        backgroundBottom = Color(0xFF121214),
+        surface = Color(0xFF2B2B2F),
+        surfaceStrong = Color(0xFF36363A),
+        primary = Color(0xFFD0BCFF),
+        onPrimary = Color(0xFF381E72),
+        secondary = Color(0xFFEFB8C8),
+        text = Color(0xFFE6E0E9),
+        muted = Color(0xFFCAC4D0),
+        border = Color(0xFF49454F),
+        coverStart = Color(0xFF6750A4),
+        coverMiddle = Color(0xFF7D5260),
+        coverEnd = Color(0xFF5B5B60),
+        nav = Color(0xFF1B1B1F)
+    )
+    VisualPreset.MATERIAL_YOU -> GlitchPalette(
+        backgroundTop = Color(0xFF1C1B1F),
+        backgroundBottom = Color(0xFF141216),
+        surface = Color(0xFF2B2930),
+        surfaceStrong = Color(0xFF36343B),
+        primary = Color(0xFFCFBCFF),
+        onPrimary = Color(0xFF382C56),
+        secondary = Color(0xFFCBC2DC),
+        text = Color(0xFFE6E0E9),
+        muted = Color(0xFFCAC4D0),
+        border = Color(0xFF49454F),
+        coverStart = Color(0xFF9B7CFF),
+        coverMiddle = Color(0xFF6CA5FF),
+        coverEnd = Color(0xFF80CBC4),
+        nav = Color(0xFF1C1B1F)
+    )
     VisualPreset.LIQUID_GLASS -> GlitchPalette(
         backgroundTop = Color(0xFF171A2A),
         backgroundBottom = Color(0xFF080A11),
@@ -303,7 +385,8 @@ private enum class AppTab(val title: String) {
     LIBRARY("Медиатека"),
     QUEUE("Очередь"),
     SETTINGS("Настройки"),
-    EQUALIZER("Эквалайзер")
+    EQUALIZER("Эквалайзер"),
+    YOUTUBE("YouTube")
 }
 
 private enum class LibrarySection {
@@ -329,6 +412,7 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { refreshEqualizerUiState() }
     }
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
+    private val youtubePresetState = mutableStateOf(VisualPreset.MATERIAL3)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
@@ -369,6 +453,10 @@ class MainActivity : ComponentActivity() {
             .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
             ?: VisualPreset.MATERIAL3_EXPRESSIVE
+        val savedYoutubePreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .getString("youtube_visual_preset", VisualPreset.MATERIAL3.name)
+        youtubePresetState.value = VisualPreset.entries.firstOrNull { it.name == savedYoutubePreset }
+            ?: VisualPreset.MATERIAL3
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
         youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
@@ -393,10 +481,12 @@ class MainActivity : ComponentActivity() {
                 youtubeApiKey = youtubeApiKeyState.value,
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
                 visualPreset = visualPresetState.value,
+                youtubeVisualPreset = youtubePresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
                 onVisualPresetChange = ::saveVisualPreset,
+                onYoutubeVisualPresetChange = ::saveYoutubeVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
@@ -498,6 +588,14 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .edit()
             .putString("visual_preset", preset.name)
+            .apply()
+    }
+
+    private fun saveYoutubeVisualPreset(preset: VisualPreset) {
+        youtubePresetState.value = preset
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit()
+            .putString("youtube_visual_preset", preset.name)
             .apply()
     }
 
@@ -1134,10 +1232,12 @@ private fun GlitchikApp(
     soundCloudGatewayUrl: String,
     equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
+    youtubeVisualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
     miniPlayerPlacement: MiniPlayerPlacement,
     onVisualPresetChange: (VisualPreset) -> Unit,
+    onYoutubeVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
@@ -1167,7 +1267,8 @@ private fun GlitchikApp(
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // Material You pulls the wallpaper palette; other styles stay fixed.
+        if (visualPreset == VisualPreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpaper = dynamicDarkColorScheme(context)
             base.copy(
                 backgroundTop = wallpaper.surface,
@@ -1185,6 +1286,29 @@ private fun GlitchikApp(
     }
     val colors = remember(baseColors, accentChoice, surfaceTreatment) {
         applyDesignTokens(baseColors, accentChoice, surfaceTreatment)
+    }
+    // The YouTube client keeps its own independent style tokens.
+    val youtubeColors = remember(youtubeVisualPreset, accentChoice, surfaceTreatment) {
+        val ytBase = paletteFor(youtubeVisualPreset)
+        val withWallpaper = if (
+            youtubeVisualPreset == VisualPreset.MATERIAL_YOU &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        ) {
+            val wallpaper = dynamicDarkColorScheme(context)
+            ytBase.copy(
+                backgroundTop = wallpaper.surface,
+                backgroundBottom = wallpaper.surfaceVariant,
+                surface = wallpaper.surfaceVariant.copy(alpha = 0.34f),
+                surfaceStrong = wallpaper.surfaceVariant.copy(alpha = 0.78f),
+                onPrimary = wallpaper.onPrimary,
+                text = wallpaper.onSurface,
+                muted = wallpaper.onSurfaceVariant,
+                border = wallpaper.outlineVariant,
+                coverEnd = wallpaper.tertiaryContainer,
+                nav = wallpaper.surface.copy(alpha = 0.96f)
+            )
+        } else ytBase
+        applyDesignTokens(withWallpaper, accentChoice, surfaceTreatment)
     }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
@@ -1264,7 +1388,11 @@ private fun GlitchikApp(
         }
     }
 
-    GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+    GlitchikTheme(
+        colors = colors,
+        preset = visualPreset,
+        expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1307,7 +1435,7 @@ private fun GlitchikApp(
                             contentColor = colors.text,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
+                            listOf(AppTab.HOME, AppTab.YOUTUBE, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
                                 NavigationBarItem(
                                     selected = selectedTab == tab ||
                                         (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
@@ -1324,6 +1452,7 @@ private fun GlitchikApp(
                                                 AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
                                                 AppTab.EQUALIZER -> Icons.Filled.GraphicEq
+                                                AppTab.YOUTUBE -> Icons.Filled.PlayCircle
                                             },
                                             contentDescription = tab.title
                                         )
@@ -1457,7 +1586,14 @@ private fun GlitchikApp(
                             soundCloudGatewayUrl = soundCloudGatewayUrl,
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
-                            onDownloadUrl = onDownloadUrl
+                            onDownloadUrl = onDownloadUrl,
+                            youtubePreset = youtubeVisualPreset,
+                            onYoutubePresetSelected = onYoutubeVisualPresetChange
+                        )
+                        AppTab.YOUTUBE -> YouTubeScreen(
+                            modifier = Modifier.weight(1f),
+                            colors = youtubeColors,
+                            preset = youtubeVisualPreset
                         )
                     }
                     }
@@ -1479,6 +1615,7 @@ private fun GlitchikApp(
 @Composable
 private fun GlitchikTheme(
     colors: GlitchPalette,
+    preset: VisualPreset,
     expressive: Boolean,
     content: @Composable () -> Unit
 ) {
@@ -1505,9 +1642,42 @@ private fun GlitchikTheme(
             content = content
         )
     } else {
+        // Each style has its own shape language (forms differ, not just colors).
+        val styleShapes = when (preset) {
+            VisualPreset.MATERIAL1 -> Shapes(
+                extraSmall = RoundedCornerShape(1.dp),
+                small = RoundedCornerShape(3.dp),
+                medium = RoundedCornerShape(4.dp),
+                large = RoundedCornerShape(6.dp),
+                extraLarge = RoundedCornerShape(10.dp)
+            )
+            VisualPreset.MATERIAL2 -> Shapes(
+                extraSmall = RoundedCornerShape(6.dp),
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(20.dp),
+                extraLarge = RoundedCornerShape(28.dp)
+            )
+            VisualPreset.MATERIAL3 -> Shapes(
+                extraSmall = RoundedCornerShape(4.dp),
+                small = RoundedCornerShape(8.dp),
+                medium = RoundedCornerShape(12.dp),
+                large = RoundedCornerShape(16.dp),
+                extraLarge = RoundedCornerShape(28.dp)
+            )
+            VisualPreset.MATERIAL_YOU -> Shapes(
+                extraSmall = RoundedCornerShape(10.dp),
+                small = RoundedCornerShape(14.dp),
+                medium = RoundedCornerShape(18.dp),
+                large = RoundedCornerShape(24.dp),
+                extraLarge = RoundedCornerShape(30.dp)
+            )
+            VisualPreset.MATERIAL3_EXPRESSIVE,
+            VisualPreset.LIQUID_GLASS -> Shapes()
+        }
         MaterialTheme(
             colorScheme = scheme,
-            shapes = Shapes(),
+            shapes = styleShapes,
             content = content
         )
     }
@@ -2935,7 +3105,9 @@ private fun SettingsScreen(
     soundCloudGatewayUrl: String,
     onSaveOnlineSettings: (String, String) -> Unit,
     onOpenSpotify: () -> Unit,
-    onDownloadUrl: (String, Boolean) -> Unit
+    onDownloadUrl: (String, Boolean) -> Unit,
+    youtubePreset: VisualPreset,
+    onYoutubePresetSelected: (VisualPreset) -> Unit
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
@@ -3054,6 +3226,22 @@ private fun SettingsScreen(
         Spacer(Modifier.height(11.dp))
         VisualPreset.entries.forEach { preset ->
             PresetCard(preset = preset, selected = selectedPreset == preset, onClick = { onPresetSelected(preset) })
+            Spacer(Modifier.height(10.dp))
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Text("Стиль YouTube-клиента", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Оформление видео-раздела выбирается отдельно от музыкального плеера.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp
+        )
+        Spacer(Modifier.height(9.dp))
+        VisualPreset.entries.forEach { preset ->
+            PresetCard(
+                preset = preset,
+                selected = youtubePreset == preset,
+                onClick = { onYoutubePresetSelected(preset) }
+            )
             Spacer(Modifier.height(10.dp))
         }
 
@@ -3176,7 +3364,20 @@ private fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
         InfoTile("Сервисы", "Подключения будут добавляться отдельными адаптерами с проверкой разрешённых функций", Icons.Filled.FolderOpen, colors)
-        InfoTile("YouTube", "Поиск и просмотр открываются в официальном приложении или браузере; фон и скачивание не обходятся", Icons.Filled.PlayCircle, colors)
+        InfoTile(
+            "YouTube",
+            "Встроенный клиент: поиск, Shorts, подписки, комментарии и официальный embed-плеер с PiP; " +
+                "SponsorBlock пропускает сегменты сообщества, ничего не скачивая",
+            Icons.Filled.PlayCircle,
+            colors
+        )
+        InfoTile(
+            "Rust-ядро",
+            if (GlitchikRustBridge.isAvailable) "Версия нативного ядра: ${GlitchikRustBridge.version()}"
+            else "Ядро не загружено в этой сборке — функции хранения и синхронизации вернутся с нативным ядром",
+            Icons.Filled.Code,
+            colors
+        )
         Spacer(Modifier.height(12.dp))
         Text(
             "Оформление сохраняется на устройстве. Названия и логотипы сторонних сервисов не копируются; будущие подключения будут обозначаться как независимые интеграции. Скачивание сервисных потоков и обход ограничений не выполняются.",

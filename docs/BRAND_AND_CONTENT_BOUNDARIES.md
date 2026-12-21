@@ -2,7 +2,9 @@ Glitchik 0.7.0
 
 ## YouTube
 
-The YouTube tab only passes a search or home URL to the official YouTube app when available, otherwise to the system browser. It does not embed or alter the player, suppress ads, extract media, enable background playback, or download YouTube content. The mascot is a separate original UI element and does not cover or replace YouTube's player controls.
+The YouTube client plays videos exclusively through YouTube's **official embedded player** (the same iframe player youtube.com uses) inside a dedicated WebView activity. Playback, seeking, speed and captions are driven through the player's public JavaScript API; SponsorBlock skips community segments through that same public `seekTo()` API. Background audio works by keeping the official player alive with a platform MediaSession — the media itself never leaves the official player.
+
+The client does not extract or scrape media streams, does not interact with DRM, does not download YouTube content, and does not suppress YouTube's own advertising. SponsorBlock segments are a separate community database and are never conflated with YouTube ads. Quality selection is best-effort (YouTube negotiates quality for embeds) and audio-track selection is not exposed by the embed API — the UI states this instead of showing fake controls. The mascot is a separate original UI element and does not cover or replace YouTube's player controls.
 
 ## Mascot and voice
 

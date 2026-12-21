@@ -1,0 +1,19 @@
+[package]
+name = "glitchik-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Desktop shell of Glitchik: real Rust audio engine (cpal + symphonia) over the shared core."
+
+[[bin]]
+name = "glitchik"
+path = "src/main.rs"
+
+[dependencies]
+glitchik-core = { path = "../glitchik-core" }
+serde_json = { workspace = true }
+# cpal 0.18: verified API (build_output_stream takes config by value + timeout).
+cpal = "0.18"
+# symphonia 0.5: stable SemVer API; mp3/aac added on top of default royalty-free codecs.
+symphonia = { version = "0.5", features = ["mp3", "aac"] }
