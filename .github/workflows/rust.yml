@@ -33,6 +33,9 @@ concurrency:
   group: rust-core-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: never
+
 jobs:
   rust-check:
     name: cargo check + test
@@ -64,8 +67,9 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^error(\[|:)/{msg=$0; extra=""; if ((getline ln) > 0 && ln ~ /-->/) extra=" | " ln; print "::error::" msg extra}' /tmp/cargo-check.log | head -n 10 || true
-            emit_log_annotation "cargo check failed (exit $code)" /tmp/cargo-check.log
+            sed 's/\x1b\[[0-9;]*m//g' /tmp/cargo-check.log > /tmp/cargo-check-plain.log
+            errs=$(grep -E '^(error(\[|:)|  --> )' /tmp/cargo-check-plain.log | head -n 200 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=cargo check failed (exit $code)::${errs}"
             exit "$code"
           fi
       - name: cargo test

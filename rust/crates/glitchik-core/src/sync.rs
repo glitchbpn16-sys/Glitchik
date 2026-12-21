@@ -11,7 +11,7 @@ use crate::queue::QueueSnapshot;
 use crate::theme::ThemeConfig;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncPayload {
     pub schema_version: u32,
     pub device_id: String,

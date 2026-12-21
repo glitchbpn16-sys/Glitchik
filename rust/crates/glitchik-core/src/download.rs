@@ -90,11 +90,20 @@ impl DownloadManager {
         let mut mgr = Self::new(3);
         mgr.snapshot = snapshot;
         // In-flight tasks from a previous process cannot continue: mark paused.
-        for t in mgr.snapshot.tasks.iter_mut() {
-            if t.status == DownloadStatus::Running {
-                t.status = DownloadStatus::Paused;
-                t.updated_at = mgr.tick();
-            }
+        // Collect indices first so `mgr.tick()` does not overlap the mutable
+        // borrow of the task list (E0499).
+        let running: Vec<usize> = mgr
+            .snapshot
+            .tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.status == DownloadStatus::Running)
+            .map(|(i, _)| i)
+            .collect();
+        for i in running {
+            let now = mgr.tick();
+            mgr.snapshot.tasks[i].status = DownloadStatus::Paused;
+            mgr.snapshot.tasks[i].updated_at = now;
         }
         mgr
     }
