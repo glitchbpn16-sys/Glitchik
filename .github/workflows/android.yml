@@ -32,17 +32,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Locate Android SDK
+        id: sdk
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+          for candidate in \
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager \
+            /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager; do
+            if [ -x "$candidate" ]; then
+              echo "sdkmanager=$candidate" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+          echo "--- installed packages ---"
+          SDKMANAGER="${{ steps.sdk.outputs.sdkmanager }}"
+          if [ -n "$SDKMANAGER" ]; then
+            "$SDKMANAGER" --list_installed 2>/dev/null | head -40 || true
+          else
+            echo "sdkmanager not found"
+          fi
 
       - name: Install Android SDK 37
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          SDKMANAGER="${{ steps.sdk.outputs.sdkmanager }}"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "No Android SDK cmdline tools available on this runner" >&2
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
 
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v3
