@@ -126,7 +126,7 @@ struct StreamResponse<'a> {
 }
 
 fn json_response<T: Serialize>(value: &T, status: u16) -> WorkerResult<Response> {
-    let mut headers = Headers::new();
+    let headers = Headers::new();
     headers.set("content-type", "application/json; charset=utf-8")?;
     headers.set("cache-control", "no-store")?;
     headers.set("x-content-type-options", "nosniff")?;
@@ -137,7 +137,7 @@ fn json_response<T: Serialize>(value: &T, status: u16) -> WorkerResult<Response>
 }
 
 fn options_response() -> WorkerResult<Response> {
-    let mut headers = Headers::new();
+    let headers = Headers::new();
     headers.set("access-control-allow-origin", "*")?;
     headers.set("access-control-allow-methods", "GET, OPTIONS")?;
     headers.set("access-control-allow-headers", "content-type")?;
@@ -197,7 +197,7 @@ async fn get_access_token(env: &Env) -> GatewayResult<String> {
     }
 
     let credentials = BASE64.encode(format!("{client_id}:{client_secret}"));
-    let mut headers = Headers::new();
+    let headers = Headers::new();
     headers.set("authorization", &format!("Basic {credentials}"))?;
     headers.set("content-type", "application/x-www-form-urlencoded")?;
     headers.set("accept", "application/json")?;
