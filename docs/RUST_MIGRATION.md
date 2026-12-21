@@ -10,14 +10,14 @@ The first live Rust slice moves listening-history rules behind JNI:
 - 500-event retention;
 - JSON compatibility with the existing SharedPreferences format.
 
-The platform-independent Rust core also contains domain primitives for playlists, queue-state normalization and provider playback policy. Only listening history is currently called by the Android runtime.
+The platform-independent Rust core also contains domain primitives for playlists, queue-state normalization and provider playback policy. Listening-history processing and local-playlist JSON normalization are called by the Android runtime through JNI.
 
 ## Current language boundaries
 
 | Area | Current implementation | Migration state |
 |---|---|---|
 | Listening-history rules | Rust core via JNI | Ported and wired |
-| Playlist rules | Rust core | Ported; Kotlin store still active |
+| Playlist rules and JSON normalization | Rust core via JNI | Ported and wired; SharedPreferences remains the Android storage adapter |
 | Queue invariants | Rust core | Ported; Media3 service still active |
 | Provider playback policy | Rust core | Ported as domain rule; adapters not yet migrated |
 | Compose UI and navigation | Kotlin / Jetpack Compose | Not migrated |
