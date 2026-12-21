@@ -113,7 +113,7 @@ impl ListeningHistory {
 
     fn normalize(&mut self) {
         self.entries.retain(|entry| !entry.uri.trim().is_empty());
-        self.entries.sort_by(|a, b| b.played_at.cmp(&a.played_at));
+        self.entries.sort_by_key(|entry| std::cmp::Reverse(entry.played_at));
         let mut seen = HashSet::new();
         self.entries.retain(|entry| seen.insert((entry.uri.clone(), entry.played_at)));
         self.entries.truncate(MAX_HISTORY_ENTRIES);
@@ -257,9 +257,25 @@ pub struct PlaybackQueue {
 impl PlaybackQueue {
     /// Sanitizes persisted state; it deliberately never starts playback.
     pub fn normalize(&mut self) {
-        self.tracks.retain(|track| !track.uri.trim().is_empty());
-        self.current_index = self.current_index.filter(|i| *i < self.tracks.len());
-        if self.current_index.is_none() { self.position_ms = 0; }
+        let previous_index = self.current_index;
+        let mut next_index = None;
+        let mut retained = Vec::with_capacity(self.tracks.len());
+
+        for (index, track) in self.tracks.drain(..).enumerate() {
+            if track.uri.trim().is_empty() {
+                continue;
+            }
+            if previous_index == Some(index) {
+                next_index = Some(retained.len());
+            }
+            retained.push(track);
+        }
+
+        self.tracks = retained;
+        self.current_index = next_index;
+        if self.current_index.is_none() {
+            self.position_ms = 0;
+        }
     }
 
     pub fn next_index(&self) -> Option<usize> {
@@ -416,6 +432,28 @@ mod tests {
                  playlist_track("content://track/2"), playlist_track("")]).unwrap();
         assert_eq!(added, 1);
         assert_eq!(library.all()[0].tracks.len(), 2);
+    }
+
+    #[test]
+    fn restored_queue_remaps_current_index_after_invalid_tracks_are_removed() {
+        let mut queue = PlaybackQueue {
+            tracks: vec![
+                Track { uri: String::new(), ..Track::default() },
+                Track { uri: "content://track/1".to_owned(), ..Track::default() },
+                Track { uri: " ".to_owned(), ..Track::default() },
+                Track { uri: "content://track/2".to_owned(), ..Track::default() },
+            ],
+            current_index: Some(3),
+            position_ms: 12_345,
+            shuffle: false,
+            repeat: RepeatMode::Off,
+        };
+
+        queue.normalize();
+
+        assert_eq!(queue.tracks.len(), 2);
+        assert_eq!(queue.current_index, Some(1));
+        assert_eq!(queue.position_ms, 12_345);
     }
 
     #[test]

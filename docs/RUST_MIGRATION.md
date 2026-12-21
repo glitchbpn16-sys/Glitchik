@@ -55,4 +55,4 @@ The Android workflow additionally compiles the JNI library and packages a debug 
 4. Rework the playback/media-session boundary and verify lock-screen controls, audio focus, Bluetooth and background behavior on real devices.
 5. Choose and implement a Rust-driven Android UI architecture only after feature parity and accessibility requirements are specified.
 
-A phase is complete only when its Rust tests, Android build and relevant device tests pass. This branch is not ready to replace main until those checks pass.
+A phase is complete only when its Rust tests, Android build and relevant device tests pass. The Rust CI formats its temporary checkout before running tests; committed source formatting will be enforced once the migration has settled. This branch is not ready to replace main until those checks pass.
