@@ -42,6 +42,31 @@
 
 # Changelog
 
+## 0.21.0 — живой маскот, дизайн-системы, локальный поиск и Glitchik AI
+
+- Локальный поиск по медиатеке: регистронезависимый, кириллица и латиница,
+  диакритика и пунктуация отбрасываются, приоритет «название → исполнитель →
+  альбом». Результаты показываются прямо в экране поиска.
+- Пресеты эквалайзера: Flat, Bass Boost, Deep Bass, Rock, Metal, Pop, Jazz,
+  Vocal, Classical, Electronic, Hip-Hop, Lo-Fi, Gaming, Podcast, Custom.
+  Профиль интерполируется по логарифмической шкале частот и применяется
+  к реальным полосам устройства.
+- Реестр 16 дизайн-систем с независимыми навигацией, геометрией, карточками,
+  мини-плеером и плеером. `ComponentRegistry`, `LayoutEngine`,
+  `ThemeResolver` с приоритетом «компонент → экран → пресет → тема → дефолт».
+- Жизненный движок маскота: черты характера, 12 пресетов, конечный автомат
+  активностей, реакции на взаимодействие и аудио, `HabitatManager`.
+- Процедурный голос маскота через AudioTrack: 11 режимов, независимая тихая
+  громкость, без запроса аудиофокуса.
+- Glitchik AI: нативный чат, потоковая генерация SSE через OpenRouter,
+  история на устройстве, остановка ответа, личный API-ключ.
+- Типизированный `ActionRegistry`: команды плеера, темы, акцента, маскота,
+  таймера сна, плейлистов и поиска выполняются реально.
+- Таймер сна.
+- Gradle Wrapper зафиксирован в репозитории.
+- Добавлены `AGENTS.md`, `PROJECT_STATUS.md`, `ROADMAP.md`, `ARCHITECTURE.md`,
+  `DESIGN_SYSTEM.md`, `MASCOT_SPEC.md`, `THIRD_PARTY_NOTICES.md`.
+
 ## 0.7.0 — YouTube entry point and Blobby mascot
 - Added a dedicated YouTube tab with query-based handoff to the official YouTube app or browser.
 - Added the original animated glass-blob mascot to Home, the player artwork, the mini-player, and YouTube entry screen.

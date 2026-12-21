@@ -11,6 +11,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
@@ -45,6 +47,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
@@ -65,6 +68,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
@@ -132,6 +136,24 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.glitchik.app.assistant.AssistantAction
+import com.glitchik.app.assistant.AssistantKeyStore
+import com.glitchik.app.assistant.GlitchikAiScreen
+import com.glitchik.app.assistant.RepeatMode
+import com.glitchik.app.core.designsystem.DesignPreset
+import com.glitchik.app.core.designsystem.DesignSystemRegistry
+import com.glitchik.app.core.designsystem.MiniPlayerStyle
+import com.glitchik.app.core.designsystem.SurfaceFinish
+import com.glitchik.app.core.equalizer.EqualizerBandMode
+import com.glitchik.app.core.equalizer.EqualizerPreset
+import com.glitchik.app.core.equalizer.EqualizerPresetEngine
+import com.glitchik.app.core.search.SearchHit
+import com.glitchik.app.core.search.TrackSearchEngine
+import com.glitchik.app.mascot.AudioFeatures
+import com.glitchik.app.mascot.GlitchikMascotHost
+import com.glitchik.app.mascot.GlitchikVoiceEngine
+import com.glitchik.app.mascot.MascotHabitat
+import com.glitchik.app.mascot.VoicePreset
 import com.glitchik.app.player.PlaybackService
 import com.glitchik.app.playlists.LocalPlaylistStore
 import com.glitchik.app.playlists.StoredPlaylist
@@ -303,7 +325,8 @@ private enum class AppTab(val title: String) {
     LIBRARY("Медиатека"),
     QUEUE("Очередь"),
     SETTINGS("Настройки"),
-    EQUALIZER("Эквалайзер")
+    EQUALIZER("Эквалайзер"),
+    ASSISTANT("Глитчик AI")
 }
 
 private enum class LibrarySection {
@@ -332,6 +355,18 @@ class MainActivity : ComponentActivity() {
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
+    private val designPresetState = mutableStateOf(DesignSystemRegistry.default())
+    private val mascotStyleState = mutableStateOf("glitch")
+    private val mascotVoicePresetState = mutableStateOf(VoicePreset.GLITCH)
+    private val mascotVoiceVolumeState = mutableStateOf(0.12f)
+    private val mascotHabitatState = mutableStateOf(MascotHabitat.HOME)
+    private val assistantApiKeyState = mutableStateOf("")
+    private val assistantVoice = GlitchikVoiceEngine()
+    private lateinit var assistantKeyStore: AssistantKeyStore
+    private val librarySearchQueryState = mutableStateOf("")
+    private val pendingSearchRequestState = mutableStateOf<String?>(null)
+    private val sleepHandler = Handler(Looper.getMainLooper())
+    private var sleepRunnable: Runnable? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
@@ -349,6 +384,12 @@ class MainActivity : ComponentActivity() {
     ) { uris ->
         if (uris.isNotEmpty()) addTracks(uris.map(::trackFromUri))
     }
+
+    private val requestNotificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    private var notificationPermissionRequested = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -381,6 +422,17 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull {
             it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
         } ?: MiniPlayerPlacement.BOTTOM
+        designPresetState.value = DesignSystemRegistry.safe(
+            prefs.getString("design_preset_id", DesignSystemRegistry.default().id)
+        )
+        mascotStyleState.value = prefs.getString("mascot_style", "glitch") ?: "glitch"
+        mascotVoicePresetState.value = VoicePreset.byId(
+            prefs.getString("mascot_voice_preset", VoicePreset.GLITCH.id)
+        )
+        mascotVoiceVolumeState.value = prefs.getFloat("mascot_voice_volume", 0.12f)
+        assistantKeyStore = AssistantKeyStore(applicationContext)
+        assistantApiKeyState.value = assistantKeyStore.read()
+        applyDesignPreset(designPresetState.value)
 
         setContent {
             GlitchikApp(
@@ -422,7 +474,19 @@ class MainActivity : ComponentActivity() {
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
-                onMascotSpeak = ::speakMascot
+                onMascotSpeak = ::speakMascot,
+                designPreset = designPresetState.value,
+                onDesignPresetChange = ::saveDesignPreset,
+                mascotStyle = mascotStyleState.value,
+                mascotVoicePreset = mascotVoicePresetState.value,
+                mascotVoiceVolume = mascotVoiceVolumeState.value,
+                mascotHabitat = mascotHabitatState.value,
+                assistantApiKey = assistantApiKeyState.value,
+                onSaveAssistantApiKey = ::saveAssistantApiKey,
+                onAssistantAction = ::executeAssistantAction,
+                librarySearchQuery = librarySearchQueryState.value,
+                pendingSearchRequest = pendingSearchRequestState.value,
+                onSearchRequestConsumed = { pendingSearchRequestState.value = null }
             )
         }
     }
@@ -432,6 +496,13 @@ class MainActivity : ComponentActivity() {
         refreshListeningHistory()
         connectController()
         if (hasAudioPermission()) scanLocalAudio()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !notificationPermissionRequested
+        ) {
+            notificationPermissionRequested = true
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     override fun onDestroy() {
@@ -441,6 +512,9 @@ class MainActivity : ComponentActivity() {
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
+        sleepRunnable?.let(sleepHandler::removeCallbacks)
+        sleepRunnable = null
+        assistantVoice.release()
         equalizerSettingsStore.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         super.onDestroy()
     }
@@ -493,6 +567,32 @@ class MainActivity : ComponentActivity() {
         refreshEqualizerUiState()
     }
 
+    /** Применяет пресет эквалайзера к реальным полосам устройства. */
+    private fun applyEqualizerPreset(preset: EqualizerPreset) {
+        val current = equalizerUiState.value
+        if (!current.available || current.bands.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Сначала запусти музыку, чтобы подключить системный эквалайзер",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val levels = EqualizerPresetEngine.applyTo(
+            centerFrequenciesHz = current.bands.map { it.centerFrequencyHz },
+            preset = preset,
+            mode = EqualizerBandMode.TEN,
+            minMb = current.minLevelMb,
+            maxMb = current.maxLevelMb
+        )
+        levels.forEachIndexed { index, levelMb ->
+            if (index in current.bands.indices) {
+                equalizerSettingsStore.setBandLevel(index, levelMb)
+            }
+        }
+        refreshEqualizerUiState()
+    }
+
     private fun saveVisualPreset(preset: VisualPreset) {
         visualPresetState.value = preset
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
@@ -517,6 +617,157 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = placement
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .edit().putString("mini_player_placement", placement.name).apply()
+    }
+
+    /** Переводит пресет дизайн-системы в токены текущей темы приложения. */
+    private fun applyDesignPreset(preset: DesignPreset) {
+        visualPresetState.value = when (preset.surfaceFinish) {
+            SurfaceFinish.GLASS, SurfaceFinish.FROSTED -> VisualPreset.LIQUID_GLASS
+            else -> VisualPreset.MATERIAL3_EXPRESSIVE
+        }
+        accentChoiceState.value = closestAccent(preset.tokens.primary)
+        surfaceTreatmentState.value = when (preset.surfaceFinish) {
+            SurfaceFinish.GLASS, SurfaceFinish.FROSTED -> SurfaceTreatment.GLASS
+            SurfaceFinish.SOFT -> SurfaceTreatment.SOFT
+            else -> SurfaceTreatment.SOLID
+        }
+        miniPlayerPlacementState.value = when (preset.miniPlayer) {
+            MiniPlayerStyle.RAIL -> MiniPlayerPlacement.LEFT
+            MiniPlayerStyle.FLOATING -> MiniPlayerPlacement.TOP
+            else -> MiniPlayerPlacement.BOTTOM
+        }
+    }
+
+    private fun closestAccent(argb: Long): AccentChoice {
+        val target = Color(argb)
+        var best: AccentChoice = AccentChoice.ROSE
+        var bestDistance = Float.MAX_VALUE
+        for (choice in AccentChoice.entries) {
+            val primary = choice.primary
+            val distance = colorDistance(target, primary) + colorDistance(target, choice.secondary) * 0.35f
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = choice
+            }
+        }
+        return best
+    }
+
+    private fun colorDistance(a: Color, b: Color): Float {
+        val dr = a.red - b.red
+        val dg = a.green - b.green
+        val db = a.blue - b.blue
+        return dr * dr + dg * dg + db * db
+    }
+
+    private fun saveDesignPreset(preset: DesignPreset) {
+        designPresetState.value = preset
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putString("design_preset_id", preset.id).apply()
+        applyDesignPreset(preset)
+    }
+
+    private fun saveMascotStyle(style: String) {
+        mascotStyleState.value = style
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putString("mascot_style", style).apply()
+    }
+
+    private fun saveMascotVoice(preset: VoicePreset, volume: Float) {
+        mascotVoicePresetState.value = preset
+        mascotVoiceVolumeState.value = volume.coerceIn(0f, 1f)
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE).edit()
+            .putString("mascot_voice_preset", preset.id)
+            .putFloat("mascot_voice_volume", volume.coerceIn(0f, 1f))
+            .apply()
+    }
+
+    private fun saveMascotHabitat(habitat: MascotHabitat) {
+        mascotHabitatState.value = habitat
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit().putString("mascot_habitat", habitat.name).apply()
+    }
+
+    private fun saveAssistantApiKey(key: String) {
+        assistantKeyStore.write(key)
+        assistantApiKeyState.value = assistantKeyStore.read()
+    }
+
+    private fun setSleepTimer(minutes: Int?) {
+        sleepRunnable?.let(sleepHandler::removeCallbacks)
+        sleepRunnable = null
+        if (minutes == null) {
+            Toast.makeText(this, "Таймер сна выключен", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val runnable = Runnable {
+            controllerState.value?.pause()
+            Toast.makeText(this, "Таймер сна: воспроизведение остановлено", Toast.LENGTH_LONG).show()
+        }
+        sleepRunnable = runnable
+        sleepHandler.postDelayed(runnable, minutes * 60_000L)
+        Toast.makeText(this, "Таймер сна установлен на $minutes мин", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Применяет типизированную команду Glitchik AI.
+     * Выполняются только реальные действия приложения; неизвестные команды
+     * не приводят к ложному результату.
+     */
+    private fun executeAssistantAction(action: AssistantAction) {
+        val controller = controllerState.value
+        when (action) {
+            is AssistantAction.Play -> controller?.play()
+            is AssistantAction.Pause -> controller?.pause()
+            is AssistantAction.TogglePlay -> controller?.let { if (it.isPlaying) it.pause() else it.play() }
+            is AssistantAction.NextTrack -> controller?.seekToNextMediaItem()
+            is AssistantAction.PreviousTrack -> controller?.seekToPreviousMediaItem()
+            is AssistantAction.Stop -> {
+                controller?.pause()
+                controller?.seekTo(0L)
+            }
+            is AssistantAction.Seek -> controller?.seekTo(action.positionMs)
+            is AssistantAction.SetVolume -> controller?.setVolume(action.volume.coerceIn(0f, 1f))
+            is AssistantAction.SetShuffle -> controller?.shuffleModeEnabled = action.enabled
+            is AssistantAction.SetRepeat -> controller?.repeatMode = when (action.mode) {
+                RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+                RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+            }
+            is AssistantAction.SetTheme -> DesignSystemRegistry.byId(action.presetId)?.let(::saveDesignPreset)
+            is AssistantAction.RestoreTheme -> DesignSystemRegistry.byId(action.presetId)?.let(::saveDesignPreset)
+            is AssistantAction.SetAccent -> AccentChoice.entries.firstOrNull {
+                it.name.equals(action.accentId, ignoreCase = true)
+            }?.let(::saveAccentChoice)
+            is AssistantAction.SetMascotStyle -> saveMascotStyle(action.style)
+            is AssistantAction.SetMascotVoice -> saveMascotVoice(
+                VoicePreset.byId(action.presetId),
+                action.volume ?: mascotVoiceVolumeState.value
+            )
+            is AssistantAction.SetMascotHabitat -> MascotHabitat.entries.firstOrNull {
+                it.name.equals(action.habitat, ignoreCase = true)
+            }?.let(::saveMascotHabitat)
+            is AssistantAction.SetSleepTimer -> setSleepTimer(action.minutes)
+            is AssistantAction.CreatePlaylist -> createPlaylistFromQueue(action.name)
+            is AssistantAction.SearchLibrary -> {
+                librarySearchQueryState.value = action.query
+                pendingSearchRequestState.value = action.query
+            }
+            is AssistantAction.UpdateComponent -> Toast.makeText(
+                this,
+                "Изменение отдельных компонентов через AI появится в Glitch Studio",
+                Toast.LENGTH_SHORT
+            ).show()
+            is AssistantAction.SetGlassParameters -> Toast.makeText(
+                this,
+                "Тонкая настройка параметров стекла пока доступна только в Glitch Studio",
+                Toast.LENGTH_SHORT
+            ).show()
+            is AssistantAction.SetMascotMood -> {
+                // Настроение определяет Жизненный движок по реальному аудио и взаимодействию.
+            }
+            is AssistantAction.Unknown -> Unit
+        }
     }
 
     /**
@@ -1162,7 +1413,19 @@ private fun GlitchikApp(
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: () -> Unit,
+    designPreset: DesignPreset,
+    onDesignPresetChange: (DesignPreset) -> Unit,
+    mascotStyle: String,
+    mascotVoicePreset: VoicePreset,
+    mascotVoiceVolume: Float,
+    mascotHabitat: MascotHabitat,
+    assistantApiKey: String,
+    onSaveAssistantApiKey: (String) -> Unit,
+    onAssistantAction: (AssistantAction) -> Unit,
+    librarySearchQuery: String,
+    pendingSearchRequest: String?,
+    onSearchRequestConsumed: () -> Unit
 ) {
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
@@ -1187,7 +1450,15 @@ private fun GlitchikApp(
         applyDesignTokens(baseColors, accentChoice, surfaceTreatment)
     }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(librarySearchQuery) { mutableStateOf(librarySearchQuery) }
+
+    // Переход к поиску по запросу, полученному от Glitchik AI.
+    LaunchedEffect(pendingSearchRequest) {
+        val request = pendingSearchRequest ?: return@LaunchedEffect
+        searchQuery = request
+        selectedTab = AppTab.SEARCH
+        onSearchRequestConsumed()
+    }
     val launchSpotifyLibrary: () -> Unit = {
         context.startActivity(
             Intent(context, com.glitchik.app.integration.SpotifyConnectActivity::class.java)
@@ -1307,7 +1578,7 @@ private fun GlitchikApp(
                             contentColor = colors.text,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
+                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.ASSISTANT).forEach { tab ->
                                 NavigationBarItem(
                                     selected = selectedTab == tab ||
                                         (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
@@ -1324,6 +1595,7 @@ private fun GlitchikApp(
                                                 AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
                                                 AppTab.EQUALIZER -> Icons.Filled.GraphicEq
+                                                AppTab.ASSISTANT -> Icons.Filled.Psychology
                                             },
                                             contentDescription = tab.title
                                         )
@@ -1388,7 +1660,11 @@ private fun GlitchikApp(
                             onOpenSearch = { selectedTab = AppTab.SEARCH },
                             onOpenLibrary = { selectedTab = AppTab.LIBRARY },
                             onOpenSpotify = launchSpotifyLibrary,
-                            onMascotSpeak = onMascotSpeak
+                            onMascotSpeak = onMascotSpeak,
+                            mascotStyle = mascotStyle,
+                            mascotHabitat = mascotHabitat,
+                            mascotVoicePreset = mascotVoicePreset,
+                            mascotVoiceVolume = mascotVoiceVolume
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
                             modifier = Modifier.weight(1f), player = player,
@@ -1416,6 +1692,8 @@ private fun GlitchikApp(
                             query = searchQuery, onQueryChange = { searchQuery = it },
                             colors = colors, preset = visualPreset,
                             state = onlineSearch,
+                            library = library,
+                            onPlayLibraryItem = onPlayLibraryItem,
                             onSearch = onSearchOnline,
                             onOpenSpotify = launchSpotifyLibrary,
                             onPlayItem = onPlayCatalogItem,
@@ -1438,7 +1716,8 @@ private fun GlitchikApp(
                             state = equalizerUiState,
                             preset = visualPreset,
                             onEnabledChange = onEqualizerEnabledChange,
-                            onBandLevelChange = onEqualizerBandLevelChange
+                            onBandLevelChange = onEqualizerBandLevelChange,
+                            onApplyPreset = ::applyEqualizerPreset
                         )
                         AppTab.QUEUE -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -1457,7 +1736,16 @@ private fun GlitchikApp(
                             soundCloudGatewayUrl = soundCloudGatewayUrl,
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
-                            onDownloadUrl = onDownloadUrl
+                            onDownloadUrl = onDownloadUrl,
+                            designPreset = designPreset,
+                            onDesignPresetChange = onDesignPresetChange
+                        )
+                        AppTab.ASSISTANT -> GlitchikAiScreen(
+                            modifier = Modifier.weight(1f),
+                            apiKey = assistantApiKey,
+                            onSaveApiKey = onSaveAssistantApiKey,
+                            onAction = onAssistantAction,
+                            onPickAudio = onPickAudio
                         )
                     }
                     }
@@ -1783,14 +2071,29 @@ private fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSpotify: () -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: () -> Unit,
+    mascotStyle: String,
+    mascotHabitat: MascotHabitat,
+    mascotVoicePreset: VoicePreset,
+    mascotVoiceVolume: Float
 ) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BlobbyMascot(size = 58.dp, onTap = onMascotSpeak)
+            if (mascotStyle == "original") {
+                BlobbyMascot(size = 58.dp, onTap = onMascotSpeak)
+            } else {
+                GlitchikMascotHost(
+                    modifier = Modifier,
+                    size = 58.dp,
+                    habitat = mascotHabitat,
+                    voicePreset = mascotVoicePreset,
+                    voiceVolume = mascotVoiceVolume,
+                    audio = AudioFeatures(playing = false)
+                )
+            }
             Spacer(Modifier.width(13.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("Главная", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -2539,11 +2842,18 @@ private fun SearchScreen(
     colors: GlitchPalette,
     preset: VisualPreset,
     state: OnlineSearchState,
+    library: List<TrackEntry>,
+    onPlayLibraryItem: (Int) -> Unit,
     onSearch: (String) -> Unit,
     onOpenSpotify: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit
 ) {
+    val localHits = remember(query, library) {
+        TrackSearchEngine.search(rawQuery = query, items = library) { track ->
+            listOf(track.title, track.artist, track.album.orEmpty())
+        }
+    }
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Поиск", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Один запрос · три каталога · результаты внутри Глитчика", color = colors.muted, fontSize = 12.sp)
@@ -2598,6 +2908,34 @@ private fun SearchScreen(
         }
         state.soundCloudMessage?.let {
             ProviderStatusLine("SoundCloud", it, colors)
+        }
+
+        if (localHits.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text("Локальная медиатека", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "${localHits.size} ${trackWord(localHits.size)} · поиск без учёта регистра, кириллица и латиница",
+                color = colors.muted,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            localHits.take(12).forEach { hit: SearchHit<TrackEntry> ->
+                val index = library.indexOfFirst { it.uri == hit.item.uri }
+                TrackRow(
+                    track = hit.item,
+                    index = index.coerceAtLeast(0),
+                    selected = false,
+                    colors = colors,
+                    onClick = { if (index >= 0) onPlayLibraryItem(index) }
+                )
+            }
+        } else if (query.isNotBlank()) {
+            Text(
+                TrackSearchEngine.emptyHint(query),
+                color = colors.muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
         }
 
         if (state.items.isNotEmpty()) {
@@ -2738,7 +3076,8 @@ private fun EqualizerScreen(
     state: EqualizerUiState,
     preset: VisualPreset,
     onEnabledChange: (Boolean) -> Unit,
-    onBandLevelChange: (Int, Int) -> Unit
+    onBandLevelChange: (Int, Int) -> Unit,
+    onApplyPreset: (EqualizerPreset) -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -2770,6 +3109,34 @@ private fun EqualizerScreen(
                     onCheckedChange = onEnabledChange,
                     enabled = state.available
                 )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        Text("Пресеты", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Пресет применяется к реальным полосам устройства с учётом их частот и диапазона.",
+            color = colors.muted,
+            fontSize = 11.sp,
+            lineHeight = 15.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            EqualizerPreset.entries.filterNot { it == EqualizerPreset.CUSTOM }.forEach { presetItem ->
+                Button(
+                    onClick = { onApplyPreset(presetItem) },
+                    enabled = state.available,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 10.dp,
+                        vertical = 7.dp
+                    )
+                ) {
+                    Text(presetItem.title, fontSize = 10.sp, maxLines = 1)
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -2925,6 +3292,8 @@ private fun SettingsScreen(
     colors: GlitchPalette,
     selectedPreset: VisualPreset,
     onPresetSelected: (VisualPreset) -> Unit,
+    designPreset: DesignPreset,
+    onDesignPresetChange: (DesignPreset) -> Unit,
     accentChoice: AccentChoice,
     onAccentChoiceSelected: (AccentChoice) -> Unit,
     surfaceTreatment: SurfaceTreatment,
@@ -3038,6 +3407,63 @@ private fun SettingsScreen(
                 "YouTube Data API v3 ищет видео категории «Музыка» и возвращает метаданные/ID, но не аудиофайлы. Отдельного публичного YouTube Music API для стороннего Android-плеера нет; просмотр остаётся в официальном YouTube player. Для SoundCloud нужен API-доступ (создание нового приложения сейчас может требовать Artist Pro) и отдельный HTTPS gateway: Client Secret хранится только на сервере, никогда не в APK.",
                 color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
             )
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Text("Дизайн-системы", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Шестнадцать независимых пресетов: у каждого своя навигация, форма карточек, мини-плеер и плеер.",
+            color = colors.muted,
+            fontSize = 11.sp,
+            lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        DesignSystemRegistry.presets.forEach { preset ->
+            val selected = preset.id == designPreset.id
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
+                    .clickable { onDesignPresetChange(preset) },
+                shape = RoundedCornerShape(16.dp),
+                color = if (selected) colors.primary.copy(alpha = 0.14f) else colors.surface,
+                border = BorderStroke(
+                    1.dp,
+                    if (selected) colors.primary.copy(alpha = 0.55f) else colors.border
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(26.dp).clip(RoundedCornerShape(9.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(preset.tokens.primary), Color(preset.tokens.secondary))
+                                )
+                            )
+                    )
+                    Spacer(Modifier.width(11.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            preset.name,
+                            color = colors.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${preset.nav.title} · ${preset.cardShape.title} · ${preset.miniPlayer.title}",
+                            color = colors.muted,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (selected) {
+                        Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(20.dp))
