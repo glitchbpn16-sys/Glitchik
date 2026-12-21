@@ -10,6 +10,8 @@ pub const HISTORY_DUPLICATE_WINDOW_MS: i64 = 5_000;
 
 fn default_title() -> String { "Аудиофайл".to_owned() }
 fn default_artist() -> String { "Локальный файл".to_owned() }
+fn default_playlist_title() -> String { "Без названия".to_owned() }
+fn default_playlist_artist() -> String { "Неизвестный исполнитель".to_owned() }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -123,10 +125,11 @@ impl ListeningHistory {
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistTrack {
+    #[serde(default)]
     pub uri: String,
-    #[serde(default = "default_title")]
+    #[serde(default = "default_playlist_title")]
     pub title: String,
-    #[serde(default = "default_artist")]
+    #[serde(default = "default_playlist_artist")]
     pub artist: String,
     #[serde(default)]
     pub album: Option<String>,
@@ -137,7 +140,9 @@ pub struct PlaylistTrack {
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredPlaylist {
+    #[serde(default)]
     pub id: String,
+    #[serde(default)]
     pub name: String,
     #[serde(default)]
     pub tracks: Vec<PlaylistTrack>,

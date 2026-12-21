@@ -1,4 +1,4 @@
-use glitchik_core::{ListeningHistory, PlayedTrack};
+use glitchik_core::{ListeningHistory, PlaylistLibrary, PlayedTrack};
 use jni::objects::{JClass, JString};
 use jni::sys::{jint, jstring};
 use jni::JNIEnv;
@@ -29,6 +29,17 @@ pub extern "system" fn Java_com_glitchik_app_nativebridge_GlitchikNative_nativeR
         "history": history.to_json(),
     }).to_string();
     write_string(&mut env, response)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_glitchik_app_nativebridge_GlitchikNative_nativeNormalizePlaylists(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    playlists_json: JString<'_>,
+) -> jstring {
+    let raw = read_string(&mut env, playlists_json).unwrap_or_else(|_| "[]".to_owned());
+    let playlists = PlaylistLibrary::from_json_or_empty(&raw);
+    write_string(&mut env, playlists.to_json())
 }
 
 #[no_mangle]

@@ -11,4 +11,7 @@ internal object GlitchikNative {
 
     @JvmStatic
     external fun nativeRecentHistory(historyJson: String, limit: Int): String
+
+    @JvmStatic
+    external fun nativeNormalizePlaylists(playlistsJson: String): String
 }
