@@ -51,9 +51,10 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
       - name: Build debug APK
         run: |
-          set -o pipefail
+          set +e
           gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee /tmp/gradle-build.log
           code=${PIPESTATUS[0]}
+          set -e
           if [ "$code" -ne 0 ]; then
             awk '/^e: /{print "::error::" $0}' /tmp/gradle-build.log | head -n 10
             awk '/^> Task .*FAILED/{print "::error::" $0}' /tmp/gradle-build.log | head -n 5

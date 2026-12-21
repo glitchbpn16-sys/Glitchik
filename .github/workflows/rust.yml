@@ -49,18 +49,20 @@ jobs:
           workspaces: rust
       - name: cargo check
         run: |
-          set -o pipefail
+          set +e
           cargo check --workspace --all-targets --manifest-path rust/Cargo.toml 2>&1 | tee /tmp/cargo-check.log
           code=${PIPESTATUS[0]}
+          set -e
           if [ "$code" -ne 0 ]; then
             awk '/^error(\\[|:)/{msg=$0; extra=""; if ((getline ln) > 0 && ln ~ /-->/) extra=" | " ln; print "::error::" msg extra}' /tmp/cargo-check.log | head -n 10
             exit "$code"
           fi
       - name: cargo test
         run: |
-          set -o pipefail
+          set +e
           cargo test --workspace --manifest-path rust/Cargo.toml 2>&1 | tee /tmp/cargo-test.log
           code=${PIPESTATUS[0]}
+          set -e
           if [ "$code" -ne 0 ]; then
             awk '/^error(\\[|:)|^test .* FAILED|^failures:/{print "::error::" $0}' /tmp/cargo-test.log | head -n 10
             exit "$code"
@@ -106,9 +108,10 @@ jobs:
           gradle-version: '9.4.1'
       - name: Build debug APK with Rust core
         run: |
-          set -o pipefail
+          set +e
           gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee /tmp/gradle-build.log
           code=${PIPESTATUS[0]}
+          set -e
           if [ "$code" -ne 0 ]; then
             awk '/^e: /{print "::error::" $0}' /tmp/gradle-build.log | head -n 10
             grep -E "^(FAILURE:|What went wrong)" -A2 /tmp/gradle-build.log | head -n 20 | sed 's/^/::error::/'
