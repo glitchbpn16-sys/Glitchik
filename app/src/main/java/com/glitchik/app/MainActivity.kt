@@ -139,7 +139,7 @@ import androidx.media3.session.SessionToken
 import com.glitchik.app.assistant.AssistantAction
 import com.glitchik.app.assistant.AssistantKeyStore
 import com.glitchik.app.assistant.GlitchikAiScreen
-import com.glitchik.app.assistant.RepeatMode
+import com.glitchik.app.assistant.RepeatMode as AssistantRepeatMode
 import com.glitchik.app.core.designsystem.DesignPreset
 import com.glitchik.app.core.designsystem.DesignSystemRegistry
 import com.glitchik.app.core.designsystem.MiniPlayerStyle
@@ -469,6 +469,7 @@ class MainActivity : ComponentActivity() {
                 equalizerUiState = equalizerUiState.value,
                 onEqualizerEnabledChange = ::setEqualizerEnabled,
                 onEqualizerBandLevelChange = ::setEqualizerBandLevel,
+                onApplyEqualizerPreset = ::applyEqualizerPreset,
                 onRecordPlayback = ::recordPlaybackHistory,
                 onScanLibrary = ::requestLibraryScan,
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
@@ -730,9 +731,9 @@ class MainActivity : ComponentActivity() {
             is AssistantAction.SetVolume -> controller?.setVolume(action.volume.coerceIn(0f, 1f))
             is AssistantAction.SetShuffle -> controller?.shuffleModeEnabled = action.enabled
             is AssistantAction.SetRepeat -> controller?.repeatMode = when (action.mode) {
-                RepeatMode.OFF -> Player.REPEAT_MODE_OFF
-                RepeatMode.ONE -> Player.REPEAT_MODE_ONE
-                RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+                AssistantRepeatMode.OFF -> Player.REPEAT_MODE_OFF
+                AssistantRepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                AssistantRepeatMode.ALL -> Player.REPEAT_MODE_ALL
             }
             is AssistantAction.SetTheme -> DesignSystemRegistry.byId(action.presetId)?.let(::saveDesignPreset)
             is AssistantAction.RestoreTheme -> DesignSystemRegistry.byId(action.presetId)?.let(::saveDesignPreset)
@@ -1409,6 +1410,7 @@ private fun GlitchikApp(
     onRecordPlayback: (Player) -> Unit,
     onEqualizerEnabledChange: (Boolean) -> Unit,
     onEqualizerBandLevelChange: (Int, Int) -> Unit,
+    onApplyEqualizerPreset: (EqualizerPreset) -> Unit,
     onScanLibrary: () -> Unit,
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
@@ -1717,7 +1719,7 @@ private fun GlitchikApp(
                             preset = visualPreset,
                             onEnabledChange = onEqualizerEnabledChange,
                             onBandLevelChange = onEqualizerBandLevelChange,
-                            onApplyPreset = ::applyEqualizerPreset
+                            onApplyPreset = onApplyEqualizerPreset
                         )
                         AppTab.QUEUE -> QueueScreen(
                             modifier = Modifier.weight(1f), queue = queue,
@@ -3079,6 +3081,7 @@ private fun EqualizerScreen(
     onBandLevelChange: (Int, Int) -> Unit,
     onApplyPreset: (EqualizerPreset) -> Unit
 ) {
+
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())
     ) {

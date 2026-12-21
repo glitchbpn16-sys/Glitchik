@@ -62,7 +62,8 @@ enum class CardShape(val title: String) {
     ROUNDED("Скруглённые"),
     SQUIRCLE("Squircle"),
     GLASS("Стекло"),
-    PIXEL("Пиксельная сетка")
+    PIXEL("Пиксельная сетка"),
+    RECTANGLE("Прямоугольник")
 }
 
 enum class ProgressStyle(val title: String) {

@@ -276,4 +276,4 @@ fun mascotPulse(engine: GlitchikLifeEngine, timeFraction: Float): Float =
 
 /** Расписание редких реакций: чтобы маскот не реагировал на каждый кадр. */
 fun mascotReactionIntervalMs(engine: GlitchikLifeEngine): Long =
-    (2500L - engine.state.energy * 1200L).coerceAtLeast(700L)
+    (2500.0 - engine.state.energy * 1200.0).toLong().coerceAtLeast(700L)

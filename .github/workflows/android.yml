@@ -203,7 +203,7 @@ jobs:
             } catch (e) {
               body = 'No failure details collected: ' + (e.message || e);
             }
-            const summary = body.slice(0, 4000);
+            const summary = body.slice(0, 30000);
             const { data: runs } = await github.rest.checks.listForRef({
               owner: context.repo.owner,
               repo: context.repo.repo,

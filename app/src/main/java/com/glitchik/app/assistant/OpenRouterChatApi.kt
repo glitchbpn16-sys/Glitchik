@@ -32,7 +32,7 @@ data class ChatMessage(
  * Системная инструкция помощника. Она задаёт личность и запреты,
  * но не содержит ключей и личных данных.
  */
-const val GLITCHIK_SYSTEM_PROMPT = """
+val GLITCHIK_SYSTEM_PROMPT = """
     Ты — Glitchik, дружелюбный интеллектуальный музыкальный помощник и цифровой компаньон.
     Помогай пользователю с музыкой, интерфейсом, оформлением приложения, настройками и обычными вопросами.
     Общайся естественно, дружелюбно и понятно. По умолчанию отвечай на русском языке.
@@ -102,23 +102,16 @@ class OpenRouterChatApi {
             }
 
             connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                var sawDone = false
-                reader.forEachLine { rawLine ->
+                while (true) {
+                    val rawLine = reader.readLine() ?: break
                     val line = rawLine.trimEnd('\r')
-                    if (line.isBlank()) return@forEachLine
-                    if (!line.startsWith("data:")) return@forEachLine
+                    if (line.isBlank()) continue
+                    if (!line.startsWith("data:")) continue
                     val payload = line.removePrefix("data:").trim()
-                    if (payload.isEmpty()) return@forEachLine
-                    if (payload == "[DONE]") {
-                        sawDone = true
-                        return@forEachLine
-                    }
+                    if (payload.isEmpty()) continue
+                    if (payload == "[DONE]") break
                     val delta = parseDelta(payload)
                     if (delta.isNotEmpty()) emit(delta)
-                }
-                if (!sawDone) {
-                    // Некоторые провайдеры завершают поток без [DONE]; это не ошибка,
-                    // если ответ уже был частично получен.
                 }
             }
         } finally {

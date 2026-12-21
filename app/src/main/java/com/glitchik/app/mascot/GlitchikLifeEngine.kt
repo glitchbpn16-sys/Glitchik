@@ -168,6 +168,7 @@ class GlitchikLifeEngine(
         private set
 
     private var lastReactionAtMs: Long = 0L
+    private var lastInteractionAtMs: Long = 0L
     private var activityStartedAtMs: Long = 0L
     private var pausedSinceMs: Long = 0L
 
