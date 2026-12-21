@@ -1,0 +1,15 @@
+[package]
+name = "glitchik-android"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "JNI boundary between the Glitchik Android app and its Rust core"
+
+[lib]
+name = "glitchik_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+glitchik-core = { path = "../glitchik-core" }
+jni = "0.21.1"
+serde_json = "1.0"
