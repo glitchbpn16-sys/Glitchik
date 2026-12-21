@@ -44,7 +44,8 @@ dependencies {
 val buildRustAndroid by tasks.registering(Exec::class) {
     group = "build"
     description = "Build Glitchik Rust core for supported Android ABIs."
-    workingDir(rootProject.projectDir)
+    // cargo-ndk resolves the workspace metadata from its working directory.
+    workingDir(rootProject.file("native"))
     commandLine(
         "cargo", "ndk",
         "-t", "arm64-v8a",
@@ -53,7 +54,8 @@ val buildRustAndroid by tasks.registering(Exec::class) {
         "-p", "24",
         "-o", rootProject.file("app/src/main/jniLibs").absolutePath,
         "build",
-        "--manifest-path", rootProject.file("native/glitchik-android/Cargo.toml").absolutePath,
+        "--manifest-path", rootProject.file("native/Cargo.toml").absolutePath,
+        "--package", "glitchik-android",
         "--release"
     )
 }
