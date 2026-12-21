@@ -170,6 +170,10 @@ jobs:
               for line in lines[-300:]:
                   if "error:" in line or "FAILURE" in line or "What went wrong" in line:
                       out.append(line)
+          for path in sorted(glob.glob("app/build/reports/lint-results*.txt")):
+              lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+              out.append("--- " + path + " ---")
+              out.extend(lines[:250])
           for path in sorted(glob.glob("/tmp/gradle_*.log")):
               lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
               for line in lines:
