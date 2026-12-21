@@ -54,7 +54,7 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^error(\\[|:)/{msg=$0; extra=""; if ((getline ln) > 0 && ln ~ /-->/) extra=" | " ln; print "::error::" msg extra}' /tmp/cargo-check.log | head -n 10
+            awk '/^error(\[|:)/{msg=$0; extra=""; if ((getline ln) > 0 && ln ~ /-->/) extra=" | " ln; print "::error::" msg extra}' /tmp/cargo-check.log | head -n 10
             exit "$code"
           fi
       - name: cargo test
@@ -64,7 +64,7 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^error(\\[|:)|^test .* FAILED|^failures:/{print "::error::" $0}' /tmp/cargo-test.log | head -n 10
+            awk '/^error(\[|:)|^test .* FAILED|^failures:/{print "::error::" $0}' /tmp/cargo-test.log | head -n 10
             exit "$code"
           fi
 
