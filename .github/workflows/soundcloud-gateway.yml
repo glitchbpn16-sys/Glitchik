@@ -1,0 +1,42 @@
+name: SoundCloud Rust Worker
+
+on:
+  push:
+    branches:
+      - main
+      - 'rewrite/**'
+    paths:
+      - 'backend/soundcloud-gateway/**'
+      - '.github/workflows/soundcloud-gateway.yml'
+  pull_request:
+    paths:
+      - 'backend/soundcloud-gateway/**'
+      - '.github/workflows/soundcloud-gateway.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Cloudflare Worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/soundcloud-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - name: Format Rust source
+        run: cargo fmt --all
+      - name: Run unit tests
+        run: cargo test --all-targets
+      - name: Check WebAssembly target
+        run: cargo check --target wasm32-unknown-unknown
+      - name: Install worker-build
+        run: cargo install worker-build --locked --version 0.9.0
+      - name: Build Worker bundle
+        run: worker-build --release

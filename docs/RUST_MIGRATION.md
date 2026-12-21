@@ -56,3 +56,8 @@ The Android workflow additionally compiles the JNI library and packages a debug 
 5. Choose and implement a Rust-driven Android UI architecture only after feature parity and accessibility requirements are specified.
 
 A phase is complete only when its Rust tests, Android build and relevant device tests pass. The Rust CI formats its temporary checkout before running tests; committed source formatting will be enforced once the migration has settled. This branch is not ready to replace main until those checks pass.
+
+
+## Cloudflare SoundCloud gateway
+
+The SoundCloud gateway source has been replaced with a Rust workers-rs WebAssembly Worker. The Android API routes and Cloudflare secret names are preserved. Deployment remains an explicit Cloudflare operation and is not triggered by GitHub CI.
