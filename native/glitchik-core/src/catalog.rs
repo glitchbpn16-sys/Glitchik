@@ -175,11 +175,13 @@ pub fn validate_soundcloud_track_id(item_id: &str) -> Result<(), String> {
 }
 
 pub fn validate_gateway_base(value: &str) -> Result<Url, String> {
-    let url = Url::parse(value.trim())
+    let mut url = Url::parse(value.trim())
         .map_err(|_| "Для SoundCloud gateway нужен HTTPS-адрес.".to_owned())?;
     if url.scheme() != "https" || url.host_str().unwrap_or_default().is_empty() {
         return Err("Для SoundCloud gateway нужен HTTPS-адрес.".to_owned());
     }
+    let base_path = url.path().trim_end_matches('/');
+    url.set_path(&format!("{base_path}/"));
     Ok(url)
 }
 
@@ -246,7 +248,7 @@ pub fn search_soundcloud_tracks(
     }
     let base = validate_gateway_base(gateway_base)?;
     let mut url = base
-        .join("/api/soundcloud/search")
+        .join("api/soundcloud/search")
         .map_err(|_| "Для SoundCloud gateway нужен HTTPS-адрес.".to_owned())?;
     url.query_pairs_mut().append_pair("q", query.trim());
 
@@ -262,7 +264,7 @@ pub fn resolve_soundcloud_stream(
     let base = validate_gateway_base(gateway_base)?;
     let encoded_id = item_id.replace(':', "%3A");
     let url = base
-        .join(&format!("/api/soundcloud/tracks/{encoded_id}/stream"))
+        .join(&format!("api/soundcloud/tracks/{encoded_id}/stream"))
         .map_err(|_| "Для SoundCloud gateway нужен HTTPS-адрес.".to_owned())?;
 
     let payload = request_json(url)?;
@@ -375,6 +377,16 @@ mod tests {
         assert!(validate_gateway_base("https://gateway.example/").is_ok());
         assert!(validate_gateway_base("http://gateway.example").is_err());
         assert!(validate_gateway_base("not a url").is_err());
+    }
+
+    #[test]
+    fn gateway_join_preserves_a_configured_base_path() {
+        let base = validate_gateway_base("https://gateway.example/music/api/").unwrap();
+        let url = base.join("api/soundcloud/search").unwrap();
+        assert_eq!(
+            url.as_str(),
+            "https://gateway.example/music/api/api/soundcloud/search"
+        );
     }
 
     #[test]
