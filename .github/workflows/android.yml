@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -40,35 +41,49 @@ jobs:
       - name: Locate Android SDK
         id: sdk
         run: |
+          ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk_root=$ROOT" >> "$GITHUB_OUTPUT"
+          SDKM=""
+          for candidate in \
+            "$ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$ROOT/cmdline-tools/12.0/bin/sdkmanager" \
+            "$ROOT/cmdline-tools/11.0/bin/sdkmanager" \
+            "$ROOT/cmdline-tools/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then SDKM="$candidate"; break; fi
+          done
+          if [ -z "$SDKM" ]; then
+            SDKM="$(find "$ROOT" -name sdkmanager -type f 2>/dev/null | head -1)"
+          fi
+          if [ -z "$SDKM" ]; then
+            SDKM="$(command -v sdkmanager || true)"
+          fi
+          echo "sdkmanager=$SDKM" >> "$GITHUB_OUTPUT"
           echo "ANDROID_HOME=${ANDROID_HOME:-}"
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
-          for candidate in \
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
-            /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager \
-            /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager; do
-            if [ -x "$candidate" ]; then
-              echo "sdkmanager=$candidate" >> "$GITHUB_OUTPUT"
-              break
-            fi
-          done
-          echo "--- installed packages ---"
-          SDKMANAGER="${{ steps.sdk.outputs.sdkmanager }}"
-          if [ -n "$SDKMANAGER" ]; then
-            "$SDKMANAGER" --list_installed 2>/dev/null | head -40 || true
+          if [ -n "$SDKM" ]; then
+            "$SDKM" --sdk_root="$ROOT" --list_installed 2>/dev/null | head -60 || true
           else
-            echo "sdkmanager not found"
+            echo "sdkmanager not found under $ROOT" >&2
           fi
 
       - name: Install Android SDK 37
         run: |
-          SDKMANAGER="${{ steps.sdk.outputs.sdkmanager }}"
-          if [ -z "$SDKMANAGER" ]; then
+          ROOT="${{ steps.sdk.outputs.sdk_root }}"
+          SDKM="${{ steps.sdk.outputs.sdkmanager }}"
+          if [ -z "$SDKM" ]; then
             echo "No Android SDK cmdline tools available on this runner" >&2
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          yes | "$SDKM" --sdk_root="$ROOT" --licenses
+          "$SDKM" --sdk_root="$ROOT" "platform-tools" "build-tools;36.0.0"
+          if ! "$SDKM" --sdk_root="$ROOT" "platforms;android-37"; then
+            echo "platforms;android-37 unavailable, trying platforms;android-37.0"
+            "$SDKM" --sdk_root="$ROOT" "platforms;android-37.0"
+          fi
+          echo "--- platforms ---"
+          ls -1 "$ROOT/platforms" 2>/dev/null || true
+          echo "--- build-tools ---"
+          ls -1 "$ROOT/build-tools" 2>/dev/null || true
 
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v3
@@ -118,3 +133,40 @@ jobs:
           path: app/build/reports/lint-results-debug.html
           if-no-files-found: ignore
           retention-days: 7
+
+      # Makes the real failure readable through the REST API even when the
+      # raw log host is unreachable from the machine reading the results.
+      - name: Surface failure details
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { execSync } = require('child_process');
+            let body = '';
+            try {
+              body = execSync(
+                'tail -n 200 app/build/reports/lint-results-debug.txt 2>/dev/null; ' +
+                'tail -n 120 app/build/outputs/logs/* 2>/dev/null',
+                { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+              );
+            } catch (e) {
+              body = String(e.message || e);
+            }
+            const summary = (body || 'No build output captured.').slice(0, 4000);
+            const { data: runs } = await github.rest.checks.listForRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: context.sha,
+            });
+            const run = runs.check_runs.find(r => r.name === 'Build debug APK');
+            if (run) {
+              await github.rest.checks.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                check_run_id: run.id,
+                output: {
+                  title: 'Build failure details',
+                  summary,
+                },
+              });
+            }
