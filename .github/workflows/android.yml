@@ -5,10 +5,10 @@ on:
     branches:
       - main
       - master
-      - build/glitchik-0.7.0
       - 'feature/**'
       - 'integration/**'
       - 'agent/**'
+      - 'arena/**'
       - 'feat/**'
       - 'fix/**'
       - 'ui/**'
@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -28,31 +29,199 @@ jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+
+      - name: Locate Android SDK
+        id: sdk
+        run: |
+          ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk_root=$ROOT" >> "$GITHUB_OUTPUT"
+          SDKM=""
+          for candidate in \
+            "$ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$ROOT/cmdline-tools/12.0/bin/sdkmanager" \
+            "$ROOT/cmdline-tools/11.0/bin/sdkmanager" \
+            "$ROOT/cmdline-tools/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then SDKM="$candidate"; break; fi
+          done
+          if [ -z "$SDKM" ]; then
+            SDKM="$(find "$ROOT" -name sdkmanager -type f 2>/dev/null | head -1)"
+          fi
+          if [ -z "$SDKM" ]; then
+            SDKM="$(command -v sdkmanager || true)"
+          fi
+          echo "sdkmanager=$SDKM" >> "$GITHUB_OUTPUT"
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+          if [ -n "$SDKM" ]; then
+            "$SDKM" --sdk_root="$ROOT" --list_installed 2>/dev/null | head -60 || true
+          else
+            echo "sdkmanager not found under $ROOT" >&2
+          fi
+
       - name: Install Android SDK 37
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.4.1'
+          ROOT="${{ steps.sdk.outputs.sdk_root }}"
+          SDKM="${{ steps.sdk.outputs.sdkmanager }}"
+          if [ -z "$SDKM" ]; then
+            echo "No Android SDK cmdline tools available on this runner" >&2
+            exit 1
+          fi
+          yes | "$SDKM" --sdk_root="$ROOT" --licenses
+          "$SDKM" --sdk_root="$ROOT" "platform-tools" "build-tools;36.0.0"
+          if ! "$SDKM" --sdk_root="$ROOT" "platforms;android-37"; then
+            echo "platforms;android-37 unavailable, trying platforms;android-37.0"
+            "$SDKM" --sdk_root="$ROOT" "platforms;android-37.0"
+          fi
+          echo "--- platforms ---"
+          ls -1 "$ROOT/platforms" 2>/dev/null || true
+          echo "--- build-tools ---"
+          ls -1 "$ROOT/build-tools" 2>/dev/null || true
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v3
+
       - name: Verify source tree
         run: |
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/AndroidManifest.xml
+          test -f gradle/wrapper/gradle-wrapper.jar
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest 2>&1 | tee /tmp/gradle_tests.log
+
+      - name: Run Android lint
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :app:lintDebug 2>&1 | tee /tmp/gradle_lint.log
+
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee /tmp/gradle_build.log
+
+      - name: Report APK
+        run: |
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Glitchik-debug-apk
+          name: Glitchik-Android-Debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Glitchik-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload lint report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Glitchik-lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Makes the real failure readable through the REST API even when the
+      # raw log host is unreachable from the machine reading the results.
+      - name: Collect failure details
+        if: failure()
+        run: |
+          cat > /tmp/summarize.py <<'PYEOF'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          out = []
+          for path in sorted(glob.glob("app/build/test-results/**/*.xml", recursive=True)):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception as exc:
+                  out.append(path + " parse error: " + str(exc))
+                  continue
+              for case in root.iter("testcase"):
+                  problems = list(case.iter("failure")) + list(case.iter("error"))
+                  for failure in problems:
+                      out.append(
+                          "TEST " + case.get("classname", "") + "." + case.get("name", "")
+                          + " -> " + (failure.get("message") or "")
+                      )
+                      lines = (failure.text or "").strip().splitlines()
+                      out.extend("    " + line for line in lines[:10])
+          for path in sorted(glob.glob("app/build/outputs/logs/*.txt")):
+              lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+              for line in lines[-300:]:
+                  if "error:" in line or "FAILURE" in line or "What went wrong" in line:
+                      out.append(line)
+          for path in sorted(glob.glob("app/build/reports/lint-results*.txt")):
+              lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+              out.append("--- " + path + " ---")
+              out.extend(lines[:250])
+          for path in sorted(glob.glob("/tmp/gradle_*.log")):
+              lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+              for line in lines:
+                  stripped = line.strip()
+                  if (
+                      stripped.startswith("e: ")
+                      or stripped.startswith("w: ")
+                      or "FAILURE: Build failed" in line
+                      or "What went wrong:" in line
+                      or "Execution failed for task" in line
+                      or stripped.startswith("> Task")
+                  ):
+                      out.append(stripped)
+              out.append("--- tail of " + path + " ---")
+              out.extend(lines[-40:])
+          text = "\n".join(out[:400]) if out else "No build output captured."
+          open("/tmp/ci_failure.txt", "w", encoding="utf-8").write(text)
+          PYEOF
+          python3 /tmp/summarize.py || true
+          wc -c /tmp/ci_failure.txt || true
+
+      - name: Surface failure details
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '';
+            try {
+              body = fs.readFileSync('/tmp/ci_failure.txt', 'utf8');
+            } catch (e) {
+              body = 'No failure details collected: ' + (e.message || e);
+            }
+            const summary = body.slice(0, 30000);
+            const { data: runs } = await github.rest.checks.listForRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: context.sha,
+            });
+            const run = runs.check_runs.find(r => r.name === 'Build debug APK');
+            if (run) {
+              await github.rest.checks.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                check_run_id: run.id,
+                output: {
+                  title: 'Build failure details',
+                  summary,
+                },
+              });
+            }
