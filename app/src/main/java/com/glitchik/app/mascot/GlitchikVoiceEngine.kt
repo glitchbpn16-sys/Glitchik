@@ -132,6 +132,7 @@ class GlitchikVoiceEngine(
                 count = syllableSamples,
                 f0 = f0 * vowelShift,
                 preset = preset,
+                volume = volume,
                 emotion = emotion
             )
             offset += syllableSamples
@@ -145,6 +146,7 @@ class GlitchikVoiceEngine(
         count: Int,
         f0: Float,
         preset: VoicePreset,
+        volume: Float,
         emotion: Float
     ) {
         val vibratoRate = 5.5f + emotion * 4f
