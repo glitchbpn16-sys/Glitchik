@@ -1,0 +1,58 @@
+name: Release APK
+
+# Builds the full debug APK (Rust core included) and publishes it as a
+# GitHub Release asset so anyone can download it with one click:
+#   https://github.com/<owner>/<repo>/releases/latest/download/Glitchik.apk
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build APK (Rust core)
+    uses: ./.github/workflows/rust.yml
+
+  publish:
+    name: Publish release asset
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glitchik-debug-apk-rust
+          path: apk
+      - name: Verify the APK exists
+        run: |
+          set -euo pipefail
+          test -f apk/app-debug.apk
+          ls -la apk/app-debug.apk
+      - name: Create or update the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          # Stable asset name: the README links to releases/latest/download/Glitchik.apk
+          cp apk/app-debug.apk Glitchik.apk
+          NOTES="Сборка ${TAG} из коммита ${GITHUB_SHA}.
+
+          **Установка:** скачай \`Glitchik.apk\` ниже и установи на Android 8+ (разрешение «неизвестные источники»). Это debug-сборка, подписана ключом CI.
+
+          Состав: Rust-ядро (очередь, история, кэш, провайдеры), YouTube-клиент, SoundCloud-шлюз, cobalt-резолвер, TuneIn-радио, Spotify free-tier (поиск, медиатека, плейлисты, официальные превью)."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" Glitchik.apk --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" Glitchik.apk \
+              --title "Glitchik ${TAG}" \
+              --notes "$NOTES"
+          fi
+          echo "Published:"
+          gh release view "$TAG" --json assets,url --jq '"\(.url) | assets: [.assets[].name] | join(", ")"'

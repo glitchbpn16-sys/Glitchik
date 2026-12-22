@@ -24,6 +24,7 @@ on:
       - 'build.gradle.kts'
       - '.github/workflows/rust.yml'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
