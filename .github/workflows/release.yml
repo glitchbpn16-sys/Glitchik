@@ -36,23 +36,31 @@ jobs:
       - name: Create or update the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          # Stable asset name: the README links to releases/latest/download/Glitchik.apk
-          cp apk/app-debug.apk Glitchik.apk
-          NOTES="Сборка ${TAG} из коммита ${GITHUB_SHA}.
-
-          **Установка:** скачай \`Glitchik.apk\` ниже и установи на Android 8+ (разрешение «неизвестные источники»). Это debug-сборка, подписана ключом CI.
-
-          Состав: Rust-ядро (очередь, история, кэш, провайдеры), YouTube-клиент, SoundCloud-шлюз, cobalt-резолвер, TuneIn-радио, Spotify free-tier (поиск, медиатека, плейлисты, официальные превью)."
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" Glitchik.apk --clobber
-            gh release edit "$TAG" --notes "$NOTES"
-          else
-            gh release create "$TAG" Glitchik.apk \
-              --title "Glitchik ${TAG}" \
-              --notes "$NOTES"
+          set +e
+          (
+            set -euo pipefail
+            TAG="${GITHUB_REF_NAME}"
+            # Stable asset name: the README links to releases/latest/download/Glitchik.apk
+            cp apk/app-debug.apk Glitchik.apk
+            NOTES="Сборка ${TAG} (коммит ${GITHUB_SHA}). Установка: скачай файл Glitchik.apk ниже и установи на Android 8+, разрешив установку из неизвестных источников. Debug-сборка с Rust-ядром: очередь, история, кэш, YouTube, SoundCloud, cobalt, TuneIn-радио, Spotify free-tier."
+            if gh release view "$TAG" > /tmp/gh-view.txt 2>&1; then
+              gh release upload "$TAG" Glitchik.apk --clobber
+              gh release edit "$TAG" --notes "$NOTES"
+            else
+              gh release create "$TAG" Glitchik.apk \
+                --title "Glitchik ${TAG}" \
+                --notes "$NOTES" \
+                --target "${GITHUB_SHA}"
+            fi
+            echo "Release published:"
+            gh release view "$TAG" --json url,assets --jq '"\(.url) | \([.assets[].name] | join(", "))"'
+          ) > /tmp/publish.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            tail -c 3000 /tmp/publish.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}' > /tmp/publish-err.txt
+            echo "::error title=release publish failed (exit $code)::$(cat /tmp/publish-err.txt)"
+            exit "$code"
           fi
-          echo "Published:"
-          gh release view "$TAG" --json assets,url --jq '"\(.url) | assets: [.assets[].name] | join(", ")"'
+          cat /tmp/publish.log
