@@ -13,7 +13,9 @@ const DEFAULT_API_BASE: &str = "https://sponsor.ajay.app";
 
 /// Segment categories known to SponsorBlock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+// Wire names are the lowercase SponsorBlock API names (same as `as_str`):
+// the FFI/Kotlin side sends and receives "sponsor", "music_offtopic", ...
+#[serde(rename_all = "snake_case")]
 pub enum SponsorCategory {
     Sponsor,
     Intro,
@@ -23,6 +25,7 @@ pub enum SponsorCategory {
     MusicOfftopic,
     Preview,
     Filler,
+    #[serde(rename = "chapter")]
     Chapters,
     NonMusicSection,
 }
