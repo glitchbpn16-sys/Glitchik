@@ -9,7 +9,7 @@
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{
-    CallbackInfo, Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig,
+    Device, FromSample, OutputCallbackInfo, SampleFormat, SizedSample, Stream, StreamConfig,
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use symphonia::core::audio::SampleBuffer;
+use symphonia::core::audio::{SampleBuffer, SignalSpec};
 use symphonia::core::codecs::{Decoder, DecoderOptions, CODEC_TYPE_NULL};
 use symphonia::core::errors::Error as SymError;
 use symphonia::core::formats::FormatOptions;
@@ -127,12 +127,12 @@ where
     let stream = device
         .build_output_stream(
             config,
-            move |data: &mut [T], _info: &CallbackInfo| write_data(data, &shared),
+            move |data: &mut [T], _info: &OutputCallbackInfo| write_data(data, &shared),
             |err| eprintln!("audio stream error: {err}"),
             None,
         )
         .map_err(|e| format!("build_output_stream: {e}"))?;
-    stream.start().map_err(|e| format!("stream start: {e}"))?;
+    stream.play().map_err(|e| format!("stream play: {e}"))?;
     Ok(stream)
 }
 
@@ -338,6 +338,7 @@ fn decode_file(
         .map_err(|e| format!("decoder: {e}"))?;
 
     let mut sample_buf: Option<SampleBuffer<f32>> = None;
+    let mut sample_spec: Option<SignalSpec> = None;
     let mut frames: u64 = 0;
     let mut rate: u32 = codec_params.sample_rate.unwrap_or(44_100);
     let mut channels: u16 = codec_params.channels.map(|c| c.count() as u16).unwrap_or(2);
@@ -363,12 +364,9 @@ fn decode_file(
         };
         let spec = *audio.spec();
         let capacity = audio.capacity() as u64;
-        if sample_buf
-            .as_ref()
-            .map(|b| b.spec() != spec)
-            .unwrap_or(true)
-        {
+        if sample_spec != Some(spec) {
             sample_buf = Some(SampleBuffer::new(capacity, spec));
+            sample_spec = Some(spec);
         }
         if let Some(sb) = sample_buf.as_mut() {
             sb.copy_interleaved_ref(audio);
@@ -421,7 +419,7 @@ impl AudioEngine {
             .map_err(|e| format!("output config: {e}"))?;
         let sample_format = supported.sample_format();
         let config: StreamConfig = supported.config();
-        let device_rate = config.sample_rate.0;
+        let device_rate = config.sample_rate;
         let device_channels = config.channels as usize;
         let shared = Arc::new(SharedPlayback::new(device_channels));
 

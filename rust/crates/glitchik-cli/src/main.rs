@@ -72,7 +72,7 @@ USAGE:
   glitchik-cli history [limit]           Recent listening history
   glitchik-cli downloads list|cancel-all
   glitchik-cli sponsor config|parse <file> [video_id]
-  glitchik-cli selftest                 Offline verification of all core flows"
+  glitchik-cli selftest                 Offline verification of all core flows",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -84,7 +84,7 @@ fn seed_library(core: &mut GlitchikCore) {
                 id: "local:demo-1".into(),
                 title: "Neon Drift".into(),
                 artist: "Glitchik Demo".into(),
-                album: "Test Bench".into(),
+                album: Some("Test Bench".into()),
                 duration_ms: Some(210_000),
                 year: Some(2026),
                 track_no: Some(1),
@@ -97,7 +97,7 @@ fn seed_library(core: &mut GlitchikCore) {
                 id: "local:demo-2".into(),
                 title: "Glass Harbor".into(),
                 artist: "Glitchik Demo".into(),
-                album: "Test Bench".into(),
+                album: Some("Test Bench".into()),
                 duration_ms: Some(184_000),
                 year: Some(2026),
                 track_no: Some(2),
@@ -296,7 +296,7 @@ fn cmd_library(core: &mut GlitchikCore, args: &[String]) -> i32 {
             let query = args.get(1).cloned().unwrap_or_default();
             let found = core.library.search(&query);
             println!("{} matches for '{query}'", found.len());
-            for t in found {
+            for t in &found {
                 println!("  {} — {}", t.title, t.artist);
             }
             if found.is_empty() { 1 } else { 0 }

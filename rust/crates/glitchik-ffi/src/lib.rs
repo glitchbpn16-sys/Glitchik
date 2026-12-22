@@ -475,7 +475,7 @@ fn dispatch_result(
             "limit_bytes": core.cache.limit(),
             "entries": core.cache.entry_count(),
             "by_kind": core.cache.usage_by_kind().iter()
-                .map(|(k, v)| (format!("{k:?}").to_lowercase(), v))
+                .map(|(k, v)| (format!("{k:?}").to_lowercase(), serde_json::json!(v)))
                 .collect::<serde_json::Map<String, serde_json::Value>>()
         })),
 
@@ -976,7 +976,7 @@ pub extern "C" fn Java_com_glitchik_app_rust_GlitchikRustBridge_glitchikFree(
     handle: jni::sys::jlong,
 ) {
     if handle != 0 {
-        glitchik_free(handle as *mut GlitchikHandle);
+        unsafe { glitchik_free(handle as *mut GlitchikHandle) };
     }
 }
 
@@ -1008,17 +1008,17 @@ pub extern "C" fn Java_com_glitchik_app_rust_GlitchikRustBridge_glitchikCommand(
     };
     let jstr = unsafe { jni::objects::JString::from_raw(input) };
     let input_str = match env.get_string(&jstr) {
-        Ok(s) => s.to_string(),
+        Ok(s) => String::from(s),
         Err(_) => return std::ptr::null_mut(),
     };
-    let core = unsafe { &mut *(handle as *mut GlitchikHandle) };
+    let handle_ref = unsafe { &mut *(handle as *mut GlitchikHandle) };
     let response = match serde_json::from_str::<serde_json::Value>(&input_str) {
         Ok(input_value) => {
             let op = input_value
                 .get("op")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            if let Ok(mut guard) = core.lock() {
+            if let Ok(mut guard) = handle_ref.core.lock() {
                 dispatch_mut(&mut guard, op, &input_value)
             } else {
                 r#"{"ok":false,"error":"core mutex poisoned"}"#.to_string()
