@@ -249,7 +249,6 @@ impl DownloadManager {
             task.received_bytes = t.max(task.received_bytes);
         }
         task.updated_at = now;
-        self.dispatch();
         Ok(())
     }
 
@@ -308,7 +307,7 @@ impl DownloadManager {
         self.snapshot
             .tasks
             .iter()
-            .filter(|t| matches!(t.status, DownloadStatus::Running | DownloadStatus::Queued))
+            .filter(|t| t.status == DownloadStatus::Running)
             .count()
     }
 

@@ -57,7 +57,7 @@ impl CacheManager {
     pub fn new(limit_bytes: u64) -> Self {
         Self {
             meta: CacheMetaStore::default(),
-            limit_bytes,
+            limit_bytes: limit_bytes.max(1024 * 1024),
             used_bytes: 0,
             clock_ms: 0,
         }
@@ -75,7 +75,7 @@ impl CacheManager {
         let used = meta.entries.values().map(|e| e.size).sum();
         Self {
             meta,
-            limit_bytes,
+            limit_bytes: limit_bytes.max(1024 * 1024),
             used_bytes: used,
             clock_ms: 0,
         }
@@ -90,7 +90,7 @@ impl CacheManager {
     }
 
     pub fn set_limit(&mut self, limit_bytes: u64) {
-        self.limit_bytes = limit_bytes;
+        self.limit_bytes = limit_bytes.max(1024 * 1024);
     }
 
     pub fn limit(&self) -> u64 {
@@ -251,22 +251,24 @@ mod tests {
 
     #[test]
     fn put_touch_and_lru_eviction() {
-        let mut cache = CacheManager::new(100);
-        cache.put("a", CacheKind::Api, 60, None).unwrap();
-        cache.put("b", CacheKind::Artwork, 60, None).unwrap(); // over limit -> evict LRU
+        // Limits are floored to 1 MiB, so drive the eviction past the floor.
+        let mut cache = CacheManager::new(10);
+        cache.put("a", CacheKind::Api, 600_000, None).unwrap();
+        cache.put("b", CacheKind::Artwork, 600_000, None).unwrap(); // 1.2 MiB > limit -> evict LRU
         assert!(!cache.contains("a"), "older entry evicted");
         assert!(cache.contains("b"));
-        assert!(cache.used_bytes() <= 100);
+        assert!(cache.used_bytes() <= cache.limit());
     }
 
     #[test]
     fn touch_refreshes_recency() {
-        let mut cache = CacheManager::new(100);
-        cache.put("a", CacheKind::Api, 60, None).unwrap();
-        cache.put("b", CacheKind::Api, 30, None).unwrap();
+        // a + b = 1_000_000 stays under the 1 MiB floor.
+        let mut cache = CacheManager::new(10);
+        cache.put("a", CacheKind::Api, 600_000, None).unwrap();
+        cache.put("b", CacheKind::Api, 400_000, None).unwrap();
         cache.touch("a").unwrap();
-        // 90 + 40 = 130 > 100: evict LRU 'b' (30) -> exactly at the limit, 'a' survives.
-        cache.put("c", CacheKind::Api, 40, None).unwrap();
+        // 1_448_576 > 1_048_576: evict LRU 'b' -> exactly at the limit, 'a' survives.
+        cache.put("c", CacheKind::Api, 448_576, None).unwrap();
         assert!(cache.contains("a"), "touched entry survives");
         assert!(!cache.contains("b"));
     }
@@ -306,13 +308,13 @@ mod tests {
 
     #[test]
     fn meta_json_roundtrip_restores_usage() {
-        let mut cache = CacheManager::with_dir(1_000, "/tmp/gcache");
+        let mut cache = CacheManager::with_dir(2_000_000, "/tmp/gcache");
         cache.put("a", CacheKind::Api, 50, Some("application/json".into())).unwrap();
         let json = cache.meta_json();
-        let restored = CacheManager::from_meta(&json, 1_000);
+        let restored = CacheManager::from_meta(&json, 2_000_000);
         assert_eq!(restored.used_bytes(), 50);
         assert_eq!(restored.dir(), Some("/tmp/gcache"));
-        assert_eq!(restored.limit(), 1_000);
+        assert_eq!(restored.limit(), 2_000_000);
     }
 
     #[test]
