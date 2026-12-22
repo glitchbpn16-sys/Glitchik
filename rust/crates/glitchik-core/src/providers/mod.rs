@@ -305,6 +305,9 @@ mod tests {
                 })
             }
         }
+        fn item(&self, _id: &str) -> Result<MediaItem> {
+            Ok(MediaItem::new(format!("{}:1", self.id), self.id, "T", "A"))
+        }
     }
 
     #[test]
@@ -331,6 +334,13 @@ mod tests {
             }
             fn search(&self, _: &str) -> Result<SearchResult> {
                 Ok(SearchResult::empty(ProviderId::Spotify, ""))
+            }
+            fn item(&self, _id: &str) -> Result<MediaItem> {
+                Err(GlitchikError::Unsupported {
+                    provider: "fake",
+                    capability: "item metadata",
+                    reason: "test stub".into(),
+                })
             }
         }
         let p = NoPlayback;

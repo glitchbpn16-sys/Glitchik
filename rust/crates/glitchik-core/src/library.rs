@@ -208,7 +208,7 @@ impl LibraryEngine {
     }
 
     /// Distinct albums derived from tracks.
-    pub fn albums(&self) -> Vec<(String, Option<String>, Option<String>)> {
+    pub fn albums(&self) -> Vec<(String, String, Option<String>)> {
         let mut seen: Vec<(String, String, Option<String>)> = Vec::new();
         for t in &self.snapshot.tracks {
             if let Some(album) = t.album.clone() {

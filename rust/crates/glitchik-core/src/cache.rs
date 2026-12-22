@@ -101,6 +101,11 @@ impl CacheManager {
         self.used_bytes
     }
 
+    /// True when no cache entries remain.
+    pub fn is_empty(&self) -> bool {
+        self.meta.entries.is_empty()
+    }
+
     fn tick(&mut self) -> u64 {
         self.clock_ms += 1;
         self.clock_ms
