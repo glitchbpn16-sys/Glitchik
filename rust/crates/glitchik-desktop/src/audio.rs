@@ -665,7 +665,8 @@ mod tests {
         let quad = map_channels(&[0.1, 0.2, 0.3, 0.4], 4, 2);
         assert_eq!(quad, vec![0.1, 0.2]);
         let surround = map_channels(&[0.1, 0.2], 2, 6);
-        assert_eq!(surround.len(), 12);
+        // One stereo frame upmixed to 5.1 = one6-sample frame.
+        assert_eq!(surround.len(), 6);
         assert_eq!(&surround[0..2], &[0.1, 0.2]);
     }
 
