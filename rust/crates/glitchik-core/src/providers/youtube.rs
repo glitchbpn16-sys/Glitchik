@@ -415,7 +415,7 @@ impl Provider for YouTubeProvider {
                 Ok(r) if !r.items.is_empty() => return Ok(r),
                 Ok(r) => {
                     // Key present but no hits — try invidious too and keep both messages.
-                    let mut fallback = self.search_invidious()?;
+                    let mut fallback = self.search_invidious(query)?;
                     if r.message.is_some() {
                         fallback.message = r.message;
                     }
@@ -423,7 +423,7 @@ impl Provider for YouTubeProvider {
                 }
                 Err(e) => {
                     // Quota / network failure: fall back instead of failing.
-                    let mut fallback = self.search_invidious()?;
+                    let mut fallback = self.search_invidious(query)?;
                     fallback.message = Some(format!(
                         "Data API недоступен ({}); показан Invidious",
                         short_err(&e)

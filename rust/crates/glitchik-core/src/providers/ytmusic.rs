@@ -15,7 +15,7 @@ use crate::models::{Album, Artist, MediaItem, Playlist, ProviderId};
 use crate::providers::youtube::{YouTubeConfig, YouTubeProvider};
 use crate::providers::{Provider, ProviderCapabilities, SearchResult};
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct YouTubeMusicProvider {
     inner: YouTubeProvider,
 }
@@ -52,7 +52,7 @@ impl YouTubeMusicProvider {
         let mut item = provider_item;
         item.id = format!("ytm:{video_id}");
         item.provider = ProviderId::YouTubeMusic;
-        item.extra.insert("video_id", serde_json::json!(video_id));
+        item.extra.insert("video_id".into(), serde_json::json!(video_id));
         item
     }
 
@@ -157,7 +157,7 @@ impl Provider for YouTubeMusicProvider {
         Err(GlitchikError::Unsupported {
             provider: "youtube_music",
             capability: "album catalog",
-            reason: "у публичных эндпоинтов YouTube Music нет альбомного каталога для сторонних приложений; используйте поиск исполнителя",
+            reason: "у публичных эндпоинтов YouTube Music нет альбомного каталога для сторонних приложений; используйте поиск исполнителя".into(),
         })
     }
 

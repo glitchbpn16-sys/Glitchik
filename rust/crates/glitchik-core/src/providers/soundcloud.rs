@@ -225,7 +225,7 @@ impl Provider for SoundCloudProvider {
         Err(GlitchikError::Unsupported {
             provider: "soundcloud",
             capability: "single track metadata",
-            reason: "gateway v1 реализует поиск и resolve потока; карточка трека строится из результатов поиска",
+            reason: "gateway v1 реализует поиск и resolve потока; карточка трека строится из результатов поиска".into(),
         })
     }
 
@@ -238,7 +238,7 @@ impl Provider for SoundCloudProvider {
         Err(GlitchikError::Unsupported {
             provider: "soundcloud",
             capability: "artist page",
-            reason: "gateway v1 не отдаёт страницы артистов; данные берутся из поиска",
+            reason: "gateway v1 не отдаёт страницы артистов; данные берутся из поиска".into(),
         })
     }
 }

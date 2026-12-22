@@ -209,7 +209,7 @@ impl LibraryEngine {
 
     /// Distinct albums derived from tracks.
     pub fn albums(&self) -> Vec<(String, Option<String>, Option<String>)> {
-        let mut seen: Vec<(String, Option<String>, Option<String>)> = Vec::new();
+        let mut seen: Vec<(String, String, Option<String>)> = Vec::new();
         for t in &self.snapshot.tracks {
             if let Some(album) = t.album.clone() {
                 let key = (album.clone(), t.artist.clone(), t.artwork_uri.clone());
@@ -238,7 +238,7 @@ impl LibraryEngine {
             self.snapshot.favorites.remove(pos);
             false
         } else {
-            self.snapshot.favorites.push(id);
+            self.snapshot.favorites.push(id.to_string());
             true
         }
     }

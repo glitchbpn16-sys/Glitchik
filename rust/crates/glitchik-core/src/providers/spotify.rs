@@ -467,7 +467,7 @@ impl Provider for SpotifyProvider {
         Err(GlitchikError::Unsupported {
             provider: "spotify",
             capability: "playback",
-            reason: "Spotify Web API не передаёт аудиопотоки сторонним приложениям; воспроизведение — локальный файл или официальное приложение",
+            reason: "Spotify Web API не передаёт аудиопотоки сторонним приложениям; воспроизведение — локальный файл или официальное приложение".into(),
         })
     }
 }
