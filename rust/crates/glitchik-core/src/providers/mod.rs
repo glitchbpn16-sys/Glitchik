@@ -93,7 +93,7 @@ pub trait TokenStore: Send + Sync {
 }
 
 /// In-memory store for tests and platforms without a secure store yet.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default)]
 pub struct MemTokenStore {
     inner: std::sync::Mutex<std::collections::HashMap<String, String>>,
 }

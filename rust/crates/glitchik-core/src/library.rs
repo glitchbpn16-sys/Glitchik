@@ -75,9 +75,10 @@ pub struct UserPlaylist {
 
 impl UserPlaylist {
     pub fn new(title: impl Into<String>, items: Vec<String>, now: u64) -> Self {
+        let title = title.into();
         Self {
             id: format!("pl-{}-{}", now, title.len()),
-            title: title.into(),
+            title,
             items,
             created_at: now,
             updated_at: now,

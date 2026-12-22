@@ -163,7 +163,7 @@ struct GDataThumb {
     url: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct YouTubeProvider {
     config: YouTubeConfig,
     /// Rotation index over instances.

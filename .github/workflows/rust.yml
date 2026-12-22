@@ -68,7 +68,7 @@ jobs:
           set -e
           if [ "$code" -ne 0 ]; then
             sed 's/\x1b\[[0-9;]*m//g' /tmp/cargo-check.log > /tmp/cargo-check-plain.log
-            errs=$(grep -E '^(error(\[|:)|  --> )' /tmp/cargo-check-plain.log | head -n 200 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            errs=$(grep -E '^(error(\[|:)| *--> )' /tmp/cargo-check-plain.log | head -n 200 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=cargo check failed (exit $code)::${errs}"
             exit "$code"
           fi

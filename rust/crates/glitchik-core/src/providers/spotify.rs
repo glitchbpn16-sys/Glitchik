@@ -181,7 +181,6 @@ struct SpotifyProfile {
     id: String,
 }
 
-#[derive(Debug, Clone)]
 pub struct SpotifyProvider {
     config: SpotifyConfig,
     store: std::sync::Arc<dyn TokenStore>,
