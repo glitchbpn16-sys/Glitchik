@@ -145,10 +145,36 @@ jobs:
           echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
       - name: Build Rust JNI libraries (cargo-ndk)
         run: |
-          cargo install cargo-ndk --locked
+          set +e
+          cargo install cargo-ndk --locked > /tmp/cndk-install.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "cargo install --locked failed (exit $code); retrying without --locked" >> /tmp/cndk-install.log
+            cargo install cargo-ndk >> /tmp/cndk-install.log 2>&1
+            code=$?
+          fi
+          set -e
+          if [ "$code" -ne 0 ]; then
+            { echo "cargo-ndk install failed:"; tail -n 60 /tmp/cndk-install.log; } \
+              | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}' > /tmp/cndk-err.txt
+            echo "::error title=cargo-ndk install failed (exit $code)::$(cat /tmp/cndk-err.txt)"
+            exit "$code"
+          fi
+          set +e
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
             -o app/src/main/jniLibs \
-            build --release -p glitchik-ffi --manifest-path rust/Cargo.toml
+            build --release -p glitchik-ffi --manifest-path rust/Cargo.toml > /tmp/cndk-build.log 2>&1
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            {
+              grep -E '^error(\[|:)' /tmp/cndk-build.log | head -n 60
+              echo "--- log tail ---"
+              tail -n 40 /tmp/cndk-build.log
+            } | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}' > /tmp/cndk-err.txt
+            echo "::error title=cargo ndk build failed (exit $code)::$(cat /tmp/cndk-err.txt)"
+            exit "$code"
+          fi
           find app/src/main/jniLibs -name '*.so' -print
       - uses: gradle/actions/setup-gradle@v4
         with:
