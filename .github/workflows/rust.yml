@@ -88,8 +88,12 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            awk '/^error(\[|:)|^test .* FAILED|^failures:/{print "::error::" $0}' /tmp/cargo-test.log | head -n 10 || true
-            emit_log_annotation "cargo test failed (exit $code)" /tmp/cargo-test.log
+            {
+              grep -E '^test .* FAILED' /tmp/cargo-test.log | sed 's/^/FAILED: /'
+              grep -A4 '^---- ' /tmp/cargo-test.log
+              grep -E 'panicked at|assertion' /tmp/cargo-test.log
+            } | head -n 200 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}' > /tmp/test-errs.txt
+            echo "::error title=cargo test failed (exit $code)::$(cat /tmp/test-errs.txt)"
             exit "$code"
           fi
 
