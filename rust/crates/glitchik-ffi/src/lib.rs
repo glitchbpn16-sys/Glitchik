@@ -582,7 +582,7 @@ fn dispatch_result(
 
         // ---- Spotify (OAuth session pushed by the app; free-tier API) ----
         "spotify.configure" => {
-            let client_id = str_field(input, "client_id")?;
+            let client_id = str_field(input, "client_id")?.to_string();
             if client_id.is_empty() {
                 return Err(GlitchikError::invalid_argument("spotify: пустой client_id"));
             }
@@ -610,7 +610,7 @@ fn dispatch_result(
             let provider = core.spotify.as_ref().ok_or_else(|| {
                 GlitchikError::invalid_argument("spotify не настроен: сначала spotify.configure")
             })?;
-            let access_token = str_field(input, "access_token")?;
+            let access_token = str_field(input, "access_token")?.to_string();
             if access_token.is_empty() {
                 return Err(GlitchikError::invalid_argument("spotify: пустой access_token"));
             }
