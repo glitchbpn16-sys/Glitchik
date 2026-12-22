@@ -161,10 +161,13 @@ jobs:
             exit "$code"
           fi
           set +e
+          # cargo-ndk resolves the workspace from the working directory.
+          cd rust
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
-            -o app/src/main/jniLibs \
-            build --release -p glitchik-ffi --manifest-path rust/Cargo.toml > /tmp/cndk-build.log 2>&1
+            -o "$GITHUB_WORKSPACE/app/src/main/jniLibs" \
+            build --release -p glitchik-ffi > /tmp/cndk-build.log 2>&1
           code=$?
+          cd "$GITHUB_WORKSPACE"
           set -e
           if [ "$code" -ne 0 ]; then
             {

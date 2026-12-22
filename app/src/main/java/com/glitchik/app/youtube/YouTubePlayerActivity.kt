@@ -210,7 +210,7 @@ class YouTubePlayerActivity : ComponentActivity() {
                     "state" -> {
                         val state = value.toIntOrNull() ?: -1
                         isPlaying = state == STATE_PLAYING
-                        if (state == STATE_ENDED) updateSessionState(PlaybackState.STATE_ENDED)
+                        if (state == STATE_ENDED) updateSessionState(PlaybackState.STATE_STOPPED)
                         else updateSessionState(
                             if (isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
                         )
@@ -233,7 +233,7 @@ class YouTubePlayerActivity : ComponentActivity() {
                         when {
                             state == STATE_PLAYING -> PlaybackState.STATE_PLAYING
                             state == STATE_PAUSED -> PlaybackState.STATE_PAUSED
-                            state == STATE_ENDED -> PlaybackState.STATE_ENDED
+                            state == STATE_ENDED -> PlaybackState.STATE_STOPPED
                             else -> PlaybackState.STATE_NONE
                         }
                     )

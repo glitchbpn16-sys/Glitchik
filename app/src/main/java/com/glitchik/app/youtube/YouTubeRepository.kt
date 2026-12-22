@@ -122,8 +122,8 @@ class YouTubeRepository(
             obj.optJSONObject("channel")?.optString("title") ?: fallbackChannel ?: "YouTube"
         }
         val channelId = obj.optString("authorId").ifBlank {
-            obj.optJSONObject("channel")?.optString("id")
-        }.ifBlank { null }
+            obj.optJSONObject("channel")?.optString("id") ?: ""
+        }.takeIf { it.isNotBlank() }
         val length = obj.optLong("lengthSeconds", obj.optLong("duration", -1L))
         val views = if (obj.has("viewCount")) obj.optLong("viewCount") else null
         val artwork = parseArtwork(obj.optJSONArray("videoThumbnails"))
