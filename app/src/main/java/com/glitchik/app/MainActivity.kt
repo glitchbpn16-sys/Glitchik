@@ -15,6 +15,7 @@ import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -516,6 +517,7 @@ class MainActivity : ComponentActivity() {
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onSaveOnlineSettings = ::saveOnlineSettings,
                 onSearchOnline = ::searchOnline,
+                onLoadSpotifyCollection = ::loadSpotifyCollection,
                 onPlayCatalogItem = ::playCatalogItem,
                 onOpenProviderLink = ::openProviderLink,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
@@ -695,6 +697,95 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, "Настройки онлайн-источников сохранены", Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Load a Spotify collection (library / playlists / top / recently played)
+     * through the Rust core and render it in the search results area.
+     */
+    private fun loadSpotifyCollection(op: String, title: String) {
+        if (!GlitchikRustBridge.isAvailable) {
+            Toast.makeText(this, "Rust core недоступен в этой сборке", Toast.LENGTH_LONG).show()
+            return
+        }
+        onlineScope.launch {
+            spotifyOAuthClient.pushSessionToCore()
+            val command = JSONObject().put("op", op).put("limit", 30).toString()
+            val response = runCatching {
+                JSONObject(GlitchikRustBridge.coreCommand(command))
+            }.getOrNull()
+            if (response == null || !response.optBoolean("ok")) {
+                Toast.makeText(
+                    this@MainActivity,
+                    response?.optString("error") ?: "Spotify недоступен: подключите аккаунт в Настройках.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
+            }
+            val data = response.opt("data")
+            val items = mutableListOf<OnlineCatalogItem>()
+            if (op == "spotify.playlists" && data is JSONArray) {
+                for (i in 0 until data.length()) {
+                    val p = data.optJSONObject(i) ?: continue
+                    val id = p.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    val total = p.optInt("tracks_total")
+                    items.add(
+                        OnlineCatalogItem(
+                            source = CatalogSource.SPOTIFY,
+                            kind = CatalogItemKind.TRACK,
+                            id = id,
+                            title = p.optString("name").ifBlank { "Плейлист" },
+                            creator = "$total треков",
+                            collection = "Плейлист Spotify",
+                            artworkUrl = p.optString("image").takeIf { it.isNotBlank() },
+                            permalinkUrl = "https://open.spotify.com/playlist/$id",
+                            playable = true,
+                            attribution = "Spotify · плейлист",
+                            isCollection = true
+                        )
+                    )
+                }
+            } else if (data is JSONArray) {
+                items.addAll(mapSpotifyMediaItems(data))
+            }
+            onlineSearchState.value = OnlineSearchState(
+                query = title,
+                items = items,
+                loading = false,
+                message = if (items.isEmpty()) {
+                    "Пусто — возможно, нужно войти в Spotify заново."
+                } else {
+                    "Получено: ${items.size}. Нажми, чтобы играть (официальное превью) или открыть плейлист."
+                }
+            )
+        }
+    }
+
+    /** Map Rust-core MediaItem JSON into search result cards. */
+    private fun mapSpotifyMediaItems(arr: JSONArray): List<OnlineCatalogItem> {
+        val out = mutableListOf<OnlineCatalogItem>()
+        for (i in 0 until arr.length()) {
+            val m = arr.optJSONObject(i) ?: continue
+            val rawId = m.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val bareId = rawId.removePrefix("sp:")
+            out.add(
+                OnlineCatalogItem(
+                    source = CatalogSource.SPOTIFY,
+                    kind = CatalogItemKind.TRACK,
+                    id = bareId,
+                    title = m.optString("title").ifBlank { "Без названия" },
+                    creator = m.optString("artist").ifBlank { "Spotify" },
+                    collection = m.optString("album").takeIf { it.isNotBlank() },
+                    artworkUrl = m.optString("artwork_url").takeIf { it.isNotBlank() },
+                    durationMs = m.optLong("duration_ms").takeIf { it > 0L },
+                    permalinkUrl = m.optString("permalink")
+                        .ifBlank { "https://open.spotify.com/track/$bareId" },
+                    playable = true,
+                    attribution = "Spotify · превью"
+                )
+            )
+        }
+        return out
+    }
+
     private fun searchOnline(query: String) {
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) {
@@ -820,6 +911,45 @@ class MainActivity : ComponentActivity() {
     private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
             CatalogSource.SPOTIFY -> {
+                if (item.isCollection) {
+                    onlineScope.launch {
+                        val command = JSONObject()
+                            .put("op", "spotify.playlist_tracks")
+                            .put("id", item.id)
+                            .put("limit", 50)
+                            .toString()
+                        val response = runCatching {
+                            JSONObject(GlitchikRustBridge.coreCommand(command))
+                        }.getOrNull()
+                        if (response == null || !response.optBoolean("ok")) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                response?.optString("error") ?: "Не удалось открыть плейлист.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@launch
+                        }
+                        val data = response.opt("data")
+                        val tracks =
+                            if (data is JSONArray) mapSpotifyMediaItems(data) else emptyList()
+                        onlineSearchState.value = OnlineSearchState(
+                            query = item.title,
+                            items = tracks,
+                            loading = false,
+                            message = if (tracks.isEmpty()) {
+                                "Плейлист пуст."
+                            } else {
+                                "Треки плейлиста: ${tracks.size}. Нажми, чтобы играть."
+                            }
+                        )
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Открыт плейлист: ${item.title}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return
+                }
                 val expectedTitle = normalizeTrackText(item.title)
                 val artistNames = item.creator.split(",").map(::normalizeTrackText).filter(String::isNotBlank)
                 val matchIndex = libraryState.value.indexOfFirst { local ->
@@ -1475,6 +1605,7 @@ private fun GlitchikApp(
     onDownloadUrl: (String, Boolean) -> Unit,
     onSaveOnlineSettings: (String, String, String, String) -> Unit,
     onSearchOnline: (String) -> Unit,
+    onLoadSpotifyCollection: (String, String) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit,
     onPickAudio: () -> Unit,
@@ -1779,7 +1910,8 @@ private fun GlitchikApp(
                             onSearch = onSearchOnline,
                             onOpenSpotify = launchSpotifyLibrary,
                             onPlayItem = onPlayCatalogItem,
-                            onOpenProviderLink = onOpenProviderLink
+                            onOpenProviderLink = onOpenProviderLink,
+                            onLoadSpotifyCollection = onLoadSpotifyCollection
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
@@ -2945,11 +3077,12 @@ private fun SearchScreen(
     onSearch: (String) -> Unit,
     onOpenSpotify: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
-    onOpenProviderLink: (String) -> Unit
+    onOpenProviderLink: (String) -> Unit,
+    onLoadSpotifyCollection: (String, String) -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Поиск", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Один запрос · три каталога · результаты внутри Глитчика", color = colors.muted, fontSize = 12.sp)
+        Text("Один запрос · все каталоги · результаты внутри Глитчика", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query,
@@ -2986,6 +3119,32 @@ private fun SearchScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(15.dp)
         ) { Text("Подключить или проверить Spotify") }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.saved_tracks", "Spotify · Моя медиатека") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Медиатека", fontSize = 11.sp) }
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.playlists", "Spotify · Плейлисты") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Плейлисты", fontSize = 11.sp) }
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.top_tracks", "Spotify · Мой топ") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Топ", fontSize = 11.sp) }
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.recently_played", "Spotify · Недавние") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Недавние", fontSize = 11.sp) }
+        }
 
         if (state.loading) {
             Text("Отправляю запросы к API…", color = colors.primary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))

@@ -36,7 +36,10 @@ data class OnlineCatalogItem(
     val durationMs: Long? = null,
     val permalinkUrl: String,
     val playable: Boolean = false,
-    val attribution: String? = null
+    val attribution: String? = null,
+    /// True for browsable collections (e.g. a Spotify playlist) whose tap
+    /// loads contained tracks instead of playing the item itself.
+    val isCollection: Boolean = false
 )
 
 data class OnlineSearchState(
