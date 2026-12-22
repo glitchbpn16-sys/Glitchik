@@ -9,9 +9,12 @@ pub enum ProviderId {
     /// Local files scanned from device storage / imported folders.
     Local,
     Spotify,
+    #[serde(rename = "soundcloud")]
     SoundCloud,
+    #[serde(rename = "youtube")]
     YouTube,
     /// YouTube Music (independent client surface, same Google backend family).
+    #[serde(rename = "youtube_music")]
     YouTubeMusic,
 }
 

@@ -112,15 +112,10 @@ impl QueueEngine {
         self.snapshot.entries = items.into_iter().map(|item| QueueEntry { item, added_at: now }).collect();
         if self.snapshot.shuffle {
             self.rebuild_shuffle_order();
-            // Keep current selection consistent with the shuffle order.
-            self.snapshot.current_index = self
-                .snapshot
-                .shuffle_order
-                .iter()
-                .position(|&orig| orig == start_index);
-        } else {
-            self.snapshot.current_index = Some(start_index);
         }
+        // current_index always addresses `entries` directly, shuffle only reorders
+        // future navigation, never the selected slot.
+        self.snapshot.current_index = Some(start_index);
         self.last_finished_id = None;
         Ok(self.snapshot.current_index)
     }
@@ -324,11 +319,6 @@ impl QueueEngine {
     /// Deterministic Fisher–Yates shuffle of the index order.
     fn rebuild_shuffle_order(&mut self) {
         let len = self.snapshot.entries.len();
-        let current_orig = self
-            .snapshot
-            .current_index
-            .map(|i| self.position_to_original(i))
-            .unwrap_or(0);
         let mut order: Vec<usize> = (0..len).collect();
         if len > 1 {
             // Simple LCG so behaviour is reproducible in tests without rand crate.
@@ -342,7 +332,6 @@ impl QueueEngine {
             }
         }
         self.snapshot.shuffle_order = order;
-        self.snapshot.current_index = self.snapshot.shuffle_order.iter().position(|&o| o == current_orig);
     }
 
     /// Map a queue position to the original (un-shuffled) entry index.
@@ -454,7 +443,8 @@ mod tests {
         let mut q = QueueEngine::new();
         q.set_queue(items(3), 2).unwrap();
         q.remove_at(0).unwrap();
-        assert_eq!(q.current_item().unwrap().id, "local:1");
+        // Index 2 shifts down to 1; the selected track itself does not change.
+        assert_eq!(q.current_item().unwrap().id, "local:2");
         assert_eq!(q.len(), 2);
     }
 

@@ -57,7 +57,7 @@ impl CacheManager {
     pub fn new(limit_bytes: u64) -> Self {
         Self {
             meta: CacheMetaStore::default(),
-            limit_bytes: limit_bytes.max(1024 * 1024),
+            limit_bytes,
             used_bytes: 0,
             clock_ms: 0,
         }
@@ -75,7 +75,7 @@ impl CacheManager {
         let used = meta.entries.values().map(|e| e.size).sum();
         Self {
             meta,
-            limit_bytes: limit_bytes.max(1024 * 1024),
+            limit_bytes,
             used_bytes: used,
             clock_ms: 0,
         }
@@ -90,7 +90,7 @@ impl CacheManager {
     }
 
     pub fn set_limit(&mut self, limit_bytes: u64) {
-        self.limit_bytes = limit_bytes.max(1024 * 1024);
+        self.limit_bytes = limit_bytes;
     }
 
     pub fn limit(&self) -> u64 {
@@ -265,7 +265,8 @@ mod tests {
         cache.put("a", CacheKind::Api, 60, None).unwrap();
         cache.put("b", CacheKind::Api, 30, None).unwrap();
         cache.touch("a").unwrap();
-        cache.put("c", CacheKind::Api, 60, None).unwrap(); // need to free 50 -> evicts 'b'
+        // 90 + 40 = 130 > 100: evict LRU 'b' (30) -> exactly at the limit, 'a' survives.
+        cache.put("c", CacheKind::Api, 40, None).unwrap();
         assert!(cache.contains("a"), "touched entry survives");
         assert!(!cache.contains("b"));
     }

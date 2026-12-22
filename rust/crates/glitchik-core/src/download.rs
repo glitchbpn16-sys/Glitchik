@@ -162,7 +162,6 @@ impl DownloadManager {
             updated_at: now,
         };
         self.snapshot.tasks.push(task);
-        self.dispatch();
         Ok(id)
     }
 
@@ -181,7 +180,6 @@ impl DownloadManager {
         task.rights_confirmed = true;
         task.status = DownloadStatus::Queued;
         task.updated_at = now;
-        self.dispatch();
         Ok(())
     }
 

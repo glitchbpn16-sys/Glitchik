@@ -140,6 +140,8 @@ impl PowerManager {
         match self.battery_percent {
             Some(b) if b <= 15 && !self.charging => self.profile = PowerProfile::Saver,
             Some(b) if b <= 30 && !self.charging => self.profile = PowerProfile::Balanced,
+            // Unplugged with charge to spare: leave the charging profile.
+            Some(_) if self.profile == PowerProfile::High => self.profile = PowerProfile::Balanced,
             _ => {}
         }
     }

@@ -177,6 +177,10 @@ mod integration_tests {
         let mut core = GlitchikCore::new();
         core.set_music_style(VisualStyle::Material1);
         core.set_youtube_style(VisualStyle::LiquidGlass);
+        // Give the YouTube surface its own accent: the assertion below then
+        // proves that applying Ocean to music does not leak across surfaces.
+        core.themes
+            .apply_youtube_style(VisualStyle::LiquidGlass, theme::AccentChoice::Sunset, true);
         assert_eq!(core.themes.music.style, VisualStyle::Material1);
         assert_eq!(core.themes.youtube.style, VisualStyle::LiquidGlass);
         // Accents stay independent per surface.
