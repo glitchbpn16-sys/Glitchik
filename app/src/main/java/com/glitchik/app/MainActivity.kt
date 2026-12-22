@@ -15,6 +15,7 @@ import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.widget.Toast
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import coil3.compose.AsyncImage
@@ -403,6 +404,8 @@ class MainActivity : ComponentActivity() {
     private val onlineSearchState = mutableStateOf(OnlineSearchState())
     private val youtubeApiKeyState = mutableStateOf("")
     private val soundCloudGatewayUrlState = mutableStateOf("")
+    private val cobaltBaseUrlState = mutableStateOf("")
+    private val cobaltApiKeyState = mutableStateOf("")
     private val onlineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var spotifyOAuthClient: com.glitchik.app.integration.SpotifyOAuthClient
     private lateinit var playlistStore: LocalPlaylistStore
@@ -461,6 +464,22 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
         youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
+        val savedCobaltUrl = prefs.getString("cobalt_base_url", "").orEmpty()
+        val savedCobaltKey = prefs.getString("cobalt_api_key", "").orEmpty()
+        cobaltBaseUrlState.value = savedCobaltUrl
+        cobaltApiKeyState.value = savedCobaltKey
+        if (savedCobaltUrl.isNotBlank() && GlitchikRustBridge.isAvailable) {
+            // Re-apply the stored cobalt instance to the Rust core on startup.
+            runCatching {
+                GlitchikRustBridge.coreCommand(
+                    JSONObject()
+                        .put("op", "cobalt.configure")
+                        .put("base_url", savedCobaltUrl)
+                        .put("api_key", savedCobaltKey)
+                        .toString()
+                )
+            }
+        }
         accentChoiceState.value = AccentChoice.entries.firstOrNull {
             it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
         } ?: AccentChoice.ROSE
@@ -481,6 +500,8 @@ class MainActivity : ComponentActivity() {
                 onlineSearch = onlineSearchState.value,
                 youtubeApiKey = youtubeApiKeyState.value,
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
+                cobaltBaseUrl = cobaltBaseUrlState.value,
+                cobaltApiKey = cobaltApiKeyState.value,
                 visualPreset = visualPresetState.value,
                 youtubeVisualPreset = youtubePresetState.value,
                 accentChoice = accentChoiceState.value,
@@ -623,7 +644,12 @@ class MainActivity : ComponentActivity() {
      * The app saves the original file bytes; it does not transcode, extract streams,
      * bypass DRM, or download content from streaming-service pages.
      */
-    private fun saveOnlineSettings(youtubeApiKey: String, soundCloudGatewayUrl: String) {
+    private fun saveOnlineSettings(
+        youtubeApiKey: String,
+        soundCloudGatewayUrl: String,
+        cobaltBaseUrl: String,
+        cobaltApiKey: String
+    ) {
         val normalizedKey = youtubeApiKey.trim()
         val normalizedGateway = soundCloudGatewayUrl.trim().trimEnd('/')
         if (normalizedGateway.isNotBlank()) {
@@ -634,11 +660,36 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val normalizedCobalt = cobaltBaseUrl.trim().trimEnd('/')
+        val normalizedCobaltKey = cobaltApiKey.trim()
+        if (GlitchikRustBridge.isAvailable) {
+            // The Rust core validates the instance (https rules for API keys,
+            // honest error messages) — persist only what it accepted.
+            val command = JSONObject()
+                .put("op", "cobalt.configure")
+                .put("base_url", normalizedCobalt)
+                .put("api_key", normalizedCobaltKey)
+                .toString()
+            val response = runCatching { JSONObject(GlitchikRustBridge.coreCommand(command)) }.getOrNull()
+            if (response == null || !response.optBoolean("ok")) {
+                Toast.makeText(
+                    this,
+                    response?.optString("error") ?: "Не удалось применить настройки cobalt",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+        }
+
         youtubeApiKeyState.value = normalizedKey
         soundCloudGatewayUrlState.value = normalizedGateway
+        cobaltBaseUrlState.value = normalizedCobalt
+        cobaltApiKeyState.value = normalizedCobaltKey
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE).edit()
             .putString("youtube_data_api_key", normalizedKey)
             .putString("soundcloud_gateway_url", normalizedGateway)
+            .putString("cobalt_base_url", normalizedCobalt)
+            .putString("cobalt_api_key", normalizedCobaltKey)
             .apply()
         Toast.makeText(this, "Настройки онлайн-источников сохранены", Toast.LENGTH_SHORT).show()
     }
@@ -661,27 +712,60 @@ class MainActivity : ComponentActivity() {
             var spotifyMessage: String? = null
             var youtubeMessage: String? = null
             var soundCloudMessage: String? = null
+            var cobaltMessage: String? = null
 
-            runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
-                .onSuccess { results.addAll(it) }
-                .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
-
-            val youtubeKey = youtubeApiKeyState.value
-            if (youtubeKey.isBlank()) {
-                youtubeMessage = "Добавь YouTube Data API key в Настройках."
+            val isDirectUrl =
+                normalizedQuery.startsWith("http://") || normalizedQuery.startsWith("https://")
+            if (isDirectUrl) {
+                // A pasted link is resolved by the user's own cobalt instance;
+                // provider search makes no sense for a direct URL.
+                val configResponse = runCatching {
+                    JSONObject(GlitchikRustBridge.coreCommand("""{"op":"cobalt.config"}"""))
+                }.getOrNull()
+                val configured = configResponse != null && configResponse.optBoolean("ok") == true &&
+                    !configResponse.getJSONObject("data").getJSONObject("config").isNull("base_url")
+                if (configured) {
+                    val parsed = runCatching { Uri.parse(normalizedQuery) }.getOrNull()
+                    results.add(
+                        OnlineCatalogItem(
+                            source = CatalogSource.COBALT,
+                            kind = CatalogItemKind.TRACK,
+                            id = normalizedQuery,
+                            title = parsed?.lastPathSegment?.takeIf { it.isNotBlank() }
+                                ?: parsed?.host
+                                ?: normalizedQuery,
+                            creator = "Cobalt",
+                            permalinkUrl = normalizedQuery,
+                            playable = true,
+                            attribution = "через cobalt instance"
+                        )
+                    )
+                } else {
+                    cobaltMessage =
+                        "Cobalt не настроен: укажи адрес своего инстанса в Настройках → Онлайн-источники."
+                }
             } else {
-                runCatching { YouTubeDataApi().searchVideos(normalizedQuery, youtubeKey) }
+                runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
                     .onSuccess { results.addAll(it) }
-                    .onFailure { youtubeMessage = it.message ?: "YouTube Data API недоступен." }
-            }
+                    .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
 
-            val gatewayUrl = soundCloudGatewayUrlState.value
-            if (gatewayUrl.isBlank()) {
-                soundCloudMessage = "Gateway не настроен. В APK нельзя помещать секрет SoundCloud API."
-            } else {
-                runCatching { SoundCloudGatewayApi(gatewayUrl).searchTracks(normalizedQuery) }
-                    .onSuccess { results.addAll(it) }
-                    .onFailure { soundCloudMessage = it.message ?: "SoundCloud API gateway недоступен." }
+                val youtubeKey = youtubeApiKeyState.value
+                if (youtubeKey.isBlank()) {
+                    youtubeMessage = "Добавь YouTube Data API key в Настройках."
+                } else {
+                    runCatching { YouTubeDataApi().searchVideos(normalizedQuery, youtubeKey) }
+                        .onSuccess { results.addAll(it) }
+                        .onFailure { youtubeMessage = it.message ?: "YouTube Data API недоступен." }
+                }
+
+                val gatewayUrl = soundCloudGatewayUrlState.value
+                if (gatewayUrl.isBlank()) {
+                    soundCloudMessage = "Gateway не настроен. В APK нельзя помещать секрет SoundCloud API."
+                } else {
+                    runCatching { SoundCloudGatewayApi(gatewayUrl).searchTracks(normalizedQuery) }
+                        .onSuccess { results.addAll(it) }
+                        .onFailure { soundCloudMessage = it.message ?: "SoundCloud API gateway недоступен." }
+                }
             }
 
             onlineSearchState.value = OnlineSearchState(
@@ -691,7 +775,8 @@ class MainActivity : ComponentActivity() {
                 message = if (results.isEmpty()) "По этому запросу пока нет результатов." else "Получено результатов: ${results.size}",
                 spotifyMessage = spotifyMessage,
                 youtubeMessage = youtubeMessage,
-                soundCloudMessage = soundCloudMessage
+                soundCloudMessage = soundCloudMessage,
+                cobaltMessage = cobaltMessage
             )
         }
     }
@@ -720,6 +805,40 @@ class MainActivity : ComponentActivity() {
                 }
             }
             CatalogSource.YOUTUBE -> openProviderLink(item.permalinkUrl)
+            CatalogSource.COBALT -> {
+                val controller = controllerState.value
+                if (controller == null) {
+                    Toast.makeText(this, "Дождись подключения плеера.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                onlineScope.launch {
+                    val command = JSONObject().put("op", "cobalt.resolve").put("url", item.id).toString()
+                    val response = runCatching {
+                        JSONObject(GlitchikRustBridge.coreCommand(command))
+                    }.getOrNull()
+                    if (response == null || !response.optBoolean("ok")) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            response?.optString("error") ?: "Rust core недоступен в этой сборке",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@launch
+                    }
+                    val data = response.getJSONObject("data")
+                    val track = TrackEntry(
+                        uri = Uri.parse(data.getString("url")),
+                        title = item.title,
+                        artist = "${item.creator} · Cobalt",
+                        album = item.permalinkUrl,
+                        artworkUri = item.artworkUrl?.let(Uri::parse),
+                        sourceId = item.id
+                    )
+                    queueState.value = listOf(track)
+                    controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                    controller.prepare()
+                    controller.play()
+                }
+            }
             CatalogSource.SOUNDCLOUD -> {
                 if (!item.playable) {
                     Toast.makeText(this, "Этот трек недоступен для внешнего воспроизведения.", Toast.LENGTH_LONG).show()
@@ -1231,6 +1350,8 @@ private fun GlitchikApp(
     onlineSearch: OnlineSearchState,
     youtubeApiKey: String,
     soundCloudGatewayUrl: String,
+    cobaltBaseUrl: String,
+    cobaltApiKey: String,
     equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
     youtubeVisualPreset: VisualPreset,
@@ -1243,7 +1364,7 @@ private fun GlitchikApp(
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
-    onSaveOnlineSettings: (String, String) -> Unit,
+    onSaveOnlineSettings: (String, String, String, String) -> Unit,
     onSearchOnline: (String) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit,
@@ -1585,6 +1706,8 @@ private fun GlitchikApp(
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             youtubeApiKey = youtubeApiKey,
                             soundCloudGatewayUrl = soundCloudGatewayUrl,
+                            cobaltBaseUrl = cobaltBaseUrl,
+                            cobaltApiKey = cobaltApiKey,
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
                             onDownloadUrl = onDownloadUrl,
@@ -2770,6 +2893,9 @@ private fun SearchScreen(
         state.soundCloudMessage?.let {
             ProviderStatusLine("SoundCloud", it, colors)
         }
+        state.cobaltMessage?.let {
+            ProviderStatusLine("Cobalt", it, colors)
+        }
 
         if (state.items.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -2784,7 +2910,8 @@ private fun SearchScreen(
                 )
             }
         } else if (state.query.isNotBlank() && !state.loading && state.spotifyMessage == null &&
-            state.youtubeMessage == null && state.soundCloudMessage == null
+            state.youtubeMessage == null && state.soundCloudMessage == null &&
+            state.cobaltMessage == null
         ) {
             Text("Источники не вернули результатов.", color = colors.muted, fontSize = 12.sp)
         }
@@ -2892,6 +3019,7 @@ private fun CatalogResultCard(
                         when (item.source) {
                             CatalogSource.SPOTIFY -> "Локальный файл"
                             CatalogSource.YOUTUBE -> "Смотреть"
+                            CatalogSource.COBALT -> "Играть"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
                         },
                         fontSize = 11.sp
@@ -3104,7 +3232,9 @@ private fun SettingsScreen(
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
     youtubeApiKey: String,
     soundCloudGatewayUrl: String,
-    onSaveOnlineSettings: (String, String) -> Unit,
+    cobaltBaseUrl: String,
+    cobaltApiKey: String,
+    onSaveOnlineSettings: (String, String, String, String) -> Unit,
     onOpenSpotify: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
     youtubePreset: VisualPreset,
@@ -3112,6 +3242,8 @@ private fun SettingsScreen(
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
+    var cobaltBaseUrlInput by remember(cobaltBaseUrl) { mutableStateOf(cobaltBaseUrl) }
+    var cobaltApiKeyInput by remember(cobaltApiKey) { mutableStateOf(cobaltApiKey) }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -3201,11 +3333,51 @@ private fun SettingsScreen(
                     unfocusedLabelColor = colors.muted
                 )
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = cobaltBaseUrlInput,
+                onValueChange = { cobaltBaseUrlInput = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Cobalt instance URL") },
+                placeholder = { Text("https://cobalt.example.com") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.primary,
+                    unfocusedLabelColor = colors.muted
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = cobaltApiKeyInput,
+                onValueChange = { cobaltApiKeyInput = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Cobalt API key (опционально)") },
+                placeholder = { Text("только для HTTPS-инстанса") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.primary,
+                    unfocusedLabelColor = colors.muted
+                )
+            )
             Spacer(Modifier.height(10.dp))
             Button(
-                onClick = { onSaveOnlineSettings(youtubeKeyInput, soundCloudGatewayInput) },
+                onClick = { onSaveOnlineSettings(youtubeKeyInput, soundCloudGatewayInput, cobaltBaseUrlInput, cobaltApiKeyInput) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Сохранить источники") }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Cobalt — пользовательская инстанция cobalt.tools: Глитчик ничего не извлекает сам — ссылка уходит твоей инстанции, и играется выданый ею поток. Без инстанции cobalt в поиске отключён.",
+                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
             Spacer(Modifier.height(5.dp))
             Text(
                 "YouTube Data API v3 ищет видео категории «Музыка» и возвращает метаданные/ID, но не аудиофайлы. Отдельного публичного YouTube Music API для стороннего Android-плеера нет; просмотр остаётся в официальном YouTube player. Для SoundCloud нужен API-доступ (создание нового приложения сейчас может требовать Artist Pro) и отдельный HTTPS gateway: Client Secret хранится только на сервере, никогда не в APK.",

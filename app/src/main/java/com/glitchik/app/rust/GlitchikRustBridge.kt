@@ -78,6 +78,15 @@ object GlitchikRustBridge {
         }
     }
 
+    /**
+     * Process-wide shared handle for long-lived core state (cobalt instance
+     * configuration). Created lazily on first use and lives for the process.
+     */
+    private val sharedHandle: Long by lazy { newHandle() }
+
+    /** Dispatch a command on the shared core handle. */
+    fun coreCommand(json: String): String = command(sharedHandle, json)
+
     private external fun glitchikNew(): Long
     private external fun glitchikFree(handle: Long)
     private external fun glitchikCommand(handle: Long, input: String): String
