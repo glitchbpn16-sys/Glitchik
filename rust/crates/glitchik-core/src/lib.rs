@@ -13,6 +13,7 @@
 //! while features migrate module by module.
 
 pub mod cache;
+pub mod cobalt;
 pub mod download;
 pub mod error;
 pub mod history;
@@ -46,6 +47,7 @@ use theme::{ThemeConfig, VisualStyle};
 /// Application-wide state container exposed to platform layers.
 #[derive(Default)]
 pub struct GlitchikCore {
+    pub cobalt: cobalt::CobaltResolver,
     pub queue: QueueEngine,
     pub history: HistoryEngine,
     pub library: LibraryEngine,
@@ -61,6 +63,7 @@ pub struct GlitchikCore {
 impl GlitchikCore {
     pub fn new() -> Self {
         Self {
+            cobalt: cobalt::CobaltResolver::default(),
             queue: QueueEngine::new(),
             history: HistoryEngine::new(),
             library: LibraryEngine::new(),

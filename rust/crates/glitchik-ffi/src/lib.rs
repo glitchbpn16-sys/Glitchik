@@ -579,6 +579,29 @@ fn dispatch_result(
         }
         "power.report" => Ok(serde_json::json!({ "report": core.power.report() })),
 
+        // ---- cobalt resolver (user-configured instance) ----
+        "cobalt.configure" => {
+            let config = glitchik_core::cobalt::CobaltConfig {
+                base_url: input
+                    .get("base_url")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                api_key: input
+                    .get("api_key")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+            };
+            core.cobalt.set_config(config)?;
+            Ok(serde_json::json!({ "config": core.cobalt.config() }))
+        }
+        "cobalt.config" => Ok(serde_json::json!({ "config": core.cobalt.config() })),
+        "cobalt.resolve" => {
+            let url = str_field(input, "url")?;
+            let stream = core.cobalt.resolve(&url)?;
+            Ok(serde_json::to_value(&stream)
+                .map_err(|e| GlitchikError::invalid_data(e.to_string()))?)
+        }
+
         // ---- sponsorblock ----
         "sponsor.set_config" => {
             let config: glitchik_core::sponsorblock::SponsorConfig =
@@ -710,6 +733,7 @@ fn dispatch_result(
             "modules": [
                 "core", "audio", "video", "provider", "extractor", "api",
                 "download", "cache", "playlist", "history", "theme", "sync",
+                "cobalt",
                 "power", "background", "sponsorblock", "lyrics"
             ]
         })),
@@ -876,6 +900,35 @@ mod tests {
             assert_eq!(resp["ok"], true);
             let resp = call(h, r#"{"op":"sponsor.config"}"#);
             assert_eq!(resp["data"]["config"]["auto_skip"], true);
+            glitchik_free(h);
+        }
+    }
+
+    #[test]
+    fn cobalt_over_ffi() {
+        unsafe {
+            let h = glitchik_new();
+            // Unconfigured resolver fails honestly, without any network.
+            let resp = call(
+                h,
+                r#"{"op":"cobalt.resolve","url":"https://www.youtube.com/watch?v=x"}"#,
+            );
+            assert_eq!(resp["ok"], false);
+            assert!(resp["error"].as_str().unwrap().contains("не настроен"));
+            // Configure a local instance, read the config back.
+            let resp = call(
+                h,
+                r#"{"op":"cobalt.configure","base_url":"http://10.0.2.2:9000","api_key":""}"#,
+            );
+            assert_eq!(resp["ok"], true);
+            let resp = call(h, r#"{"op":"cobalt.config"}"#);
+            assert_eq!(resp["data"]["config"]["base_url"], "http://10.0.2.2:9000");
+            // API keys are rejected over plaintext http.
+            let resp = call(
+                h,
+                r#"{"op":"cobalt.configure","base_url":"http://10.0.2.2:9000","api_key":"k"}"#,
+            );
+            assert_eq!(resp["ok"], false);
             glitchik_free(h);
         }
     }
