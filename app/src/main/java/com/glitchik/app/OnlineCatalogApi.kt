@@ -11,7 +11,8 @@ enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
     YOUTUBE("YouTube"),
     SOUNDCLOUD("SoundCloud"),
-    COBALT("Cobalt")
+    COBALT("Cobalt"),
+    TUNEIN("TuneIn")
 }
 
 enum class CatalogItemKind {
@@ -46,7 +47,8 @@ data class OnlineSearchState(
     val spotifyMessage: String? = null,
     val youtubeMessage: String? = null,
     val soundCloudMessage: String? = null,
-    val cobaltMessage: String? = null
+    val cobaltMessage: String? = null,
+    val tuneinMessage: String? = null
 )
 
 /**

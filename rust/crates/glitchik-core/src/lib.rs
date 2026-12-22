@@ -26,12 +26,28 @@ pub mod queue;
 pub mod sponsorblock;
 pub mod sync;
 pub mod theme;
+pub mod tunein;
 
 pub use error::{GlitchikError, Result};
 
 /// Product user-agent for outgoing requests (matches the Kotlin client).
 pub fn http_user_agent() -> String {
     format!("Glitchik/{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// Percent-encode a query component (RFC 3986 unreserved characters kept).
+pub fn url_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() * 2);
+    for b in s.as_bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*b as char)
+            }
+            b' ' => out.push_str("%20"),
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
 }
 
 use download::DownloadManager;
@@ -48,6 +64,7 @@ use theme::{ThemeConfig, VisualStyle};
 #[derive(Default)]
 pub struct GlitchikCore {
     pub cobalt: cobalt::CobaltResolver,
+    pub tunein: tunein::TuneInClient,
     pub queue: QueueEngine,
     pub history: HistoryEngine,
     pub library: LibraryEngine,
@@ -64,6 +81,7 @@ impl GlitchikCore {
     pub fn new() -> Self {
         Self {
             cobalt: cobalt::CobaltResolver::default(),
+            tunein: tunein::TuneInClient::default(),
             queue: QueueEngine::new(),
             history: HistoryEngine::new(),
             library: LibraryEngine::new(),

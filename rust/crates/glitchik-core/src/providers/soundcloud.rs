@@ -5,6 +5,7 @@
 use crate::error::{GlitchikError, Result};
 use crate::models::{MediaItem, ProviderId};
 use crate::providers::{Provider, ProviderCapabilities, ResolvedStream, SearchResult, Artist};
+use crate::url_encode;
 use serde::Deserialize;
 
 #[derive(Debug, Clone)]
@@ -244,20 +245,6 @@ impl Provider for SoundCloudProvider {
 }
 
 /// RFC 3986 query encoding (space -> %20).
-fn url_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() * 2);
-    for b in s.as_bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(*b as char)
-            }
-            b' ' => out.push_str("%20"),
-            other => out.push_str(&format!("%{other:02X}")),
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

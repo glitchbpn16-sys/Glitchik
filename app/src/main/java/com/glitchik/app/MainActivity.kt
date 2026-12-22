@@ -713,6 +713,7 @@ class MainActivity : ComponentActivity() {
             var youtubeMessage: String? = null
             var soundCloudMessage: String? = null
             var cobaltMessage: String? = null
+            var tuneinMessage: String? = null
 
             val isDirectUrl =
                 normalizedQuery.startsWith("http://") || normalizedQuery.startsWith("https://")
@@ -766,6 +767,39 @@ class MainActivity : ComponentActivity() {
                         .onSuccess { results.addAll(it) }
                         .onFailure { soundCloudMessage = it.message ?: "SoundCloud API gateway недоступен." }
                 }
+
+                // TuneIn (ported from tizonia's connector): free internet radio,
+                // resolved through the public RadioTime API — no key, no account.
+                val tuneinResponse = runCatching {
+                    JSONObject(
+                        GlitchikRustBridge.coreCommand(
+                            JSONObject().put("op", "tunein.search").put("query", normalizedQuery).toString()
+                        )
+                    )
+                }.getOrNull()
+                if (tuneinResponse == null || !tuneinResponse.optBoolean("ok")) {
+                    tuneinMessage = tuneinResponse?.optString("error") ?: "TuneIn недоступен."
+                } else {
+                    val stations = tuneinResponse.getJSONObject("data").getJSONArray("stations")
+                    for (i in 0 until minOf(stations.length(), 6)) {
+                        val s = stations.getJSONObject(i)
+                        val guideId = s.getString("guide_id")
+                        results.add(
+                            OnlineCatalogItem(
+                                source = CatalogSource.TUNEIN,
+                                kind = CatalogItemKind.TRACK,
+                                id = guideId,
+                                title = s.getString("name"),
+                                creator = s.optString("description").ifBlank { "TuneIn Radio" },
+                                collection = "TuneIn",
+                                artworkUrl = s.optString("image").takeIf { it.isNotEmpty() },
+                                permalinkUrl = "https://www.tunein.com/radio/?guideId=$guideId",
+                                playable = true,
+                                attribution = "TuneIn"
+                            )
+                        )
+                    }
+                }
             }
 
             onlineSearchState.value = OnlineSearchState(
@@ -776,7 +810,8 @@ class MainActivity : ComponentActivity() {
                 spotifyMessage = spotifyMessage,
                 youtubeMessage = youtubeMessage,
                 soundCloudMessage = soundCloudMessage,
-                cobaltMessage = cobaltMessage
+                cobaltMessage = cobaltMessage,
+                tuneinMessage = tuneinMessage
             )
         }
     }
@@ -830,6 +865,40 @@ class MainActivity : ComponentActivity() {
                         title = item.title,
                         artist = "${item.creator} · Cobalt",
                         album = item.permalinkUrl,
+                        artworkUri = item.artworkUrl?.let(Uri::parse),
+                        sourceId = item.id
+                    )
+                    queueState.value = listOf(track)
+                    controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                    controller.prepare()
+                    controller.play()
+                }
+            }
+            CatalogSource.TUNEIN -> {
+                val controller = controllerState.value
+                if (controller == null) {
+                    Toast.makeText(this, "Дождись подключения плеера.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                onlineScope.launch {
+                    val command = JSONObject().put("op", "tunein.resolve").put("id", item.id).toString()
+                    val response = runCatching {
+                        JSONObject(GlitchikRustBridge.coreCommand(command))
+                    }.getOrNull()
+                    if (response == null || !response.optBoolean("ok")) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            response?.optString("error") ?: "Не удалось получить поток TuneIn.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@launch
+                    }
+                    val data = response.getJSONObject("data")
+                    val track = TrackEntry(
+                        uri = Uri.parse(data.getString("url")),
+                        title = item.title,
+                        artist = item.creator,
+                        album = "TuneIn · ${item.id}",
                         artworkUri = item.artworkUrl?.let(Uri::parse),
                         sourceId = item.id
                     )
@@ -2896,6 +2965,9 @@ private fun SearchScreen(
         state.cobaltMessage?.let {
             ProviderStatusLine("Cobalt", it, colors)
         }
+        state.tuneinMessage?.let {
+            ProviderStatusLine("TuneIn", it, colors)
+        }
 
         if (state.items.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -2911,7 +2983,7 @@ private fun SearchScreen(
             }
         } else if (state.query.isNotBlank() && !state.loading && state.spotifyMessage == null &&
             state.youtubeMessage == null && state.soundCloudMessage == null &&
-            state.cobaltMessage == null
+            state.cobaltMessage == null && state.tuneinMessage == null
         ) {
             Text("Источники не вернули результатов.", color = colors.muted, fontSize = 12.sp)
         }
@@ -3020,6 +3092,7 @@ private fun CatalogResultCard(
                             CatalogSource.SPOTIFY -> "Локальный файл"
                             CatalogSource.YOUTUBE -> "Смотреть"
                             CatalogSource.COBALT -> "Играть"
+                            CatalogSource.TUNEIN -> "Слушать"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
                         },
                         fontSize = 11.sp

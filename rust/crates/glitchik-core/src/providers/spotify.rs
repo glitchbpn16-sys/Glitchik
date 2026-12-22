@@ -9,6 +9,7 @@
 use crate::error::{GlitchikError, Result};
 use crate::models::{MediaItem, ProviderId};
 use crate::providers::{Provider, ProviderCapabilities, SearchResult, TokenStore};
+use crate::url_encode;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -480,20 +481,6 @@ fn truncate(s: &str, max: usize) -> String {
     } else {
         format!("{}…", &s[..max])
     }
-}
-
-fn url_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() * 2);
-    for b in s.as_bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(*b as char)
-            }
-            b' ' => out.push_str("%20"),
-            other => out.push_str(&format!("%{other:02X}")),
-        }
-    }
-    out
 }
 
 fn base64url_encode(bytes: &[u8]) -> String {

@@ -579,6 +579,19 @@ fn dispatch_result(
         }
         "power.report" => Ok(serde_json::json!({ "report": core.power.report() })),
 
+        // ---- TuneIn radio (public RadioTime API, no key) ----
+        "tunein.search" => {
+            let query = str_field(input, "query")?;
+            let stations = core.tunein.search(&query)?;
+            Ok(serde_json::json!({ "stations": stations }))
+        }
+        "tunein.resolve" => {
+            let id = str_field(input, "id")?;
+            let stream = core.tunein.resolve(&id)?;
+            Ok(serde_json::to_value(&stream)
+                .map_err(|e| GlitchikError::invalid_data(e.to_string()))?)
+        }
+
         // ---- cobalt resolver (user-configured instance) ----
         "cobalt.configure" => {
             let config = glitchik_core::cobalt::CobaltConfig {
@@ -734,6 +747,7 @@ fn dispatch_result(
                 "core", "audio", "video", "provider", "extractor", "api",
                 "download", "cache", "playlist", "history", "theme", "sync",
                 "cobalt",
+                "tunein",
                 "power", "background", "sponsorblock", "lyrics"
             ]
         })),
@@ -928,6 +942,20 @@ mod tests {
                 h,
                 r#"{"op":"cobalt.configure","base_url":"http://10.0.2.2:9000","api_key":"k"}"#,
             );
+            assert_eq!(resp["ok"], false);
+            glitchik_free(h);
+        }
+    }
+
+    #[test]
+    fn tunein_over_ffi() {
+        unsafe {
+            let h = glitchik_new();
+            // Empty query and malformed ids fail honestly, with no network.
+            let resp = call(h, r#"{"op":"tunein.search","query":"   "}"#);
+            assert_eq!(resp["ok"], false);
+            assert!(resp["error"].as_str().unwrap().contains("пустой запрос"));
+            let resp = call(h, r#"{"op":"tunein.resolve","id":"s1; drop"}"#);
             assert_eq!(resp["ok"], false);
             glitchik_free(h);
         }
