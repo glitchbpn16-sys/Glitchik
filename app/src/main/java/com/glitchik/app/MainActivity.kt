@@ -442,6 +442,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         playlistStore = LocalPlaylistStore(applicationContext)
         spotifyOAuthClient = com.glitchik.app.integration.SpotifyOAuthClient(applicationContext)
+        spotifyOAuthClient.pushSessionToCore()
         playlistsState.value = playlistStore.loadAll()
         historyStore = ListeningHistoryStore(applicationContext)
         refreshListeningHistory()
@@ -832,6 +833,45 @@ class MainActivity : ComponentActivity() {
                     playLibraryItem(matchIndex)
                     Toast.makeText(this, "Найден локальный файл: ${item.title}", Toast.LENGTH_SHORT).show()
                 } else {
+                    // Official 30-second preview through the Rust core — free, no Premium.
+                    val controller = controllerState.value
+                    if (controller != null) {
+                        val command = JSONObject()
+                            .put("op", "spotify.resolve")
+                            .put("id", "sp:${item.id}")
+                            .toString()
+                        val response = runCatching {
+                            JSONObject(GlitchikRustBridge.coreCommand(command))
+                        }.getOrNull()
+                        if (response != null && response.optBoolean("ok")) {
+                            val data = response.getJSONObject("data")
+                            val track = TrackEntry(
+                                uri = Uri.parse(data.getString("url")),
+                                title = item.title,
+                                artist = item.creator,
+                                album = item.collection ?: "Spotify",
+                                artworkUri = item.artworkUrl?.let(Uri::parse),
+                                sourceId = item.id,
+                                playbackMimeType = "audio/mpeg"
+                            )
+                            queueState.value = listOf(track)
+                            controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                            controller.prepare()
+                            controller.play()
+                            Toast.makeText(
+                                this,
+                                "Играет официальное превью Spotify · 30 сек",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return
+                        }
+                        Toast.makeText(
+                            this,
+                            response?.optString("error") ?: "Превью недоступно для этого трека.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return
+                    }
                     Toast.makeText(
                         this,
                         "Spotify API вернул сведения о треке, но не аудиопоток. Локального совпадения не найдено.",

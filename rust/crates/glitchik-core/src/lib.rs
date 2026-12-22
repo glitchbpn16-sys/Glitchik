@@ -65,6 +65,7 @@ use theme::{ThemeConfig, VisualStyle};
 pub struct GlitchikCore {
     pub cobalt: cobalt::CobaltResolver,
     pub tunein: tunein::TuneInClient,
+    pub spotify: Option<providers::spotify::SpotifyProvider>,
     pub queue: QueueEngine,
     pub history: HistoryEngine,
     pub library: LibraryEngine,
@@ -82,6 +83,7 @@ impl GlitchikCore {
         Self {
             cobalt: cobalt::CobaltResolver::default(),
             tunein: tunein::TuneInClient::default(),
+            spotify: None,
             queue: QueueEngine::new(),
             history: HistoryEngine::new(),
             library: LibraryEngine::new(),

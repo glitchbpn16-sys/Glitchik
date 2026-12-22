@@ -158,17 +158,21 @@ fn stream_to_resolved(guide_id: &str, url: &str) -> ResolvedStream {
 pub fn parse_search_body(body: &str) -> Result<Vec<TuneInStation>> {
     let parsed: OpmlResponse = serde_json::from_str(body)
         .map_err(|e| GlitchikError::invalid_data(format!("tunein search: {e}")))?;
-    if let Some(fault) = parsed.fault.filter(|f| !f.is_empty()) {
-        return Err(GlitchikError::provider(format!("tunein: {fault}")));
-    }
-    if let Some(head) = &parsed.head {
-        if let Some(status) = &head.status {
-            if status.starts_with('4') || status.starts_with('5') {
-                return Err(GlitchikError::provider(format!(
-                    "tunein: API вернула статус {status}"
-                )));
-            }
+    let status = parsed.head.as_ref().and_then(|h| h.status.as_deref());
+    let fault = parsed.fault.filter(|f| !f.is_empty());
+    if let Some(status) = status {
+        if status.starts_with('4') || status.starts_with('5') {
+            let detail = fault
+                .as_deref()
+                .map(|f| format!(" — {f}"))
+                .unwrap_or_default();
+            return Err(GlitchikError::provider(format!(
+                "tunein: API вернула статус {status}{detail}"
+            )));
         }
+    }
+    if let Some(fault) = fault {
+        return Err(GlitchikError::provider(format!("tunein: {fault}")));
     }
     let items = parsed.body.unwrap_or_default();
     let mut stations = Vec::new();

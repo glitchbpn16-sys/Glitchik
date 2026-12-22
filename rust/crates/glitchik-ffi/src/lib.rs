@@ -10,6 +10,7 @@
 
 use glitchik_core::error::GlitchikError;
 use glitchik_core::models::{MediaItem, ProviderId, RepeatMode};
+use glitchik_core::providers::Provider;
 use glitchik_core::power::{PowerProfile, ResourceSample};
 use glitchik_core::theme::{AccentChoice, VisualStyle};
 use glitchik_core::GlitchikCore;
@@ -579,6 +580,104 @@ fn dispatch_result(
         }
         "power.report" => Ok(serde_json::json!({ "report": core.power.report() })),
 
+        // ---- Spotify (OAuth session pushed by the app; free-tier API) ----
+        "spotify.configure" => {
+            let client_id = str_field(input, "client_id")?;
+            if client_id.is_empty() {
+                return Err(GlitchikError::invalid_argument("spotify: пустой client_id"));
+            }
+            let redirect_uri = input
+                .get("redirect_uri")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("http://127.0.0.1:5588/login")
+                .to_string();
+            let config = glitchik_core::providers::spotify::SpotifyConfig {
+                client_id,
+                redirect_uri,
+            };
+            core.spotify = Some(glitchik_core::providers::spotify::SpotifyProvider::new(
+                config,
+                std::sync::Arc::new(glitchik_core::providers::MemTokenStore::default()),
+            ));
+            Ok(serde_json::json!({ "configured": true }))
+        }
+        "spotify.status" => Ok(serde_json::json!({
+            "configured": core.spotify.is_some(),
+            "has_session": core.spotify.as_ref().map(|p| p.has_session()).unwrap_or(false),
+        })),
+        "spotify.set_token" => {
+            let provider = core.spotify.as_ref().ok_or_else(|| {
+                GlitchikError::invalid_argument("spotify не настроен: сначала spotify.configure")
+            })?;
+            let access_token = str_field(input, "access_token")?;
+            if access_token.is_empty() {
+                return Err(GlitchikError::invalid_argument("spotify: пустой access_token"));
+            }
+            let refresh_token = input
+                .get("refresh_token")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            let expires_at = input.get("expires_at").and_then(|v| v.as_u64()).unwrap_or(0);
+            let scope = input
+                .get("scope")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            provider.save_token(glitchik_core::providers::spotify::SpotifyToken {
+                access_token,
+                refresh_token,
+                expires_at,
+                scope,
+            })?;
+            Ok(serde_json::json!({ "has_session": true }))
+        }
+        "spotify.search" => {
+            let provider = core.spotify.as_ref().ok_or_else(|| {
+                GlitchikError::invalid_argument("Spotify не настроен: подключите аккаунт в Настройках")
+            })?;
+            let query = str_field(input, "query")?;
+            let result = provider.search(&query)?;
+            serde_json::to_value(&result)
+                .map_err(|e| GlitchikError::invalid_data(e.to_string()))
+        }
+        "spotify.saved_tracks" | "spotify.playlists" | "spotify.top_tracks"
+        | "spotify.recently_played" => {
+            let provider = core.spotify.as_ref().ok_or_else(|| {
+                GlitchikError::invalid_argument("Spotify не настроен: подключите аккаунт в Настройках")
+            })?;
+            let limit = input.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as u32;
+            let op = op.to_string();
+            let data = if op == "spotify.saved_tracks" {
+                serde_json::to_value(provider.saved_tracks(limit)?)
+            } else if op == "spotify.playlists" {
+                serde_json::to_value(provider.playlists(limit)?)
+            } else if op == "spotify.top_tracks" {
+                serde_json::to_value(provider.top_tracks(limit)?)
+            } else {
+                serde_json::to_value(provider.recently_played(limit)?)
+            };
+            data.map_err(|e| GlitchikError::invalid_data(e.to_string()))
+        }
+        "spotify.playlist_tracks" => {
+            let provider = core.spotify.as_ref().ok_or_else(|| {
+                GlitchikError::invalid_argument("Spotify не настроен: подключите аккаунт в Настройках")
+            })?;
+            let id = str_field(input, "id")?;
+            let limit = input.get("limit").and_then(|v| v.as_u64()).unwrap_or(50) as u32;
+            let items = provider.playlist_tracks(&id, limit)?;
+            serde_json::to_value(items).map_err(|e| GlitchikError::invalid_data(e.to_string()))
+        }
+        "spotify.resolve" => {
+            let provider = core.spotify.as_ref().ok_or_else(|| {
+                GlitchikError::invalid_argument("Spotify не настроен: подключите аккаунт в Настройках")
+            })?;
+            let id = str_field(input, "id")?;
+            let stream = provider.resolve_stream(&id)?;
+            serde_json::to_value(stream).map_err(|e| GlitchikError::invalid_data(e.to_string()))
+        }
+
         // ---- TuneIn radio (public RadioTime API, no key) ----
         "tunein.search" => {
             let query = str_field(input, "query")?;
@@ -748,6 +847,7 @@ fn dispatch_result(
                 "download", "cache", "playlist", "history", "theme", "sync",
                 "cobalt",
                 "tunein",
+                "spotify",
                 "power", "background", "sponsorblock", "lyrics"
             ]
         })),
@@ -956,6 +1056,38 @@ mod tests {
             assert_eq!(resp["ok"], false);
             assert!(resp["error"].as_str().unwrap().contains("пустой запрос"));
             let resp = call(h, r#"{"op":"tunein.resolve","id":"s1; drop"}"#);
+            assert_eq!(resp["ok"], false);
+            glitchik_free(h);
+        }
+    }
+
+    #[test]
+    fn spotify_over_ffi() {
+        unsafe {
+            let h = glitchik_new();
+            // Not configured: honest errors, no network.
+            let resp = call(h, r#"{"op":"spotify.status"}"#);
+            assert_eq!(resp["ok"], true);
+            assert_eq!(resp["data"]["configured"], false);
+            let resp = call(h, r#"{"op":"spotify.search","query":"daft punk"}"#);
+            assert_eq!(resp["ok"], false);
+            assert!(resp["error"].as_str().unwrap().contains("не настроен"));
+            // Configure + push a (fake) session + read status back.
+            let resp = call(
+                h,
+                r#"{"op":"spotify.configure","client_id":"test-client","redirect_uri":"http://127.0.0.1:5588/login"}"#,
+            );
+            assert_eq!(resp["ok"], true);
+            let resp = call(
+                h,
+                r#"{"op":"spotify.set_token","access_token":"tok","refresh_token":"","expires_at":99999999999,"scope":"user-library-read"}"#,
+            );
+            assert_eq!(resp["ok"], true);
+            let resp = call(h, r#"{"op":"spotify.status"}"#);
+            assert_eq!(resp["data"]["configured"], true);
+            assert_eq!(resp["data"]["has_session"], true);
+            // Playlist id validation is offline.
+            let resp = call(h, r#"{"op":"spotify.playlist_tracks","id":"../evil"}"#);
             assert_eq!(resp["ok"], false);
             glitchik_free(h);
         }

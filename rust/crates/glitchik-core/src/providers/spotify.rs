@@ -17,7 +17,7 @@ const AUTH_ENDPOINT: &str = "https://accounts.spotify.com/authorize";
 const TOKEN_ENDPOINT: &str = "https://accounts.spotify.com/api/token";
 const API_BASE: &str = "https://api.spotify.com/v1";
 /// Same scope set as the Android client.
-const REQUESTED_SCOPES: &str = "user-read-private user-read-email user-library-read";
+const REQUESTED_SCOPES: &str = "user-read-private user-read-email user-library-read playlist-read-private user-top-read user-read-recently-played";
 
 #[derive(Debug, Clone)]
 pub struct SpotifyConfig {
@@ -180,6 +180,63 @@ struct SpotifyProfile {
     display_name: Option<String>,
     #[serde(default)]
     id: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct SpotifyPlaylist {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    images: Vec<SpotifyImage>,
+    #[serde(default)]
+    tracks: Option<SpotifyPlaylistTracksRef>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SpotifyPlaylistTracksRef {
+    #[serde(default)]
+    total: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SpotifyPlaylistsResp {
+    #[serde(default)]
+    items: Vec<SpotifyPlaylist>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SpotifyPlaylistTracksResp {
+    #[serde(default)]
+    items: Vec<SpotifyPlaylistTrackItem>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SpotifyPlaylistTrackItem {
+    #[serde(default)]
+    track: Option<SpotifyTrack>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SpotifyRecentlyPlayedResp {
+    #[serde(default)]
+    items: Vec<SpotifyRecentItem>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SpotifyRecentItem {
+    #[serde(default)]
+    track: Option<SpotifyTrack>,
+}
+
+/// Playlist summary returned to the FFI layer.
+#[derive(Debug, Clone, Serialize)]
+pub struct SpotifyPlaylistSummary {
+    pub id: String,
+    pub name: String,
+    pub tracks_total: u32,
+    pub image: Option<String>,
 }
 
 pub struct SpotifyProvider {
@@ -380,9 +437,8 @@ impl SpotifyProvider {
             }
         }
         if let Some(preview) = &t.preview_url {
-            // 30s preview mp3 — playable only if we ever get permission; flag
-            // it in extras, do not mark playable by default (ToS: previews are
-            // for playback only inside Spotify surfaces).
+            // Official 30s preview mp3 — served through resolve_stream();
+            // kept in extras too so the UI can label it.
             item = item.with_extra("preview_url", serde_json::json!(preview));
         }
         Some(item)
@@ -434,6 +490,83 @@ impl SpotifyProvider {
         let name = p.display_name.unwrap_or_else(|| p.id.clone());
         Ok((name, p.id))
     }
+
+    /// The user's playlists (needs `playlist-read-private`).
+    pub fn playlists(&self, limit: u32) -> Result<Vec<SpotifyPlaylistSummary>> {
+        let limit = limit.clamp(1, 50);
+        let value = self.api_get(&format!("/me/playlists?limit={limit}"))?;
+        let parsed: SpotifyPlaylistsResp = serde_json::from_value(value)
+            .map_err(|e| GlitchikError::invalid_data(format!("spotify playlists: {e}")))?;
+        Ok(parsed
+            .items
+            .into_iter()
+            .filter_map(|p| {
+                let id = p.id.filter(|s| !s.is_empty())?;
+                Some(SpotifyPlaylistSummary {
+                    id,
+                    name: if p.name.is_empty() { "Плейлист".into() } else { p.name },
+                    tracks_total: p.tracks.and_then(|t| t.total).unwrap_or(0),
+                    image: p.images.into_iter().map(|i| i.url).find(|u| !u.is_empty()),
+                })
+            })
+            .collect())
+    }
+
+    /// Tracks of one playlist (needs `playlist-read-private`).
+    pub fn playlist_tracks(&self, playlist_id: &str, limit: u32) -> Result<Vec<MediaItem>> {
+        let id = playlist_id.trim();
+        if id.is_empty()
+            || id.len() > 128
+            || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(GlitchikError::invalid_argument(
+                "spotify: некорректный id плейлиста",
+            ));
+        }
+        let limit = limit.clamp(1, 100);
+        let value = self.api_get(&format!("/playlists/{id}/tracks?limit={limit}"))?;
+        let parsed: SpotifyPlaylistTracksResp = serde_json::from_value(value)
+            .map_err(|e| GlitchikError::invalid_data(format!("spotify playlist tracks: {e}")))?;
+        let mut items = Vec::new();
+        for entry in parsed.items {
+            if let Some(t) = entry.track {
+                if let Some(item) = Self::track_to_item(&t) {
+                    items.push(item);
+                }
+            }
+        }
+        Ok(items)
+    }
+
+    /// User's top tracks (needs `user-top-read`).
+    pub fn top_tracks(&self, limit: u32) -> Result<Vec<MediaItem>> {
+        let limit = limit.clamp(1, 50);
+        let value = self.api_get(&format!("/me/top/tracks?limit={limit}"))?;
+        let parsed: SpotifyTracks = serde_json::from_value(value)
+            .map_err(|e| GlitchikError::invalid_data(format!("spotify top: {e}")))?;
+        Ok(parsed
+            .items
+            .iter()
+            .filter_map(Self::track_to_item)
+            .collect())
+    }
+
+    /// Recently played tracks (needs `user-read-recently-played`).
+    pub fn recently_played(&self, limit: u32) -> Result<Vec<MediaItem>> {
+        let limit = limit.clamp(1, 50);
+        let value = self.api_get(&format!("/me/recently-played?limit={limit}"))?;
+        let parsed: SpotifyRecentlyPlayedResp = serde_json::from_value(value)
+            .map_err(|e| GlitchikError::invalid_data(format!("spotify recent: {e}")))?;
+        let mut items = Vec::new();
+        for entry in parsed.items {
+            if let Some(t) = entry.track {
+                if let Some(item) = Self::track_to_item(&t) {
+                    items.push(item);
+                }
+            }
+        }
+        Ok(items)
+    }
 }
 
 impl Provider for SpotifyProvider {
@@ -464,13 +597,41 @@ impl Provider for SpotifyProvider {
     }
 
     fn resolve_stream(&self, id: &str) -> Result<crate::providers::ResolvedStream> {
-        let _ = id;
-        Err(GlitchikError::Unsupported {
+        let bare = id.strip_prefix("sp:").ok_or_else(|| GlitchikError::Unsupported {
             provider: "spotify",
             capability: "playback",
-            reason: "Spotify Web API не передаёт аудиопотоки сторонним приложениям; воспроизведение — локальный файл или официальное приложение".into(),
-        })
+            reason: "Spotify Web API не передаёт полные аудиопотоки сторонним приложениям; играет локальный файл, официальное приложение или превью (id трека формата sp:...)".into(),
+        })?;
+        let value = self.api_get(&format!("/tracks/{bare}"))?;
+        let t: SpotifyTrack = serde_json::from_value(value)
+            .map_err(|e| GlitchikError::invalid_data(format!("spotify track: {e}")))?;
+        preview_stream(bare, t.preview_url.as_deref())
     }
+}
+
+/// The one audio Spotify officially hands to third parties: the 30-second
+/// preview mp3 from `preview_url`. Full tracks are never available — that
+/// limitation stays honest and visible.
+fn preview_stream(id: &str, preview: Option<&str>) -> Result<crate::providers::ResolvedStream> {
+    let url = preview
+        .map(str::trim)
+        .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+        .ok_or_else(|| GlitchikError::Unsupported {
+            provider: "spotify",
+            capability: "playback",
+            reason: "у трека нет официального 30-секундного превью; полные аудиопотоки API не предоставляет — играет локальный файл или официальное приложение".into(),
+        })?;
+    Ok(crate::providers::ResolvedStream {
+        item_id: format!("sp:{id}"),
+        url: url.to_string(),
+        kind: "progressive".into(),
+        content_type: Some("audio/mpeg".into()),
+        bitrate_kbps: None,
+        expires_at: None,
+        // Preview files are direct mp3s — downloadable like any other file
+        // the app is explicitly given.
+        downloadable: true,
+    })
 }
 
 // ---- helpers ----
@@ -555,7 +716,7 @@ mod tests {
         assert!(caps.search && caps.metadata && caps.library && caps.auth);
         assert!(!caps.playback, "Spotify must never claim playback");
         assert!(!caps.download);
-        let err = p.resolve_stream("sp:x").unwrap_err();
+        let err = p.resolve_stream("x").unwrap_err();
         match err {
             GlitchikError::Unsupported { provider, capability, reason } => {
                 assert_eq!(provider, "spotify");
@@ -564,6 +725,24 @@ mod tests {
             }
             other => panic!("unexpected {other:?}"),
         }
+        // Missing/invalid previews stay honest, offline.
+        let err = preview_stream("abc", None).unwrap_err();
+        assert!(err.to_string().contains("превью"));
+        let err = preview_stream("abc", Some("ftp://x")).unwrap_err();
+        assert!(matches!(err, GlitchikError::Unsupported { .. }));
+        // A real preview url resolves to a downloadable progressive mp3.
+        let s = preview_stream("abc", Some("https://p.scdn.co/mp3-preview/xyz")).unwrap();
+        assert_eq!(s.kind, "progressive");
+        assert!(s.downloadable);
+        assert_eq!(s.content_type.as_deref(), Some("audio/mpeg"));
+        assert_eq!(s.item_id, "sp:abc");
+        // Playlist id validation happens before any network call.
+        let err = p.playlist_tracks("../evil", 10).unwrap_err();
+        assert!(err.to_string().contains("плейлиста"));
+        // Library endpoints require a session — fail honestly, offline.
+        assert!(p.playlists(10).is_err());
+        assert!(p.top_tracks(10).is_err());
+        assert!(p.recently_played(10).is_err());
     }
 
     #[test]

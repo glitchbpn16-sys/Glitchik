@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
+import com.glitchik.app.rust.GlitchikRustBridge
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -72,6 +73,34 @@ class SpotifyOAuthClient(context: Context) {
     private val appContext = context.applicationContext
     private val tokenStore = SpotifyTokenStore(appContext)
 
+    /**
+     * Push the stored OAuth session into the Rust core so FFI-backed features
+     * (official preview playback, library/playlists through the core) work
+     * without a second login. A no-op when the core or session is absent.
+     */
+    fun pushSessionToCore() {
+        if (!GlitchikRustBridge.isAvailable) return
+        val token = tokenStore.load() ?: return
+        runCatching {
+            GlitchikRustBridge.coreCommand(
+                JSONObject()
+                    .put("op", "spotify.configure")
+                    .put("client_id", CLIENT_ID)
+                    .put("redirect_uri", REDIRECT_URI)
+                    .toString()
+            )
+            GlitchikRustBridge.coreCommand(
+                JSONObject()
+                    .put("op", "spotify.set_token")
+                    .put("access_token", token.accessToken)
+                    .put("refresh_token", token.refreshToken.orEmpty())
+                    .put("expires_at", token.expiresAtEpochSeconds)
+                    .put("scope", token.scope)
+                    .toString()
+            )
+        }
+    }
+
     suspend fun connect(activity: Activity): SpotifyAccount = withContext(Dispatchers.IO) {
         val verifier = randomUrlSafe(32)
         val challenge = Base64.encodeToString(
@@ -101,6 +130,7 @@ class SpotifyOAuthClient(context: Context) {
                 )
             )
             tokenStore.save(token)
+            pushSessionToCore()
             fetchAccount(token.accessToken)
         }
     }
@@ -113,6 +143,7 @@ class SpotifyOAuthClient(context: Context) {
             saved
         }
         tokenStore.save(current)
+        pushSessionToCore()
         fetchAccount(current.accessToken)
     }
 
@@ -241,6 +272,7 @@ class SpotifyOAuthClient(context: Context) {
             token = refresh(token)
             tokenStore.save(token)
         }
+        pushSessionToCore()
 
         var response: SpotifyApiResponse? = null
         var refreshAttempted = false
@@ -563,7 +595,8 @@ class SpotifyOAuthClient(context: Context) {
         private const val MAX_RATE_LIMIT_RETRIES = 3
         private const val DEFAULT_RETRY_AFTER_SECONDS = 2L
         private const val MAX_RETRY_AFTER_SECONDS = 30L
-        private const val REQUESTED_SCOPES = "user-read-private user-read-email user-library-read"
+        private const val REQUESTED_SCOPES =
+            "user-read-private user-read-email user-library-read playlist-read-private user-top-read user-read-recently-played"
     }
 }
 
