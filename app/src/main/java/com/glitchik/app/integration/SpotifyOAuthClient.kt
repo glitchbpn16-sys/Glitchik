@@ -73,6 +73,17 @@ class SpotifyOAuthClient(context: Context) {
     private val appContext = context.applicationContext
     private val tokenStore = SpotifyTokenStore(appContext)
 
+    /** True when a stored session exists — no network call. */
+    fun hasStoredSession(): Boolean = tokenStore.load() != null
+
+    /** Forget the local session and clear it from the Rust core. */
+    fun disconnect() {
+        tokenStore.clear()
+        if (GlitchikRustBridge.isAvailable) {
+            runCatching { GlitchikRustBridge.coreCommand("""{"op":"spotify.logout"}""") }
+        }
+    }
+
     /**
      * Push the stored OAuth session into the Rust core so FFI-backed features
      * (official preview playback, library/playlists through the core) work

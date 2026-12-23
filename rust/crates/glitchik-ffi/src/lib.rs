@@ -678,6 +678,13 @@ fn dispatch_result(
             serde_json::to_value(stream).map_err(|e| GlitchikError::invalid_data(e.to_string()))
         }
 
+        "spotify.logout" => {
+            if let Some(provider) = core.spotify.as_ref() {
+                provider.logout()?;
+            }
+            Ok(serde_json::json!({ "logged_out": true }))
+        }
+
         // ---- TuneIn radio (public RadioTime API, no key) ----
         "tunein.search" => {
             let query = str_field(input, "query")?;
