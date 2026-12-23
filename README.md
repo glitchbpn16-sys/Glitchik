@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.14.0
+# Глитчик (Glitchik) — 0.21.0
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -79,7 +79,20 @@ Native Android music player, package `com.glitchik.app`.
 
 ## Что ещё не реализовано
 
-Room, DataStore, расширенное чтение тегов для файлов, не индексируемых MediaStore, настоящая кастомизация геометрии/раскладки компонентов, редактор тем с экспортом, продвинутый менеджер загрузок, интеграции Spotify/SoundCloud/Яндекс/VK/Discord/Steam, AI provider manager и Connect. YouTube сейчас реализован как переход к официальному приложению/браузеру, а не встроенный фоновый аудиоплеер. Не показываются фиктивные аккаунты или рабочие Connect-подключения.
+Room, DataStore, расширенное чтение тегов для файлов, не индексируемых MediaStore, настоящая кастомизация геометрии/раскладки компонентов, редактор тем с экспортом, продвинутый менеджер загрузок, интеграции Яндекс/VK/Discord/Steam, AI provider manager и Connect. Spotify подключён через официальный Web API (метаданные каталога и Liked Songs; аудио API не отдаёт), SoundCloud — через опциональный HTTPS-шлюз из `backend/soundcloud-gateway` (воспроизведение только для треков, помеченных API как playable). YouTube сейчас реализован как переход к официальному приложению/браузеру, а не встроенный фоновый аудиоплеер. Не показываются фиктивные аккаунты или рабочие Connect-подключения.
+
+## Интерфейс
+
+Стандартная структура современного музыкального плеера: нижняя навигация «Главная / Поиск / Медиатека / Настройки», мини-плеер над навигацией, полноэкранный экран «Сейчас играет» и отдельная очередь. Тёмная нейтральная тема (Material 3, динамический цвет на Android 12+), акцент по умолчанию — зелёный; тёмный экран подключения Spotify в том же стиле.
+
+## Локальная сборка
+
+Требуется JDK 17 и Android SDK (platforms;android-37, build-tools;36.0.0). Gradle фиксируется враппером в репозитории:
+
+```
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+node --test backend/soundcloud-gateway/src/index.test.js
+```
 
 ## Сборка APK через GitHub Actions
 
@@ -134,8 +147,8 @@ Room, DataStore, расширенное чтение тегов для файл�
 
 ## Версия
 
-- `versionCode`: 16
-- `versionName`: `0.14.0`
+- `versionCode`: 23
+- `versionName`: `0.21.0`
 
 
 ## YouTube and mascot

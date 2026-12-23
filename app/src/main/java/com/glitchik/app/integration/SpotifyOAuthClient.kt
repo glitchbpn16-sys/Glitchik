@@ -10,16 +10,26 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import org.json.JSONObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.BindException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
@@ -71,6 +81,7 @@ private data class SpotifyToken(
 class SpotifyOAuthClient(context: Context) {
     private val appContext = context.applicationContext
     private val tokenStore = SpotifyTokenStore(appContext)
+    private val tokenMutex = Mutex()
 
     suspend fun connect(activity: Activity): SpotifyAccount = withContext(Dispatchers.IO) {
         val verifier = randomUrlSafe(32)
@@ -80,10 +91,22 @@ class SpotifyOAuthClient(context: Context) {
         )
         val state = randomUrlSafe(24)
 
-        ServerSocket().use { server ->
+        val server = ServerSocket()
+        try {
             server.reuseAddress = false
-            server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), LOOPBACK_PORT))
+            try {
+                server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), LOOPBACK_PORT))
+            } catch (_: BindException) {
+                throw IllegalStateException(
+                    "Локальный порт $LOOPBACK_PORT уже занят на этом устройстве. " +
+                        "Закрой другое приложение, которое его использует, и попробуй войти ещё раз через минуту."
+                )
+            }
             server.soTimeout = CALLBACK_TIMEOUT_MS
+            // accept() is blocking and ignores coroutine cancellation by itself.
+            // Closing the socket from the cancellation handler is what actually
+            // interrupts it and frees the port when the user leaves the login flow.
+            coroutineContext[Job]?.invokeOnCancellation { runCatching { server.close() } }
 
             val authorizationUri = buildAuthorizationUri(challenge, state)
             withContext(Dispatchers.Main) {
@@ -102,17 +125,61 @@ class SpotifyOAuthClient(context: Context) {
             )
             tokenStore.save(token)
             fetchAccount(token.accessToken)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: SocketTimeoutException) {
+            throw IllegalStateException(
+                "Время входа истекло: браузер не вернул подтверждение за ${CALLBACK_TIMEOUT_MS / 60_000} минуты. " +
+                    "Попробуй войти ещё раз."
+            )
+        } catch (error: SocketException) {
+            if (!coroutineContext.isActive) throw CancellationException("Spotify login cancelled")
+            throw IllegalStateException("Локальный сервер возврата Spotify недоступен на этом устройстве.", error)
+        } finally {
+            runCatching { server.close() }
         }
     }
 
-    suspend fun getStoredAccount(): SpotifyAccount? = withContext(Dispatchers.IO) {
-        val saved = tokenStore.load() ?: return@withContext null
-        val current = if (saved.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
-            refresh(saved)
-        } else {
-            saved
+    private fun SpotifyToken.isExpired(): Boolean =
+        expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS
+
+    /** Returns a non-expired token, refreshing under a mutex so parallel calls share one refresh. */
+    private suspend fun validToken(): SpotifyToken = tokenMutex.withLock {
+        var token = tokenStore.load()
+            ?: throw IllegalStateException("Сначала подключи Spotify в Настройках.")
+        if (token.isExpired()) {
+            token = refresh(token)
+            tokenStore.save(token)
         }
-        tokenStore.save(current)
+        token
+    }
+
+    private suspend fun validTokenOrNull(): SpotifyToken? = tokenMutex.withLock {
+        var token = tokenStore.load() ?: return@withLock null
+        if (token.isExpired()) {
+            token = refresh(token)
+            tokenStore.save(token)
+        }
+        token
+    }
+
+    /**
+     * Refresh after a 401. If another coroutine already refreshed the stored
+     * token while this one was in flight, reuse it instead of refreshing again
+     * (refresh-token rotation would otherwise invalidate the newer token).
+     */
+    private suspend fun forceRefreshedToken(stale: SpotifyToken): SpotifyToken = tokenMutex.withLock {
+        val latest = tokenStore.load()
+        if (latest != null && latest.accessToken != stale.accessToken && !latest.isExpired()) {
+            return@withLock latest
+        }
+        val refreshed = refresh(latest ?: stale)
+        tokenStore.save(refreshed)
+        refreshed
+    }
+
+    suspend fun getStoredAccount(): SpotifyAccount? = withContext(Dispatchers.IO) {
+        val current = validTokenOrNull() ?: return@withContext null
         fetchAccount(current.accessToken)
     }
 
@@ -124,12 +191,7 @@ class SpotifyOAuthClient(context: Context) {
     suspend fun getSavedTracks(
         onProgress: (loaded: Int, total: Int) -> Unit
     ): List<SpotifySavedTrack> = withContext(Dispatchers.IO) {
-        var token = tokenStore.load()
-            ?: throw IllegalStateException("Сначала подключи аккаунт Spotify.")
-        if (token.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
-            token = refresh(token)
-            tokenStore.save(token)
-        }
+        var token = validToken()
 
         val result = mutableListOf<SpotifySavedTrack>()
         var offset = 0
@@ -148,8 +210,7 @@ class SpotifyOAuthClient(context: Context) {
                         if (unauthorizedRetried) {
                             throw IllegalStateException("Сессия Spotify недействительна. Подключи аккаунт заново.")
                         }
-                        token = refresh(token)
-                        tokenStore.save(token)
+                        token = forceRefreshedToken(token)
                         unauthorizedRetried = true
                     }
                     403 -> throw IllegalStateException(
@@ -235,12 +296,7 @@ class SpotifyOAuthClient(context: Context) {
         val normalizedQuery = query.trim()
         require(normalizedQuery.isNotBlank()) { "Введи название композиции или исполнителя." }
 
-        var token = tokenStore.load()
-            ?: throw IllegalStateException("Сначала подключи Spotify в Настройках.")
-        if (token.expiresAtEpochSeconds <= nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) {
-            token = refresh(token)
-            tokenStore.save(token)
-        }
+        var token = validToken()
 
         var response: SpotifyApiResponse? = null
         var refreshAttempted = false
@@ -263,7 +319,7 @@ class SpotifyOAuthClient(context: Context) {
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                 SpotifyApiResponse(
                     statusCode = status,
-                    body = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty(),
+                    body = stream?.readLimitedText().orEmpty(),
                     retryAfterSeconds = connection.getHeaderField("Retry-After")?.toLongOrNull()
                 )
             } finally {
@@ -276,19 +332,15 @@ class SpotifyOAuthClient(context: Context) {
                     if (refreshAttempted) {
                         throw IllegalStateException("Сессия Spotify устарела. Подключи аккаунт заново.")
                     }
-                    token = refresh(token)
-                    tokenStore.save(token)
+                    token = forceRefreshedToken(token)
                     refreshAttempted = true
                 }
                 403 -> throw IllegalStateException(
                     "Spotify отказал в поиске (403). Проверь доступ приложения в Spotify Developer Dashboard."
                 )
-                429 -> {
-                    val waitSeconds = (page.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
-                        .coerceIn(1L, MAX_RETRY_AFTER_SECONDS)
-                    delay(waitSeconds * 1_000L)
-                    throw IllegalStateException("Spotify временно ограничил запросы. Попробуй позже.")
-                }
+                429 -> throw IllegalStateException(
+                    "Spotify временно ограничил запросы (429). Подожди минуту и повтори поиск."
+                )
                 else -> throw IllegalStateException("Spotify вернул HTTP ${page.statusCode} при поиске.")
             }
         }
@@ -347,7 +399,7 @@ class SpotifyOAuthClient(context: Context) {
         try {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val body = stream?.readLimitedText().orEmpty()
             return SpotifyApiResponse(
                 statusCode = status,
                 body = body,
@@ -397,21 +449,25 @@ class SpotifyOAuthClient(context: Context) {
                         null
                     } else {
                         val returnedState = callback.getQueryParameter("state")
-                        if (returnedState.isNullOrBlank() || returnedState != expectedState) {
+                        val stateMatches = !returnedState.isNullOrBlank() && MessageDigest.isEqual(
+                            returnedState.toByteArray(StandardCharsets.UTF_8),
+                            expectedState.toByteArray(StandardCharsets.UTF_8)
+                        )
+                        if (!stateMatches) {
                             respond(connection, 400, "Проверка безопасности не пройдена. Вернись в Глитчик и попробуй снова.", false)
-                            throw SecurityException("Spotify authorization state did not match")
+                            throw SecurityException("Код подтверждения Spotify недействителен. Попробуй войти ещё раз.")
                         }
 
                         val error = callback.getQueryParameter("error")
                         if (!error.isNullOrBlank()) {
                             respond(connection, 400, "Вход в Spotify отменён или отклонён. Вернись в Глитчик.", false)
-                            throw IllegalStateException("Spotify authorization was denied")
+                            throw IllegalStateException("Вход в Spotify отменён или отклонён. Попробуй войти ещё раз.")
                         }
 
                         val code = callback.getQueryParameter("code")
                         if (code.isNullOrBlank()) {
                             respond(connection, 400, "Spotify не вернул код авторизации. Попробуй ещё раз.", false)
-                            throw IllegalStateException("Spotify authorization code was missing")
+                            throw IllegalStateException("Spotify не вернул код подтверждения. Попробуй войти ещё раз.")
                         }
 
                         respond(connection, 200, "Spotify подключён. Можно вернуться в приложение.", true)
@@ -463,7 +519,7 @@ class SpotifyOAuthClient(context: Context) {
             connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val response = stream?.readLimitedText().orEmpty()
             if (status !in 200..299) {
                 val description = runCatching {
                     JSONObject(response).optString("error_description")
@@ -517,7 +573,7 @@ class SpotifyOAuthClient(context: Context) {
         try {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val response = stream?.readLimitedText().orEmpty()
             if (status !in 200..299) {
                 throw IllegalStateException("Не удалось получить профиль Spotify (HTTP " + status + ")")
             }
@@ -544,6 +600,23 @@ class SpotifyOAuthClient(context: Context) {
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
+    /** Reads a response body with a hard size cap instead of trusting the peer blindly. */
+    private fun InputStream.readLimitedText(maxBytes: Int = MAX_RESPONSE_BYTES): String {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0
+        while (true) {
+            val read = read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > maxBytes) {
+                throw IllegalStateException("Ответ Spotify слишком большой и был отклонён.")
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toString(StandardCharsets.UTF_8)
+    }
+
     private fun nowEpochSeconds(): Long = System.currentTimeMillis() / 1000L
 
     companion object {
@@ -553,6 +626,7 @@ class SpotifyOAuthClient(context: Context) {
         private const val LOOPBACK_PORT = 5588
         private const val CALLBACK_TIMEOUT_MS = 180_000
         private const val NETWORK_TIMEOUT_MS = 20_000
+        private const val MAX_RESPONSE_BYTES = 1_048_576
         private const val TOKEN_REFRESH_SKEW_SECONDS = 60L
         private const val AUTHORIZATION_ENDPOINT = "https://accounts.spotify.com/authorize"
         private const val TOKEN_ENDPOINT = "https://accounts.spotify.com/api/token"

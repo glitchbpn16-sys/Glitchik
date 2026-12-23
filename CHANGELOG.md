@@ -1,3 +1,13 @@
+## 0.21.0
+- Fixed queue restore: when short-lived SoundCloud streams are excluded from the persisted queue, the saved current index is now translated into the shorter list instead of pointing at the wrong track (with unit tests).
+- Fixed playlists: ephemeral SoundCloud stream URLs are no longer saved into local playlists (including via "add queue to playlist"); legacy entries are skipped with an explanation. Listening history is now written only by PlaybackService and never stores SoundCloud stream URLs.
+- Fixed online search: the three providers now run in parallel with per-provider timeouts, and starting a new search cancels the previous one instead of racing it. Removed a pointless delay before the Spotify 429 error.
+- Fixed Spotify login: the loopback callback server closes on cancellation (no more hung logins after leaving the browser), port-in-use and timeout now produce actionable messages, the OAuth `state` check is constant-time, token refresh is single-flight under a mutex, and API responses are size-capped.
+- Fixed library scanning: MediaStore is auto-scanned once per process without a toast on every foreground return; scans are cancellable coroutines instead of a raw thread.
+- SoundCloud gateway: shared in-flight token request, one retry with a fresh token on upstream 401, per-IP rate limiting, upstream timeouts, and errors exposed as `error_description` so the app can show them. Added node tests for the gateway.
+- Added Android unit tests (queue index math, catalog artist matching — including the blank-artist false match), a Gradle Wrapper (9.4.1), CI test/lint steps, a gateway test workflow, and Dependabot.
+- Interface normalized to the standard music-player layout: four-tab bottom navigation including Settings, bottom mini-player only, flat neutral dark Material 3 palette (green accent by default on new installs), removed the animated mascot/TTS and decorative side docks. Added a launcher icon and backup rules that keep Spotify tokens and the YouTube API key out of cloud backups.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.

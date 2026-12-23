@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android-12 backup rules (referenced by android:fullBackupContent).
+     Spotify tokens and online-source settings (incl. the YouTube API key)
+     must never leave the device in a backup. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="spotify_tokens.xml" />
+    <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+</full-backup-content>

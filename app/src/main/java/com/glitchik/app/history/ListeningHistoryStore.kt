@@ -1,6 +1,7 @@
 package com.glitchik.app.history
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,8 +21,9 @@ data class PlayedTrack(
 class ListeningHistoryStore(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    @Synchronized
-    fun loadRecent(limit: Int = DEFAULT_LIMIT): List<PlayedTrack> = runCatching {
+    fun loadRecent(limit: Int = DEFAULT_LIMIT): List<PlayedTrack> = synchronized(LOCK) { loadRecentLocked(limit) }
+
+    private fun loadRecentLocked(limit: Int): List<PlayedTrack> = runCatching {
         val json = JSONArray(preferences.getString(KEY_HISTORY, "[]") ?: "[]")
         buildList {
             for (index in 0 until json.length()) {
@@ -39,12 +41,16 @@ class ListeningHistoryStore(context: Context) {
                 )
             }
         }.sortedByDescending { it.playedAt }.take(limit.coerceIn(1, MAX_ENTRIES))
-    }.getOrDefault(emptyList())
+    }.getOrElse { error ->
+        Log.w(TAG, "Listening history is unreadable; treating it as empty", error)
+        emptyList()
+    }
 
-    @Synchronized
-    fun record(track: PlayedTrack): Boolean {
+    fun record(track: PlayedTrack): Boolean = synchronized(LOCK) { recordLocked(track) }
+
+    private fun recordLocked(track: PlayedTrack): Boolean {
         if (track.uri.isBlank()) return false
-        val current = loadRecent(MAX_ENTRIES)
+        val current = loadRecentLocked(MAX_ENTRIES)
         val newest = current.firstOrNull()
         if (newest != null &&
             newest.uri == track.uri &&
@@ -59,8 +65,9 @@ class ListeningHistoryStore(context: Context) {
         return true
     }
 
-    @Synchronized
-    fun clear() {
+    fun clear() = synchronized(LOCK) { clearLocked() }
+
+    private fun clearLocked() {
         preferences.edit().remove(KEY_HISTORY).apply()
     }
 
@@ -81,6 +88,8 @@ class ListeningHistoryStore(context: Context) {
     }
 
     private companion object {
+        const val TAG = "GlitchikHistory"
+        val LOCK = Any()
         const val PREFERENCES_NAME = "glitchik_listening_history"
         const val KEY_HISTORY = "history_json"
         const val MAX_ENTRIES = 500

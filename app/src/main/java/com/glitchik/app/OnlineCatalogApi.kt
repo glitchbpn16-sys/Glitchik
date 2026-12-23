@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.URL
 
 enum class CatalogSource(val label: String) {
@@ -176,12 +178,12 @@ private fun getJson(rawUrl: String): JSONObject {
         connectTimeout = 15_000
         readTimeout = 20_000
         setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Glitchik-Android/0.20")
+        setRequestProperty("User-Agent", "Glitchik-Android/${BuildConfig.VERSION_NAME}")
     }
     try {
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        val body = stream?.readLimitedText().orEmpty()
         if (status !in 200..299) {
             val detail = runCatching { JSONObject(body).optString("error_description") }.getOrNull()
                 ?.takeIf(String::isNotBlank)
@@ -191,4 +193,21 @@ private fun getJson(rawUrl: String): JSONObject {
     } finally {
         connection.disconnect()
     }
+}
+
+/** Reads a response body with a hard size cap instead of trusting the peer blindly. */
+private fun InputStream.readLimitedText(maxBytes: Int = 1_048_576): String {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var total = 0
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > maxBytes) {
+            throw IllegalStateException("Ответ источника слишком большой и был отклонён.")
+        }
+        out.write(buffer, 0, read)
+    }
+    return out.toString(Charsets.UTF_8)
 }

@@ -6,6 +6,7 @@ import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -35,6 +36,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var equalizerSettings: EqualizerSettingsStore
     private var equalizer: Equalizer? = null
     private var equalizerAudioSessionId: Int = 0
+    private var lastPersistedQueueSignature: String? = null
 
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == EqualizerSettingsStore.KEY_ENABLED || key == EqualizerSettingsStore.KEY_BAND_LEVELS) {
@@ -124,13 +126,13 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        persistPlaybackState()
+        persistPlaybackState(syncToDisk = true)
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
         persistenceHandler.removeCallbacks(persistenceRunnable)
-        persistPlaybackState()
+        persistPlaybackState(syncToDisk = true)
         releaseEqualizer()
         equalizerSettings.publishStatus("Включи музыку, чтобы подключить системный эквалайзер", available = false)
         equalizerSettings.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
@@ -256,6 +258,8 @@ class PlaybackService : MediaSessionService() {
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
+        // SoundCloud stream URLs are short-lived; never store them in history.
+        if (item.mediaId.startsWith("soundcloud:")) return
         val uri = item.localConfiguration?.uri ?: return
         historyStore.record(
             PlayedTrack(
@@ -285,7 +289,8 @@ class PlaybackService : MediaSessionService() {
                     val title = entry.optString(FIELD_TITLE).ifBlank { uri.lastPathSegment ?: "Аудиофайл" }
                     val artist = entry.optString(FIELD_ARTIST).ifBlank { "Локальный файл" }
                     val album = entry.optString(FIELD_ALBUM).takeIf { it.isNotBlank() }
-                    val artwork = entry.optString(FIELD_ARTWORK).takeIf { it.isNotBlank() }?.let(Uri::parse)
+                    val artwork = entry.optString(FIELD_ARTWORK).takeIf { it.isNotBlank() }
+                        ?.let { runCatching(Uri::parse).getOrNull() }
                     add(
                         MediaItem.Builder()
                             .setMediaId(uri.toString())
@@ -302,7 +307,10 @@ class PlaybackService : MediaSessionService() {
                     )
                 }
             }
-        }.getOrElse { emptyList() }
+        }.getOrElse { error ->
+            Log.w(TAG, "Stored playback queue is unreadable; starting with an empty queue", error)
+            emptyList()
+        }
 
         if (restoredItems.isEmpty()) {
             preferences.edit().remove(KEY_QUEUE).apply()
@@ -331,25 +339,75 @@ class PlaybackService : MediaSessionService() {
      */
     private fun persistPlaybackPosition() {
         val activePlayer = player ?: return
+        val persistedFlags = persistedFlagsOf(activePlayer)
+        val current = activePlayer.currentMediaItemIndex.coerceAtLeast(0)
+        val currentPersisted = persistedFlags.getOrElse(current) { false }
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(
+                KEY_CURRENT_INDEX,
+                PlaybackQueueMath.persistedCurrentIndex(current, persistedFlags)
+            )
+            .putLong(
+                KEY_POSITION_MS,
+                PlaybackQueueMath.persistedPositionMs(activePlayer.currentPosition, currentPersisted)
+            )
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
             .apply()
     }
 
-    private fun persistPlaybackState() {
+    /** Flags telling which queue items end up in the persisted (restorable) queue. */
+    private fun persistedFlagsOf(activePlayer: ExoPlayer): List<Boolean> =
+        (0 until activePlayer.mediaItemCount).map { index ->
+            val item = activePlayer.getMediaItemAt(index)
+            !item.mediaId.startsWith("soundcloud:") && item.localConfiguration?.uri != null
+        }
+
+    private fun persistPlaybackState(syncToDisk: Boolean = false) {
         val activePlayer = player ?: return
         val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+
+        // Cheap signature first: timeline/isPlaying callbacks fire often, and
+        // rebuilding the whole queue JSON on every event is wasted main-thread work.
+        val signature = buildString {
+            append(activePlayer.shuffleModeEnabled)
+            append('|')
+            append(activePlayer.repeatMode)
+            append('|')
+            for (index in 0 until activePlayer.mediaItemCount) {
+                append(activePlayer.getMediaItemAt(index).mediaId)
+                append('\n')
+            }
+        }
+        if (signature == lastPersistedQueueSignature && !syncToDisk) {
+            // Queue structure did not change; only the lightweight fields may have.
+            val persistedFlags = persistedFlagsOf(activePlayer)
+            val current = activePlayer.currentMediaItemIndex.coerceAtLeast(0)
+            val currentPersisted = persistedFlags.getOrElse(current) { false }
+            preferences.edit()
+                .putInt(KEY_CURRENT_INDEX, PlaybackQueueMath.persistedCurrentIndex(current, persistedFlags))
+                .putLong(
+                    KEY_POSITION_MS,
+                    PlaybackQueueMath.persistedPositionMs(activePlayer.currentPosition, currentPersisted)
+                )
+                .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
+                .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
+                .apply()
+            return
+        }
+        lastPersistedQueueSignature = signature
+
         val queue = JSONArray()
+        val persistedFlags = mutableListOf<Boolean>()
 
         for (index in 0 until activePlayer.mediaItemCount) {
             val item = activePlayer.getMediaItemAt(index)
             // SoundCloud stream URLs are short-lived. Never persist them as a
             // local/offline queue; the catalog item can be searched again later.
-            if (item.mediaId.startsWith("soundcloud:")) continue
-            val uri = item.localConfiguration?.uri ?: continue
+            val uri = item.localConfiguration?.uri
+            val persisted = !item.mediaId.startsWith("soundcloud:") && uri != null
+            persistedFlags += persisted
+            if (!persisted) continue
             queue.put(
                 JSONObject()
                     .put(FIELD_URI, uri.toString())
@@ -360,20 +418,35 @@ class PlaybackService : MediaSessionService() {
             )
         }
 
+        val current = activePlayer.currentMediaItemIndex.coerceAtLeast(0)
+        val currentPersisted = persistedFlags.getOrElse(current) { false }
         val editor = preferences.edit()
             .putString(KEY_QUEUE, queue.toString())
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(
+                KEY_CURRENT_INDEX,
+                PlaybackQueueMath.persistedCurrentIndex(current, persistedFlags)
+            )
+            .putLong(
+                KEY_POSITION_MS,
+                PlaybackQueueMath.persistedPositionMs(activePlayer.currentPosition, currentPersisted)
+            )
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
 
         if (queue.length() == 0) {
             editor.putInt(KEY_CURRENT_INDEX, 0).putLong(KEY_POSITION_MS, 0L)
         }
-        editor.apply()
+        // apply() is async and can lose the queue when the process is killed right
+        // after onDestroy/onTaskRemoved; commit() there guarantees the write.
+        if (syncToDisk) {
+            editor.commit()
+        } else {
+            editor.apply()
+        }
     }
 
     private companion object {
+        const val TAG = "GlitchikPlayback"
         const val PREFERENCES_NAME = "glitchik_playback_state"
         const val KEY_QUEUE = "queue_json"
         const val KEY_CURRENT_INDEX = "current_index"

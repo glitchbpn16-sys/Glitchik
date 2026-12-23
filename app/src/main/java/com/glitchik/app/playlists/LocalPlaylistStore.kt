@@ -1,6 +1,7 @@
 package com.glitchik.app.playlists
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -54,7 +55,10 @@ class LocalPlaylistStore(context: Context) {
                 add(StoredPlaylist(id = id, name = name, tracks = tracks))
             }
         }
-    }.getOrDefault(emptyList())
+    }.getOrElse { error ->
+        Log.w(TAG, "Playlists are unreadable; treating them as empty (next save overwrites the broken value)", error)
+        emptyList()
+    }
 
     @Synchronized
     fun saveAll(playlists: List<StoredPlaylist>) {
@@ -82,6 +86,7 @@ class LocalPlaylistStore(context: Context) {
     }
 
     private companion object {
+        const val TAG = "GlitchikPlaylists"
         const val PREFERENCES_NAME = "glitchik_playlists"
         const val KEY_PLAYLISTS = "saved_playlists_json"
     }

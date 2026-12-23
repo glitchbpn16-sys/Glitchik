@@ -1,12 +1,12 @@
-Glitchik 0.7.0
+Glitchik 0.21.0
 
 ## YouTube
 
 The YouTube tab only passes a search or home URL to the official YouTube app when available, otherwise to the system browser. It does not embed or alter the player, suppress ads, extract media, enable background playback, or download YouTube content. The mascot is a separate original UI element and does not cover or replace YouTube's player controls.
 
-## Mascot and voice
+## Visual identity
 
-Blobby is an original pink translucent drop mascot. Its visual and voice are not copied from Kirby or any other protected character. The mascot's short Russian greeting uses Android TextToSpeech with increased pitch; the actual timbre depends on the speech engine installed on the device.
+The current UI uses a neutral Material 3 layout with original Glitchik tokens and a simple play-symbol launcher icon. No third-party logos, artwork, fonts, or mascot characters are used in the interface.
 
 ## Third-party service boundaries
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ backup / device-transfer rules (android:dataExtractionRules).
+     Encrypted Spotify tokens are useless without the device Keystore key and
+     the YouTube API key must not be uploaded to a cloud backup. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="spotify_tokens.xml" />
+        <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="spotify_tokens.xml" />
+        <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+    </device-transfer>
+</data-extraction-rules>

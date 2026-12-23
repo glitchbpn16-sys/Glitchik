@@ -1,0 +1,36 @@
+name: SoundCloud Gateway
+
+on:
+  push:
+    paths:
+      - "backend/soundcloud-gateway/**"
+      - ".github/workflows/gateway.yml"
+  pull_request:
+    paths:
+      - "backend/soundcloud-gateway/**"
+      - ".github/workflows/gateway.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soundcloud-gateway-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node tests (no secrets, upstream API stubbed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        working-directory: backend/soundcloud-gateway
+        run: node --check src/index.js
+      - name: Unit tests
+        working-directory: backend/soundcloud-gateway
+        run: node --test src/index.test.js
