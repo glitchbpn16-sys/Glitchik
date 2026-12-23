@@ -290,7 +290,7 @@ class PlaybackService : MediaSessionService() {
                     val artist = entry.optString(FIELD_ARTIST).ifBlank { "Локальный файл" }
                     val album = entry.optString(FIELD_ALBUM).takeIf { it.isNotBlank() }
                     val artwork = entry.optString(FIELD_ARTWORK).takeIf { it.isNotBlank() }
-                        ?.let { runCatching(Uri::parse).getOrNull() }
+                        ?.let { text -> runCatching { Uri.parse(text) }.getOrNull() }
                     add(
                         MediaItem.Builder()
                             .setMediaId(uri.toString())
