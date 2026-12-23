@@ -35,25 +35,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Diagnose Android SDK on runner (temporary)
-        run: |
-          ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "::error::ANDROID_HOME=${ANDROID_HOME:-unset} ROOT=$ROOT sdkmanager=$(command -v sdkmanager || echo MISSING)"
-          echo "::error::root: $(ls "$ROOT" 2>&1 | tr '\n' ' ' | head -c 350)"
-          echo "::error::cmdline-tools: $(ls "$ROOT/cmdline-tools" 2>&1 | tr '\n' ' ' | head -c 350)"
-          echo "::error::platforms: $(ls "$ROOT/platforms" 2>&1 | tr '\n' ' ' | head -c 350)"
-          echo "::error::java: $(java -version 2>&1 | tr '\n' ' ' | head -c 200)"
       # ubuntu-latest runners already ship the Android SDK + sdkmanager;
       # installing the pinned components directly avoids a third-party setup action.
       - name: Install Android SDK 37
         run: |
-          SDKMANAGER="$(command -v sdkmanager || echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager")"
-          echo "Using sdkmanager: $SDKMANAGER"
+          ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(command -v sdkmanager || echo "$ROOT/cmdline-tools/latest/bin/sdkmanager")"
+          echo "::error::sdkmanager=$SDKMANAGER executable=$(test -x "$SDKMANAGER" && echo yes || echo no)"
           "$SDKMANAGER" --version
           # `yes` dies with SIGPIPE once sdkmanager exits; with pipefail that
           # would fail the step even though the licenses were accepted.
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          # Current SDK repository splits API 37 into versioned packages
+          # (platforms;android-37.0 etc.); the plain android-37 package is gone.
+          "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" || true
+          ls "$ROOT/platforms" "$ROOT/build-tools"
+          test -d "$ROOT/platforms/android-37.0" || test -d "$ROOT/platforms/android-37"
       - name: Verify source tree
         run: |
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
