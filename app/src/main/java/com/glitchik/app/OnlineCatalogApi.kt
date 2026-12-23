@@ -10,7 +10,9 @@ import java.net.URL
 enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
     YOUTUBE("YouTube"),
-    SOUNDCLOUD("SoundCloud")
+    SOUNDCLOUD("SoundCloud"),
+    COBALT("Cobalt"),
+    TUNEIN("TuneIn")
 }
 
 enum class CatalogItemKind {
@@ -34,7 +36,10 @@ data class OnlineCatalogItem(
     val durationMs: Long? = null,
     val permalinkUrl: String,
     val playable: Boolean = false,
-    val attribution: String? = null
+    val attribution: String? = null,
+    /// True for browsable collections (e.g. a Spotify playlist) whose tap
+    /// loads contained tracks instead of playing the item itself.
+    val isCollection: Boolean = false
 )
 
 data class OnlineSearchState(
@@ -44,7 +49,9 @@ data class OnlineSearchState(
     val message: String = "",
     val spotifyMessage: String? = null,
     val youtubeMessage: String? = null,
-    val soundCloudMessage: String? = null
+    val soundCloudMessage: String? = null,
+    val cobaltMessage: String? = null,
+    val tuneinMessage: String? = null
 )
 
 /**

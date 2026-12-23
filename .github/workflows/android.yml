@@ -14,6 +14,7 @@ on:
       - 'ui/**'
       - 'perf/**'
       - 'audit/**'
+      - 'arena/**'
   pull_request:
   workflow_dispatch:
 
@@ -35,11 +36,29 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Bootstrap Android SDK cmdline-tools
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/cmdline-tools.zip \
+              https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-x
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline-tools-x/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
       - name: Install Android SDK 37
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0"
+          # API 37 ships as android-37.0; AGP resolves compileSdk=37 by the
+          # plain "android-37" hash, so publish a compatibility copy.
+          cp -r "$ANDROID_SDK_ROOT/platforms/android-37.0" "$ANDROID_SDK_ROOT/platforms/android-37"
+          sed -i 's/AndroidVersion.ApiLevel=37.0/AndroidVersion.ApiLevel=37/' "$ANDROID_SDK_ROOT/platforms/android-37/source.properties"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
@@ -49,7 +68,17 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/AndroidManifest.xml
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: |
+          set +e
+          gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee /tmp/gradle-build.log
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ "$code" -ne 0 ]; then
+            awk '/^e: /{print "::error::" $0}' /tmp/gradle-build.log | head -n 10 || true
+            tail_text=$(tail -c 4000 /tmp/gradle-build.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=gradle assembleDebug failed (exit $code)::${tail_text}"
+            exit "$code"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Glitchik-debug-apk

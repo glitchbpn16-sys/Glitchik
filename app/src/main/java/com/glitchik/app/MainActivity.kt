@@ -15,6 +15,8 @@ import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import coil3.compose.AsyncImage
@@ -57,6 +59,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
@@ -69,6 +72,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
@@ -89,6 +93,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -140,6 +145,8 @@ import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
+import com.glitchik.app.youtube.YouTubeScreen
+import com.glitchik.app.rust.GlitchikRustBridge
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -178,14 +185,30 @@ private data class TrackEntry(
     }
 }
 
-private enum class VisualPreset(val title: String, val description: String) {
-    LIQUID_GLASS(
-        title = "Liquid Glass",
-        description = "Светопреломление, стеклянные слои и мягкая глубина"
+internal enum class VisualPreset(val title: String, val description: String) {
+    MATERIAL1(
+        title = "Material 1",
+        description = "Классический Material Design: чёткие тени, плотные формы, FAB-геометрия"
+    ),
+    MATERIAL2(
+        title = "Material 2",
+        description = "Округлые поверхности, тональные цвета и мягкая иерархия"
+    ),
+    MATERIAL3(
+        title = "Material 3",
+        description = "Тональные палитры, рольевая типографика и чистые состояния"
+    ),
+    MATERIAL_YOU(
+        title = "Material You",
+        description = "Динамические цвета из обоев устройства и живые акценты"
     ),
     MATERIAL3_EXPRESSIVE(
         title = "Material 3 Expressive",
         description = "Пружинящие переходы, адаптивные формы и выразительная геометрия"
+    ),
+    LIQUID_GLASS(
+        title = "Liquid Glass",
+        description = "Светопреломление, стеклянные слои и мягкая глубина"
     )
 }
 
@@ -211,7 +234,7 @@ private enum class MiniPlayerPlacement(val title: String, val description: Strin
     RIGHT("Справа", "Узкая боковая панель")
 }
 
-private data class GlitchPalette(
+internal data class GlitchPalette(
     val backgroundTop: Color,
     val backgroundBottom: Color,
     val surface: Color,
@@ -229,6 +252,70 @@ private data class GlitchPalette(
 )
 
 private fun paletteFor(preset: VisualPreset) = when (preset) {
+    VisualPreset.MATERIAL1 -> GlitchPalette(
+        backgroundTop = Color(0xFF263238),
+        backgroundBottom = Color(0xFF171A1C),
+        surface = Color(0xFF37474F),
+        surfaceStrong = Color(0xFF455A64),
+        primary = Color(0xFF40C4FF),
+        onPrimary = Color(0xFF00202E),
+        secondary = Color(0xFFFFAB40),
+        text = Color(0xFFF5F5F5),
+        muted = Color(0xFFB0BEC5),
+        border = Color(0xFF546E7A),
+        coverStart = Color(0xFF0277BD),
+        coverMiddle = Color(0xFF00838F),
+        coverEnd = Color(0xFF2E7D32),
+        nav = Color(0xE6263238)
+    )
+    VisualPreset.MATERIAL2 -> GlitchPalette(
+        backgroundTop = Color(0xFF1E2025),
+        backgroundBottom = Color(0xFF121316),
+        surface = Color(0xFF2A2C31),
+        surfaceStrong = Color(0xFF35373D),
+        primary = Color(0xFF6200EE),
+        onPrimary = Color(0xFFFFFFFF),
+        secondary = Color(0xFF03DAC6),
+        text = Color(0xFFFFFFFF),
+        muted = Color(0xFFB3B6BD),
+        border = Color(0xFF46484F),
+        coverStart = Color(0xFF7C4DFF),
+        coverMiddle = Color(0xFF536DFE),
+        coverEnd = Color(0xFF00BCD4),
+        nav = Color(0xF21E2025)
+    )
+    VisualPreset.MATERIAL3 -> GlitchPalette(
+        backgroundTop = Color(0xFF1B1B1F),
+        backgroundBottom = Color(0xFF121214),
+        surface = Color(0xFF2B2B2F),
+        surfaceStrong = Color(0xFF36363A),
+        primary = Color(0xFFD0BCFF),
+        onPrimary = Color(0xFF381E72),
+        secondary = Color(0xFFEFB8C8),
+        text = Color(0xFFE6E0E9),
+        muted = Color(0xFFCAC4D0),
+        border = Color(0xFF49454F),
+        coverStart = Color(0xFF6750A4),
+        coverMiddle = Color(0xFF7D5260),
+        coverEnd = Color(0xFF5B5B60),
+        nav = Color(0xFF1B1B1F)
+    )
+    VisualPreset.MATERIAL_YOU -> GlitchPalette(
+        backgroundTop = Color(0xFF1C1B1F),
+        backgroundBottom = Color(0xFF141216),
+        surface = Color(0xFF2B2930),
+        surfaceStrong = Color(0xFF36343B),
+        primary = Color(0xFFCFBCFF),
+        onPrimary = Color(0xFF382C56),
+        secondary = Color(0xFFCBC2DC),
+        text = Color(0xFFE6E0E9),
+        muted = Color(0xFFCAC4D0),
+        border = Color(0xFF49454F),
+        coverStart = Color(0xFF9B7CFF),
+        coverMiddle = Color(0xFF6CA5FF),
+        coverEnd = Color(0xFF80CBC4),
+        nav = Color(0xFF1C1B1F)
+    )
     VisualPreset.LIQUID_GLASS -> GlitchPalette(
         backgroundTop = Color(0xFF171A2A),
         backgroundBottom = Color(0xFF080A11),
@@ -303,7 +390,8 @@ private enum class AppTab(val title: String) {
     LIBRARY("Медиатека"),
     QUEUE("Очередь"),
     SETTINGS("Настройки"),
-    EQUALIZER("Эквалайзер")
+    EQUALIZER("Эквалайзер"),
+    YOUTUBE("YouTube")
 }
 
 private enum class LibrarySection {
@@ -319,6 +407,9 @@ class MainActivity : ComponentActivity() {
     private val onlineSearchState = mutableStateOf(OnlineSearchState())
     private val youtubeApiKeyState = mutableStateOf("")
     private val soundCloudGatewayUrlState = mutableStateOf("")
+    private val cobaltBaseUrlState = mutableStateOf("")
+    private val cobaltApiKeyState = mutableStateOf("")
+    private val spotifyConnectedState = mutableStateOf<Boolean?>(null)
     private val onlineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var spotifyOAuthClient: com.glitchik.app.integration.SpotifyOAuthClient
     private lateinit var playlistStore: LocalPlaylistStore
@@ -329,6 +420,7 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { refreshEqualizerUiState() }
     }
     private val visualPresetState = mutableStateOf(VisualPreset.MATERIAL3_EXPRESSIVE)
+    private val youtubePresetState = mutableStateOf(VisualPreset.MATERIAL3)
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
@@ -354,6 +446,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         playlistStore = LocalPlaylistStore(applicationContext)
         spotifyOAuthClient = com.glitchik.app.integration.SpotifyOAuthClient(applicationContext)
+        spotifyOAuthClient.pushSessionToCore()
+        refreshSpotifyStatus()
         playlistsState.value = playlistStore.loadAll()
         historyStore = ListeningHistoryStore(applicationContext)
         refreshListeningHistory()
@@ -369,9 +463,29 @@ class MainActivity : ComponentActivity() {
             .getString("visual_preset", VisualPreset.MATERIAL3_EXPRESSIVE.name)
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
             ?: VisualPreset.MATERIAL3_EXPRESSIVE
+        val savedYoutubePreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .getString("youtube_visual_preset", VisualPreset.MATERIAL3.name)
+        youtubePresetState.value = VisualPreset.entries.firstOrNull { it.name == savedYoutubePreset }
+            ?: VisualPreset.MATERIAL3
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
         youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
+        val savedCobaltUrl = prefs.getString("cobalt_base_url", "").orEmpty()
+        val savedCobaltKey = prefs.getString("cobalt_api_key", "").orEmpty()
+        cobaltBaseUrlState.value = savedCobaltUrl
+        cobaltApiKeyState.value = savedCobaltKey
+        if (savedCobaltUrl.isNotBlank() && GlitchikRustBridge.isAvailable) {
+            // Re-apply the stored cobalt instance to the Rust core on startup.
+            runCatching {
+                GlitchikRustBridge.coreCommand(
+                    JSONObject()
+                        .put("op", "cobalt.configure")
+                        .put("base_url", savedCobaltUrl)
+                        .put("api_key", savedCobaltKey)
+                        .toString()
+                )
+            }
+        }
         accentChoiceState.value = AccentChoice.entries.firstOrNull {
             it.name == prefs.getString("accent_choice", AccentChoice.ROSE.name)
         } ?: AccentChoice.ROSE
@@ -392,17 +506,24 @@ class MainActivity : ComponentActivity() {
                 onlineSearch = onlineSearchState.value,
                 youtubeApiKey = youtubeApiKeyState.value,
                 soundCloudGatewayUrl = soundCloudGatewayUrlState.value,
+                cobaltBaseUrl = cobaltBaseUrlState.value,
+                cobaltApiKey = cobaltApiKeyState.value,
                 visualPreset = visualPresetState.value,
+                youtubeVisualPreset = youtubePresetState.value,
                 accentChoice = accentChoiceState.value,
                 surfaceTreatment = surfaceTreatmentState.value,
                 miniPlayerPlacement = miniPlayerPlacementState.value,
                 onVisualPresetChange = ::saveVisualPreset,
+                onYoutubeVisualPresetChange = ::saveYoutubeVisualPreset,
                 onAccentChoiceChange = ::saveAccentChoice,
                 onSurfaceTreatmentChange = ::saveSurfaceTreatment,
                 onMiniPlayerPlacementChange = ::saveMiniPlayerPlacement,
                 onDownloadUrl = ::downloadAuthorizedMedia,
                 onSaveOnlineSettings = ::saveOnlineSettings,
                 onSearchOnline = ::searchOnline,
+                onLoadSpotifyCollection = ::loadSpotifyCollection,
+                spotifyConnected = spotifyConnectedState.value,
+                onDisconnectSpotify = ::disconnectSpotify,
                 onPlayCatalogItem = ::playCatalogItem,
                 onOpenProviderLink = ::openProviderLink,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
@@ -501,6 +622,14 @@ class MainActivity : ComponentActivity() {
             .apply()
     }
 
+    private fun saveYoutubeVisualPreset(preset: VisualPreset) {
+        youtubePresetState.value = preset
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+            .edit()
+            .putString("youtube_visual_preset", preset.name)
+            .apply()
+    }
+
     private fun saveAccentChoice(choice: AccentChoice) {
         accentChoiceState.value = choice
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
@@ -524,7 +653,12 @@ class MainActivity : ComponentActivity() {
      * The app saves the original file bytes; it does not transcode, extract streams,
      * bypass DRM, or download content from streaming-service pages.
      */
-    private fun saveOnlineSettings(youtubeApiKey: String, soundCloudGatewayUrl: String) {
+    private fun saveOnlineSettings(
+        youtubeApiKey: String,
+        soundCloudGatewayUrl: String,
+        cobaltBaseUrl: String,
+        cobaltApiKey: String
+    ) {
         val normalizedKey = youtubeApiKey.trim()
         val normalizedGateway = soundCloudGatewayUrl.trim().trimEnd('/')
         if (normalizedGateway.isNotBlank()) {
@@ -535,13 +669,142 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val normalizedCobalt = cobaltBaseUrl.trim().trimEnd('/')
+        val normalizedCobaltKey = cobaltApiKey.trim()
+        if (GlitchikRustBridge.isAvailable) {
+            // The Rust core validates the instance (https rules for API keys,
+            // honest error messages) — persist only what it accepted.
+            val command = JSONObject()
+                .put("op", "cobalt.configure")
+                .put("base_url", normalizedCobalt)
+                .put("api_key", normalizedCobaltKey)
+                .toString()
+            val response = runCatching { JSONObject(GlitchikRustBridge.coreCommand(command)) }.getOrNull()
+            if (response == null || !response.optBoolean("ok")) {
+                Toast.makeText(
+                    this,
+                    response?.optString("error") ?: "Не удалось применить настройки cobalt",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+        }
+
         youtubeApiKeyState.value = normalizedKey
         soundCloudGatewayUrlState.value = normalizedGateway
+        cobaltBaseUrlState.value = normalizedCobalt
+        cobaltApiKeyState.value = normalizedCobaltKey
         getSharedPreferences("glitchik_preferences", MODE_PRIVATE).edit()
             .putString("youtube_data_api_key", normalizedKey)
             .putString("soundcloud_gateway_url", normalizedGateway)
+            .putString("cobalt_base_url", normalizedCobalt)
+            .putString("cobalt_api_key", normalizedCobaltKey)
             .apply()
         Toast.makeText(this, "Настройки онлайн-источников сохранены", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Load a Spotify collection (library / playlists / top / recently played)
+     * through the Rust core and render it in the search results area.
+     */
+    private fun loadSpotifyCollection(op: String, title: String) {
+        if (!GlitchikRustBridge.isAvailable) {
+            Toast.makeText(this, "Rust core недоступен в этой сборке", Toast.LENGTH_LONG).show()
+            return
+        }
+        onlineScope.launch {
+            spotifyOAuthClient.pushSessionToCore()
+            val command = JSONObject().put("op", op).put("limit", 30).toString()
+            val response = runCatching {
+                JSONObject(GlitchikRustBridge.coreCommand(command))
+            }.getOrNull()
+            if (response == null || !response.optBoolean("ok")) {
+                Toast.makeText(
+                    this@MainActivity,
+                    response?.optString("error") ?: "Spotify недоступен: подключите аккаунт в Настройках.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
+            }
+            val data = response.opt("data")
+            val items = mutableListOf<OnlineCatalogItem>()
+            if (op == "spotify.playlists" && data is JSONArray) {
+                for (i in 0 until data.length()) {
+                    val p = data.optJSONObject(i) ?: continue
+                    val id = p.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    val total = p.optInt("tracks_total")
+                    items.add(
+                        OnlineCatalogItem(
+                            source = CatalogSource.SPOTIFY,
+                            kind = CatalogItemKind.TRACK,
+                            id = id,
+                            title = p.optString("name").ifBlank { "Плейлист" },
+                            creator = "$total треков",
+                            collection = "Плейлист Spotify",
+                            artworkUrl = p.optString("image").takeIf { it.isNotBlank() },
+                            permalinkUrl = "https://open.spotify.com/playlist/$id",
+                            playable = true,
+                            attribution = "Spotify · плейлист",
+                            isCollection = true
+                        )
+                    )
+                }
+            } else if (data is JSONArray) {
+                items.addAll(mapSpotifyMediaItems(data))
+            }
+            onlineSearchState.value = OnlineSearchState(
+                query = title,
+                items = items,
+                loading = false,
+                message = if (items.isEmpty()) {
+                    "Пусто — возможно, нужно войти в Spotify заново."
+                } else {
+                    "Получено: ${items.size}. Нажми, чтобы играть (официальное превью) или открыть плейлист."
+                }
+            )
+        }
+    }
+
+    /** Map Rust-core MediaItem JSON into search result cards. */
+    private fun mapSpotifyMediaItems(arr: JSONArray): List<OnlineCatalogItem> {
+        val out = mutableListOf<OnlineCatalogItem>()
+        for (i in 0 until arr.length()) {
+            val m = arr.optJSONObject(i) ?: continue
+            val rawId = m.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val bareId = rawId.removePrefix("sp:")
+            out.add(
+                OnlineCatalogItem(
+                    source = CatalogSource.SPOTIFY,
+                    kind = CatalogItemKind.TRACK,
+                    id = bareId,
+                    title = m.optString("title").ifBlank { "Без названия" },
+                    creator = m.optString("artist").ifBlank { "Spotify" },
+                    collection = m.optString("album").takeIf { it.isNotBlank() },
+                    artworkUrl = m.optString("artwork_url").takeIf { it.isNotBlank() },
+                    durationMs = m.optLong("duration_ms").takeIf { it > 0L },
+                    permalinkUrl = m.optString("permalink")
+                        .ifBlank { "https://open.spotify.com/track/$bareId" },
+                    playable = true,
+                    attribution = "Spotify · превью"
+                )
+            )
+        }
+        return out
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSpotifyStatus()
+    }
+
+    private fun refreshSpotifyStatus() {
+        spotifyConnectedState.value = spotifyOAuthClient.hasStoredSession()
+    }
+
+    private fun disconnectSpotify() {
+        spotifyOAuthClient.disconnect()
+        refreshSpotifyStatus()
+        Toast.makeText(this, "Аккаунт Spotify отключён", Toast.LENGTH_SHORT).show()
     }
 
     private fun searchOnline(query: String) {
@@ -562,27 +825,94 @@ class MainActivity : ComponentActivity() {
             var spotifyMessage: String? = null
             var youtubeMessage: String? = null
             var soundCloudMessage: String? = null
+            var cobaltMessage: String? = null
+            var tuneinMessage: String? = null
 
-            runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
-                .onSuccess { results.addAll(it) }
-                .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
-
-            val youtubeKey = youtubeApiKeyState.value
-            if (youtubeKey.isBlank()) {
-                youtubeMessage = "Добавь YouTube Data API key в Настройках."
+            val isDirectUrl =
+                normalizedQuery.startsWith("http://") || normalizedQuery.startsWith("https://")
+            if (isDirectUrl) {
+                // A pasted link is resolved by the user's own cobalt instance;
+                // provider search makes no sense for a direct URL.
+                val configResponse = runCatching {
+                    JSONObject(GlitchikRustBridge.coreCommand("""{"op":"cobalt.config"}"""))
+                }.getOrNull()
+                val configured = configResponse != null && configResponse.optBoolean("ok") == true &&
+                    !configResponse.getJSONObject("data").getJSONObject("config").isNull("base_url")
+                if (configured) {
+                    val parsed = runCatching { Uri.parse(normalizedQuery) }.getOrNull()
+                    results.add(
+                        OnlineCatalogItem(
+                            source = CatalogSource.COBALT,
+                            kind = CatalogItemKind.TRACK,
+                            id = normalizedQuery,
+                            title = parsed?.lastPathSegment?.takeIf { it.isNotBlank() }
+                                ?: parsed?.host
+                                ?: normalizedQuery,
+                            creator = "Cobalt",
+                            permalinkUrl = normalizedQuery,
+                            playable = true,
+                            attribution = "через cobalt instance"
+                        )
+                    )
+                } else {
+                    cobaltMessage =
+                        "Cobalt не настроен: укажи адрес своего инстанса в Настройках → Онлайн-источники."
+                }
             } else {
-                runCatching { YouTubeDataApi().searchVideos(normalizedQuery, youtubeKey) }
+                runCatching { spotifyOAuthClient.searchCatalogTracks(normalizedQuery) }
                     .onSuccess { results.addAll(it) }
-                    .onFailure { youtubeMessage = it.message ?: "YouTube Data API недоступен." }
-            }
+                    .onFailure { spotifyMessage = it.message ?: "Spotify search недоступен." }
 
-            val gatewayUrl = soundCloudGatewayUrlState.value
-            if (gatewayUrl.isBlank()) {
-                soundCloudMessage = "Gateway не настроен. В APK нельзя помещать секрет SoundCloud API."
-            } else {
-                runCatching { SoundCloudGatewayApi(gatewayUrl).searchTracks(normalizedQuery) }
-                    .onSuccess { results.addAll(it) }
-                    .onFailure { soundCloudMessage = it.message ?: "SoundCloud API gateway недоступен." }
+                val youtubeKey = youtubeApiKeyState.value
+                if (youtubeKey.isBlank()) {
+                    youtubeMessage = "Добавь YouTube Data API key в Настройках."
+                } else {
+                    runCatching { YouTubeDataApi().searchVideos(normalizedQuery, youtubeKey) }
+                        .onSuccess { results.addAll(it) }
+                        .onFailure { youtubeMessage = it.message ?: "YouTube Data API недоступен." }
+                }
+
+                val gatewayUrl = soundCloudGatewayUrlState.value
+                if (gatewayUrl.isBlank()) {
+                    soundCloudMessage = "Gateway не настроен. В APK нельзя помещать секрет SoundCloud API."
+                } else {
+                    runCatching { SoundCloudGatewayApi(gatewayUrl).searchTracks(normalizedQuery) }
+                        .onSuccess { results.addAll(it) }
+                        .onFailure { soundCloudMessage = it.message ?: "SoundCloud API gateway недоступен." }
+                }
+
+                // TuneIn (ported from tizonia's connector): free internet radio,
+                // resolved through the public RadioTime API — no key, no account.
+                val tuneinResponse = runCatching {
+                    JSONObject(
+                        GlitchikRustBridge.coreCommand(
+                            JSONObject().put("op", "tunein.search").put("query", normalizedQuery).toString()
+                        )
+                    )
+                }.getOrNull()
+                if (tuneinResponse == null || !tuneinResponse.optBoolean("ok")) {
+                    tuneinMessage = tuneinResponse?.optString("error") ?: "TuneIn недоступен."
+                } else {
+                    val stations = tuneinResponse.getJSONObject("data").getJSONArray("stations")
+                    for (i in 0 until minOf(stations.length(), 6)) {
+                        val s = stations.getJSONObject(i)
+                        val guideId = s.getString("guide_id")
+                        results.add(
+                            OnlineCatalogItem(
+                                source = CatalogSource.TUNEIN,
+                                kind = CatalogItemKind.TRACK,
+                                id = guideId,
+                                title = s.getString("name"),
+                                creator = s.optString("description").ifBlank { "TuneIn Radio" },
+                                collection = "TuneIn",
+                                artworkUrl = s.optString("image").takeIf { it.isNotEmpty() },
+                                permalinkUrl = "https://www.tunein.com/radio/?guideId=$guideId",
+                                playable = true,
+                                attribution = "TuneIn"
+                            )
+                        )
+                    }
+                }
             }
 
             onlineSearchState.value = OnlineSearchState(
@@ -592,7 +922,9 @@ class MainActivity : ComponentActivity() {
                 message = if (results.isEmpty()) "По этому запросу пока нет результатов." else "Получено результатов: ${results.size}",
                 spotifyMessage = spotifyMessage,
                 youtubeMessage = youtubeMessage,
-                soundCloudMessage = soundCloudMessage
+                soundCloudMessage = soundCloudMessage,
+                cobaltMessage = cobaltMessage,
+                tuneinMessage = tuneinMessage
             )
         }
     }
@@ -600,6 +932,45 @@ class MainActivity : ComponentActivity() {
     private fun playCatalogItem(item: OnlineCatalogItem) {
         when (item.source) {
             CatalogSource.SPOTIFY -> {
+                if (item.isCollection) {
+                    onlineScope.launch {
+                        val command = JSONObject()
+                            .put("op", "spotify.playlist_tracks")
+                            .put("id", item.id)
+                            .put("limit", 50)
+                            .toString()
+                        val response = runCatching {
+                            JSONObject(GlitchikRustBridge.coreCommand(command))
+                        }.getOrNull()
+                        if (response == null || !response.optBoolean("ok")) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                response?.optString("error") ?: "Не удалось открыть плейлист.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@launch
+                        }
+                        val data = response.opt("data")
+                        val tracks =
+                            if (data is JSONArray) mapSpotifyMediaItems(data) else emptyList()
+                        onlineSearchState.value = OnlineSearchState(
+                            query = item.title,
+                            items = tracks,
+                            loading = false,
+                            message = if (tracks.isEmpty()) {
+                                "Плейлист пуст."
+                            } else {
+                                "Треки плейлиста: ${tracks.size}. Нажми, чтобы играть."
+                            }
+                        )
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Открыт плейлист: ${item.title}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return
+                }
                 val expectedTitle = normalizeTrackText(item.title)
                 val artistNames = item.creator.split(",").map(::normalizeTrackText).filter(String::isNotBlank)
                 val matchIndex = libraryState.value.indexOfFirst { local ->
@@ -613,6 +984,45 @@ class MainActivity : ComponentActivity() {
                     playLibraryItem(matchIndex)
                     Toast.makeText(this, "Найден локальный файл: ${item.title}", Toast.LENGTH_SHORT).show()
                 } else {
+                    // Official 30-second preview through the Rust core — free, no Premium.
+                    val controller = controllerState.value
+                    if (controller != null) {
+                        val command = JSONObject()
+                            .put("op", "spotify.resolve")
+                            .put("id", "sp:${item.id}")
+                            .toString()
+                        val response = runCatching {
+                            JSONObject(GlitchikRustBridge.coreCommand(command))
+                        }.getOrNull()
+                        if (response != null && response.optBoolean("ok")) {
+                            val data = response.getJSONObject("data")
+                            val track = TrackEntry(
+                                uri = Uri.parse(data.getString("url")),
+                                title = item.title,
+                                artist = item.creator,
+                                album = item.collection ?: "Spotify",
+                                artworkUri = item.artworkUrl?.let(Uri::parse),
+                                sourceId = item.id,
+                                playbackMimeType = "audio/mpeg"
+                            )
+                            queueState.value = listOf(track)
+                            controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                            controller.prepare()
+                            controller.play()
+                            Toast.makeText(
+                                this,
+                                "Играет официальное превью Spotify · 30 сек",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return
+                        }
+                        Toast.makeText(
+                            this,
+                            response?.optString("error") ?: "Превью недоступно для этого трека.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return
+                    }
                     Toast.makeText(
                         this,
                         "Spotify API вернул сведения о треке, но не аудиопоток. Локального совпадения не найдено.",
@@ -621,6 +1031,74 @@ class MainActivity : ComponentActivity() {
                 }
             }
             CatalogSource.YOUTUBE -> openProviderLink(item.permalinkUrl)
+            CatalogSource.COBALT -> {
+                val controller = controllerState.value
+                if (controller == null) {
+                    Toast.makeText(this, "Дождись подключения плеера.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                onlineScope.launch {
+                    val command = JSONObject().put("op", "cobalt.resolve").put("url", item.id).toString()
+                    val response = runCatching {
+                        JSONObject(GlitchikRustBridge.coreCommand(command))
+                    }.getOrNull()
+                    if (response == null || !response.optBoolean("ok")) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            response?.optString("error") ?: "Rust core недоступен в этой сборке",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@launch
+                    }
+                    val data = response.getJSONObject("data")
+                    val track = TrackEntry(
+                        uri = Uri.parse(data.getString("url")),
+                        title = item.title,
+                        artist = "${item.creator} · Cobalt",
+                        album = item.permalinkUrl,
+                        artworkUri = item.artworkUrl?.let(Uri::parse),
+                        sourceId = item.id
+                    )
+                    queueState.value = listOf(track)
+                    controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                    controller.prepare()
+                    controller.play()
+                }
+            }
+            CatalogSource.TUNEIN -> {
+                val controller = controllerState.value
+                if (controller == null) {
+                    Toast.makeText(this, "Дождись подключения плеера.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                onlineScope.launch {
+                    val command = JSONObject().put("op", "tunein.resolve").put("id", item.id).toString()
+                    val response = runCatching {
+                        JSONObject(GlitchikRustBridge.coreCommand(command))
+                    }.getOrNull()
+                    if (response == null || !response.optBoolean("ok")) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            response?.optString("error") ?: "Не удалось получить поток TuneIn.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@launch
+                    }
+                    val data = response.getJSONObject("data")
+                    val track = TrackEntry(
+                        uri = Uri.parse(data.getString("url")),
+                        title = item.title,
+                        artist = item.creator,
+                        album = "TuneIn · ${item.id}",
+                        artworkUri = item.artworkUrl?.let(Uri::parse),
+                        sourceId = item.id
+                    )
+                    queueState.value = listOf(track)
+                    controller.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                    controller.prepare()
+                    controller.play()
+                }
+            }
             CatalogSource.SOUNDCLOUD -> {
                 if (!item.playable) {
                     Toast.makeText(this, "Этот трек недоступен для внешнего воспроизведения.", Toast.LENGTH_LONG).show()
@@ -1132,18 +1610,25 @@ private fun GlitchikApp(
     onlineSearch: OnlineSearchState,
     youtubeApiKey: String,
     soundCloudGatewayUrl: String,
+    cobaltBaseUrl: String,
+    cobaltApiKey: String,
     equalizerUiState: EqualizerUiState,
     visualPreset: VisualPreset,
+    youtubeVisualPreset: VisualPreset,
     accentChoice: AccentChoice,
     surfaceTreatment: SurfaceTreatment,
     miniPlayerPlacement: MiniPlayerPlacement,
     onVisualPresetChange: (VisualPreset) -> Unit,
+    onYoutubeVisualPresetChange: (VisualPreset) -> Unit,
     onAccentChoiceChange: (AccentChoice) -> Unit,
     onSurfaceTreatmentChange: (SurfaceTreatment) -> Unit,
     onMiniPlayerPlacementChange: (MiniPlayerPlacement) -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
-    onSaveOnlineSettings: (String, String) -> Unit,
+    onSaveOnlineSettings: (String, String, String, String) -> Unit,
     onSearchOnline: (String) -> Unit,
+    onLoadSpotifyCollection: (String, String) -> Unit,
+    spotifyConnected: Boolean?,
+    onDisconnectSpotify: () -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
     onOpenProviderLink: (String) -> Unit,
     onPickAudio: () -> Unit,
@@ -1167,7 +1652,8 @@ private fun GlitchikApp(
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // Material You pulls the wallpaper palette; other styles stay fixed.
+        if (visualPreset == VisualPreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpaper = dynamicDarkColorScheme(context)
             base.copy(
                 backgroundTop = wallpaper.surface,
@@ -1185,6 +1671,29 @@ private fun GlitchikApp(
     }
     val colors = remember(baseColors, accentChoice, surfaceTreatment) {
         applyDesignTokens(baseColors, accentChoice, surfaceTreatment)
+    }
+    // The YouTube client keeps its own independent style tokens.
+    val youtubeColors = remember(youtubeVisualPreset, accentChoice, surfaceTreatment) {
+        val ytBase = paletteFor(youtubeVisualPreset)
+        val withWallpaper = if (
+            youtubeVisualPreset == VisualPreset.MATERIAL_YOU &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        ) {
+            val wallpaper = dynamicDarkColorScheme(context)
+            ytBase.copy(
+                backgroundTop = wallpaper.surface,
+                backgroundBottom = wallpaper.surfaceVariant,
+                surface = wallpaper.surfaceVariant.copy(alpha = 0.34f),
+                surfaceStrong = wallpaper.surfaceVariant.copy(alpha = 0.78f),
+                onPrimary = wallpaper.onPrimary,
+                text = wallpaper.onSurface,
+                muted = wallpaper.onSurfaceVariant,
+                border = wallpaper.outlineVariant,
+                coverEnd = wallpaper.tertiaryContainer,
+                nav = wallpaper.surface.copy(alpha = 0.96f)
+            )
+        } else ytBase
+        applyDesignTokens(withWallpaper, accentChoice, surfaceTreatment)
     }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
@@ -1264,7 +1773,11 @@ private fun GlitchikApp(
         }
     }
 
-    GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE) {
+    GlitchikTheme(
+        colors = colors,
+        preset = visualPreset,
+        expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1307,7 +1820,7 @@ private fun GlitchikApp(
                             contentColor = colors.text,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
+                            listOf(AppTab.HOME, AppTab.YOUTUBE, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
                                 NavigationBarItem(
                                     selected = selectedTab == tab ||
                                         (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
@@ -1324,6 +1837,7 @@ private fun GlitchikApp(
                                                 AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
                                                 AppTab.EQUALIZER -> Icons.Filled.GraphicEq
+                                                AppTab.YOUTUBE -> Icons.Filled.PlayCircle
                                             },
                                             contentDescription = tab.title
                                         )
@@ -1406,7 +1920,11 @@ private fun GlitchikApp(
                             onPrevious = { player?.seekToPreviousMediaItem() },
                             onNext = { player?.seekToNextMediaItem() },
                             onToggleShuffle = { player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
-                            onToggleRepeat = { player?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL } },
+                            onToggleRepeat = { player?.let { p -> p.repeatMode = when (p.repeatMode) {
+                                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
+                                else -> Player.REPEAT_MODE_ALL
+                            } } },
                             onPickAudio = onPickAudio,
                             onOpenSourceLink = onOpenProviderLink,
                             onMascotSpeak = onMascotSpeak
@@ -1419,7 +1937,8 @@ private fun GlitchikApp(
                             onSearch = onSearchOnline,
                             onOpenSpotify = launchSpotifyLibrary,
                             onPlayItem = onPlayCatalogItem,
-                            onOpenProviderLink = onOpenProviderLink
+                            onOpenProviderLink = onOpenProviderLink,
+                            onLoadSpotifyCollection = onLoadSpotifyCollection
                         )
                         AppTab.LIBRARY -> LibraryScreen(
                             modifier = Modifier.weight(1f), tracks = library,
@@ -1455,9 +1974,20 @@ private fun GlitchikApp(
                             onMiniPlayerPlacementSelected = onMiniPlayerPlacementChange,
                             youtubeApiKey = youtubeApiKey,
                             soundCloudGatewayUrl = soundCloudGatewayUrl,
+                            cobaltBaseUrl = cobaltBaseUrl,
+                            cobaltApiKey = cobaltApiKey,
+                            spotifyConnected = spotifyConnected,
+                            onDisconnectSpotify = onDisconnectSpotify,
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
-                            onDownloadUrl = onDownloadUrl
+                            onDownloadUrl = onDownloadUrl,
+                            youtubePreset = youtubeVisualPreset,
+                            onYoutubePresetSelected = onYoutubeVisualPresetChange
+                        )
+                        AppTab.YOUTUBE -> YouTubeScreen(
+                            modifier = Modifier.weight(1f),
+                            colors = youtubeColors,
+                            preset = youtubeVisualPreset
                         )
                     }
                     }
@@ -1479,6 +2009,7 @@ private fun GlitchikApp(
 @Composable
 private fun GlitchikTheme(
     colors: GlitchPalette,
+    preset: VisualPreset,
     expressive: Boolean,
     content: @Composable () -> Unit
 ) {
@@ -1505,9 +2036,42 @@ private fun GlitchikTheme(
             content = content
         )
     } else {
+        // Each style has its own shape language (forms differ, not just colors).
+        val styleShapes = when (preset) {
+            VisualPreset.MATERIAL1 -> Shapes(
+                extraSmall = RoundedCornerShape(1.dp),
+                small = RoundedCornerShape(3.dp),
+                medium = RoundedCornerShape(4.dp),
+                large = RoundedCornerShape(6.dp),
+                extraLarge = RoundedCornerShape(10.dp)
+            )
+            VisualPreset.MATERIAL2 -> Shapes(
+                extraSmall = RoundedCornerShape(6.dp),
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(20.dp),
+                extraLarge = RoundedCornerShape(28.dp)
+            )
+            VisualPreset.MATERIAL3 -> Shapes(
+                extraSmall = RoundedCornerShape(4.dp),
+                small = RoundedCornerShape(8.dp),
+                medium = RoundedCornerShape(12.dp),
+                large = RoundedCornerShape(16.dp),
+                extraLarge = RoundedCornerShape(28.dp)
+            )
+            VisualPreset.MATERIAL_YOU -> Shapes(
+                extraSmall = RoundedCornerShape(10.dp),
+                small = RoundedCornerShape(14.dp),
+                medium = RoundedCornerShape(18.dp),
+                large = RoundedCornerShape(24.dp),
+                extraLarge = RoundedCornerShape(30.dp)
+            )
+            VisualPreset.MATERIAL3_EXPRESSIVE,
+            VisualPreset.LIQUID_GLASS -> Shapes()
+        }
         MaterialTheme(
             colorScheme = scheme,
-            shapes = Shapes(),
+            shapes = styleShapes,
             content = content
         )
     }
@@ -2190,25 +2754,57 @@ private fun PlayerScreen(
         label = "play-button-spring"
     )
 
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            colors = colors,
-            preset = preset,
-            shape = if (isExpressive) RoundedCornerShape(38.dp, 28.dp, 38.dp, 28.dp) else RoundedCornerShape(34.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(if (isExpressive) 17.dp else 20.dp)
+    Box(modifier = modifier.fillMaxWidth()) {
+        // Immersive backdrop: album art (or palette gradient) under a dark
+        // scrim — content floats above it, like modern players.
+        if (artworkUri != null) {
+            AsyncImage(
+                model = artworkUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        } else {
+            Box(
+                modifier = Modifier.matchParentSize().background(
+                    Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))
+                )
+            )
+        }
+        Box(
+            modifier = Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.Black.copy(alpha = 0.55f),
+                        Color.Black.copy(alpha = 0.30f),
+                        Color.Black.copy(alpha = 0.82f)
+                    )
+                )
+            )
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            Text(
+                "СЕЙЧАС ИГРАЕТ",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.2.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)
+            )
+                val artworkSize = (LocalConfiguration.current.screenWidthDp.dp - 64.dp)
+                    .coerceAtMost(340.dp)
+                    .coerceAtLeast(210.dp)
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height((LocalConfiguration.current.screenHeightDp.dp * 0.30f).coerceIn(185.dp, 278.dp))
-                        .clip(if (isExpressive) RoundedCornerShape(32.dp, 22.dp, 32.dp, 22.dp) else RoundedCornerShape(27.dp))
+                        .size(artworkSize)
+                        .clip(RoundedCornerShape(28.dp))
                         .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -2221,38 +2817,46 @@ private fun PlayerScreen(
                         )
                     }
                     if (artworkUri == null) {
-                        BlobbyMascot(size = if (isExpressive) 78.dp else 70.dp, onTap = onMascotSpeak)
+                        BlobbyMascot(size = if (isExpressive) 84.dp else 74.dp, onTap = onMascotSpeak)
                     }
-                    Surface(
-                        modifier = Modifier.align(if (isExpressive) Alignment.TopStart else Alignment.TopEnd).padding(13.dp),
-                        shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-                    ) {
-                        Text("NOW PLAYING", color = Color.White.copy(alpha = 0.86f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+                    if (isPlaying && hasTrack) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                        ) {
+                            Icon(
+                                Icons.Filled.GraphicEq,
+                                contentDescription = "Играет",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp).padding(4.dp)
+                            )
+                        }
                     }
-                    Text(
-                        "GLITCHIK",
-                        modifier = Modifier.align(Alignment.BottomStart).padding(17.dp),
-                        color = Color.White.copy(alpha = 0.70f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.4.sp
-                    )
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(22.dp))
                 Text(
                     title,
-                    color = colors.text,
-                    fontSize = if (isExpressive) 23.sp else 21.sp,
+                    color = Color.White,
+                    fontSize = if (isExpressive) 25.sp else 23.sp,
                     fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(5.dp))
-                Text(artist, color = colors.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    artist,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(18.dp))
 
                 Slider(
@@ -2263,13 +2867,29 @@ private fun PlayerScreen(
                     },
                     onValueChangeFinished = onScrubEnd,
                     valueRange = 0f..durationMs.coerceAtLeast(1f),
-                    enabled = hasTrack && player != null && durationMs > 0f
+                    enabled = hasTrack && player != null && durationMs > 0f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = Color.White,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                        disabledThumbColor = Color.White.copy(alpha = 0.55f),
+                        disabledActiveTrackColor = Color.White.copy(alpha = 0.55f),
+                        disabledInactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                    )
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(if (isScrubbing) scrubPosition else positionMs), color = colors.muted, fontSize = 11.sp)
-                    Text(formatTime(durationMs), color = colors.muted, fontSize = 11.sp)
+                    Text(
+                        formatTime(if (isScrubbing) scrubPosition else positionMs),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        "-" + formatTime((durationMs - (if (isScrubbing) scrubPosition else positionMs)).coerceAtLeast(0f)),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2277,16 +2897,27 @@ private fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onToggleShuffle, enabled = hasTrack) {
-                        Icon(Icons.Filled.Shuffle, contentDescription = "Перемешать", tint = if (isShuffle) colors.primary else colors.muted)
+                        Icon(
+                            Icons.Filled.Shuffle,
+                            contentDescription = "Перемешать",
+                            tint = if (isShuffle) colors.primary else Color.White.copy(alpha = 0.68f),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                     IconButton(onClick = onPrevious, enabled = hasTrack) {
-                        Icon(Icons.Filled.SkipPrevious, contentDescription = "Предыдущий трек", tint = colors.text, modifier = Modifier.size(31.dp))
+                        Icon(
+                            Icons.Filled.SkipPrevious,
+                            contentDescription = "Предыдущий трек",
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp)
+                        )
                     }
                     Surface(
                         shape = if (isExpressive) RoundedCornerShape(24.dp, 35.dp, 24.dp, 35.dp) else CircleShape,
                         color = colors.primary,
+                        shadowElevation = 10.dp,
                         modifier = Modifier
-                            .size(if (isExpressive) 76.dp else 70.dp)
+                            .size(if (isExpressive) 80.dp else 74.dp)
                             .graphicsLayer { scaleX = playScale; scaleY = playScale }
                             .clickable(enabled = hasTrack, onClick = onTogglePlay)
                     ) {
@@ -2295,98 +2926,113 @@ private fun PlayerScreen(
                                 if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 contentDescription = if (isPlaying) "Пауза" else "Воспроизвести",
                                 tint = colors.onPrimary,
-                                modifier = Modifier.size(39.dp)
+                                modifier = Modifier.size(42.dp)
                             )
                         }
                     }
                     IconButton(onClick = onNext, enabled = hasTrack) {
-                        Icon(Icons.Filled.SkipNext, contentDescription = "Следующий трек", tint = colors.text, modifier = Modifier.size(31.dp))
+                        Icon(
+                            Icons.Filled.SkipNext,
+                            contentDescription = "Следующий трек",
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp)
+                        )
                     }
                     IconButton(onClick = onToggleRepeat, enabled = hasTrack) {
-                        Icon(Icons.Filled.Repeat, contentDescription = "Повторять очередь", tint = if (repeatMode == Player.REPEAT_MODE_ALL) colors.primary else colors.muted)
+                        when (repeatMode) {
+                            Player.REPEAT_MODE_ONE -> Icon(
+                                Icons.Filled.RepeatOne,
+                                contentDescription = "Повторять один трек",
+                                tint = colors.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Player.REPEAT_MODE_ALL -> Icon(
+                                Icons.Filled.Repeat,
+                                contentDescription = "Повторять очередь",
+                                tint = colors.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            else -> Icon(
+                                Icons.Filled.Repeat,
+                                contentDescription = "Повтор выключен",
+                                tint = Color.White.copy(alpha = 0.68f),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     when {
-                        !hasTrack -> "Выбери трек"
-                        isPlaying -> "Нажми, чтобы поставить на паузу"
-                        else -> "Нажми, чтобы продолжить"
+                        !hasTrack -> "Выбери трек в медиатеке или поиске"
+                        isSoundCloudTrack -> "SoundCloud · поток через Media3"
+                        else -> "Media3 · локальная очередь"
                     },
-                    color = colors.muted,
+                    color = Color.White.copy(alpha = 0.62f),
                     fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 3.dp)
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onPickAudio,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                    shape = if (isExpressive) RoundedCornerShape(18.dp, 26.dp, 18.dp, 26.dp) else RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Добавить аудиофайлы", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                soundCloudPermalink?.let { permalink ->
+                    Spacer(Modifier.height(9.dp))
+                    OutlinedButton(
+                        onClick = { onOpenSourceLink(permalink) },
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Filled.GraphicEq, contentDescription = "SoundCloud", tint = Color(0xFFFF6A22), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("SoundCloud · открыть оригинал трека", fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                GlitchPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colors,
+                    preset = preset,
+                    shape = if (isExpressive) RoundedCornerShape(26.dp, 34.dp, 26.dp, 34.dp) else RoundedCornerShape(24.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(if (isExpressive) 14.dp else 16.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Далее в очереди", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("${queue.size} композиций в текущем списке", color = colors.muted, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = onPickAudio) { Text("Добавить") }
+                    }
+                    val upcoming = queue.indices.filter { it > currentIndex }.take(4)
+                    if (upcoming.isEmpty()) {
+                        Text(
+                            if (queue.isEmpty()) "Очередь пока пуста." else "Это последний трек в очереди. Добавь музыку, чтобы продолжить.",
+                            color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        upcoming.forEach { index ->
+                            TrackRow(
+                                track = queue[index], index = index, selected = false,
+                                colors = colors, onClick = { onQueueItemSelected(index) }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
             }
         }
-
-        Spacer(Modifier.height(15.dp))
-        Button(
-            onClick = onPickAudio,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceStrong, contentColor = colors.text),
-            border = BorderStroke(1.dp, colors.border),
-            shape = if (isExpressive) RoundedCornerShape(22.dp, 30.dp, 22.dp, 30.dp) else RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth().height(58.dp)
-        ) {
-            Icon(Icons.Filled.FolderOpen, contentDescription = null)
-            Spacer(Modifier.width(10.dp))
-            Text("Добавить аудиофайлы", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Spacer(Modifier.height(13.dp))
-        Text(
-            when {
-                isSoundCloudTrack -> "SoundCloud · онлайн-поток через Media3"
-                hasTrack -> "Локальная очередь · Media3"
-                else -> "Выбери композицию в медиатеке"
-            },
-            color = colors.muted,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center
-        )
-        soundCloudPermalink?.let { permalink ->
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onOpenSourceLink(permalink) }
-                    .padding(vertical = 9.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.GraphicEq, contentDescription = "SoundCloud", tint = Color(0xFFFF6A22))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "SoundCloud · оригинал трека и автор",
-                    color = colors.text,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.weight(1f))
-                Text("Открыть", color = colors.primary, fontSize = 10.sp)
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Далее в очереди", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("${queue.size} композиций в текущем списке", color = colors.muted, fontSize = 11.sp)
-            }
-            TextButton(onClick = onPickAudio) { Text("Добавить") }
-        }
-        val upcoming = queue.indices.filter { it > currentIndex }.take(4)
-        if (upcoming.isEmpty()) {
-            Text(
-                if (queue.isEmpty()) "Очередь пока пуста." else "Это последний трек в очереди. Добавь музыку, чтобы продолжить.",
-                color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)
-            )
-        } else {
-            upcoming.forEach { index ->
-                TrackRow(
-                    track = queue[index], index = index, selected = false,
-                    colors = colors, onClick = { onQueueItemSelected(index) }
-                )
-            }
-        }
-        Spacer(Modifier.height(18.dp))
     }
-}
 
 @Composable
 private fun MiniPlayerBar(
@@ -2542,11 +3188,12 @@ private fun SearchScreen(
     onSearch: (String) -> Unit,
     onOpenSpotify: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
-    onOpenProviderLink: (String) -> Unit
+    onOpenProviderLink: (String) -> Unit,
+    onLoadSpotifyCollection: (String, String) -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Поиск", color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Один запрос · три каталога · результаты внутри Глитчика", color = colors.muted, fontSize = 12.sp)
+        Text("Один запрос · все каталоги · результаты внутри Глитчика", color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query,
@@ -2583,6 +3230,32 @@ private fun SearchScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(15.dp)
         ) { Text("Подключить или проверить Spotify") }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.saved_tracks", "Spotify · Моя медиатека") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Медиатека", fontSize = 11.sp) }
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.playlists", "Spotify · Плейлисты") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Плейлисты", fontSize = 11.sp) }
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.top_tracks", "Spotify · Мой топ") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Топ", fontSize = 11.sp) }
+            OutlinedButton(
+                onClick = { onLoadSpotifyCollection("spotify.recently_played", "Spotify · Недавние") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Недавние", fontSize = 11.sp) }
+        }
 
         if (state.loading) {
             Text("Отправляю запросы к API…", color = colors.primary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
@@ -2599,6 +3272,12 @@ private fun SearchScreen(
         state.soundCloudMessage?.let {
             ProviderStatusLine("SoundCloud", it, colors)
         }
+        state.cobaltMessage?.let {
+            ProviderStatusLine("Cobalt", it, colors)
+        }
+        state.tuneinMessage?.let {
+            ProviderStatusLine("TuneIn", it, colors)
+        }
 
         if (state.items.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -2613,7 +3292,8 @@ private fun SearchScreen(
                 )
             }
         } else if (state.query.isNotBlank() && !state.loading && state.spotifyMessage == null &&
-            state.youtubeMessage == null && state.soundCloudMessage == null
+            state.youtubeMessage == null && state.soundCloudMessage == null &&
+            state.cobaltMessage == null && state.tuneinMessage == null
         ) {
             Text("Источники не вернули результатов.", color = colors.muted, fontSize = 12.sp)
         }
@@ -2721,6 +3401,8 @@ private fun CatalogResultCard(
                         when (item.source) {
                             CatalogSource.SPOTIFY -> "Локальный файл"
                             CatalogSource.YOUTUBE -> "Смотреть"
+                            CatalogSource.COBALT -> "Играть"
+                            CatalogSource.TUNEIN -> "Слушать"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
                         },
                         fontSize = 11.sp
@@ -2920,6 +3602,33 @@ private fun QueueScreen(
 }
 
 @Composable
+private fun SourceStatusRow(label: String, configured: Boolean, colors: GlitchPalette) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(if (configured) colors.primary else colors.muted, CircleShape)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            label,
+            color = colors.text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            if (configured) "подключено" else "не настроено",
+            color = if (configured) colors.primary else colors.muted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
 private fun SettingsScreen(
     modifier: Modifier,
     colors: GlitchPalette,
@@ -2933,12 +3642,20 @@ private fun SettingsScreen(
     onMiniPlayerPlacementSelected: (MiniPlayerPlacement) -> Unit,
     youtubeApiKey: String,
     soundCloudGatewayUrl: String,
-    onSaveOnlineSettings: (String, String) -> Unit,
+    cobaltBaseUrl: String,
+    cobaltApiKey: String,
+    spotifyConnected: Boolean?,
+    onDisconnectSpotify: () -> Unit,
+    onSaveOnlineSettings: (String, String, String, String) -> Unit,
     onOpenSpotify: () -> Unit,
-    onDownloadUrl: (String, Boolean) -> Unit
+    onDownloadUrl: (String, Boolean) -> Unit,
+    youtubePreset: VisualPreset,
+    onYoutubePresetSelected: (VisualPreset) -> Unit
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
+    var cobaltBaseUrlInput by remember(cobaltBaseUrl) { mutableStateOf(cobaltBaseUrl) }
+    var cobaltApiKeyInput by remember(cobaltApiKey) { mutableStateOf(cobaltApiKey) }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -2955,26 +3672,59 @@ private fun SettingsScreen(
             shape = RoundedCornerShape(22.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(15.dp)
         ) {
-            Text("Подключение Spotify", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Вход через официальный экран Spotify. После подключения Глитчик сможет получать профиль и данные медиатеки в пределах выданных разрешений.",
-                color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(11.dp))
-            Button(
-                onClick = onOpenSpotify,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary
+            Text("Аккаунт Spotify", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(7.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .background(
+                            when (spotifyConnected) {
+                                true -> colors.primary
+                                false -> colors.muted
+                                null -> colors.border
+                            },
+                            CircleShape
+                        )
                 )
-            ) {
-                Text("Настроить подключение")
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    when (spotifyConnected) {
+                        true -> "Подключён — поиск, медиатека, плейлисты и превью"
+                        false -> "Не подключён"
+                        null -> "Проверяю статус…"
+                    },
+                    color = if (spotifyConnected == true) colors.text else colors.muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(11.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onOpenSpotify,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary
+                    )
+                ) {
+                    Text(if (spotifyConnected == true) "Открыть" else "Подключить", fontSize = 13.sp)
+                }
+                if (spotifyConnected == true) {
+                    OutlinedButton(
+                        onClick = onDisconnectSpotify,
+                        modifier = Modifier.weight(1f),
+                        border = BorderStroke(1.dp, colors.border),
+                        shape = RoundedCornerShape(if (selectedPreset == VisualPreset.MATERIAL3_EXPRESSIVE) 18.dp else 14.dp)
+                    ) {
+                        Text("Отключить", fontSize = 13.sp, color = colors.text)
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
-                "Это не включает воспроизведение защищённых Spotify-потоков внутри Глитчика.",
+                "Вход через официальный экран Spotify (PKCE, без секрета в APK). Доступно без Premium: поиск, медиатека, плейлисты, топ и официальные 30-секундные превью. Полные потоки API не предоставляет — их играет локальный файл или официальное приложение.",
                 color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
             )
         }
@@ -2993,6 +3743,11 @@ private fun SettingsScreen(
                 "API-ответы отображаются в нативном поиске Глитчика. Секреты сторонних сервисов не хранятся в APK.",
                 color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
             )
+            Spacer(Modifier.height(8.dp))
+            SourceStatusRow(label = "YouTube Data API", configured = youtubeApiKey.isNotBlank(), colors = colors)
+            SourceStatusRow(label = "SoundCloud gateway", configured = soundCloudGatewayUrl.isNotBlank(), colors = colors)
+            SourceStatusRow(label = "Cobalt instance", configured = cobaltBaseUrl.isNotBlank(), colors = colors)
+            Spacer(Modifier.height(6.dp))
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = youtubeKeyInput,
@@ -3028,11 +3783,51 @@ private fun SettingsScreen(
                     unfocusedLabelColor = colors.muted
                 )
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = cobaltBaseUrlInput,
+                onValueChange = { cobaltBaseUrlInput = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Cobalt instance URL") },
+                placeholder = { Text("https://cobalt.example.com") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.primary,
+                    unfocusedLabelColor = colors.muted
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = cobaltApiKeyInput,
+                onValueChange = { cobaltApiKeyInput = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Cobalt API key (опционально)") },
+                placeholder = { Text("только для HTTPS-инстанса") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.primary,
+                    unfocusedLabelColor = colors.muted
+                )
+            )
             Spacer(Modifier.height(10.dp))
             Button(
-                onClick = { onSaveOnlineSettings(youtubeKeyInput, soundCloudGatewayInput) },
+                onClick = { onSaveOnlineSettings(youtubeKeyInput, soundCloudGatewayInput, cobaltBaseUrlInput, cobaltApiKeyInput) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Сохранить источники") }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Cobalt — пользовательская инстанция cobalt.tools: Глитчик ничего не извлекает сам — ссылка уходит твоей инстанции, и играется выданый ею поток. Без инстанции cobalt в поиске отключён.",
+                color = colors.muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
             Spacer(Modifier.height(5.dp))
             Text(
                 "YouTube Data API v3 ищет видео категории «Музыка» и возвращает метаданные/ID, но не аудиофайлы. Отдельного публичного YouTube Music API для стороннего Android-плеера нет; просмотр остаётся в официальном YouTube player. Для SoundCloud нужен API-доступ (создание нового приложения сейчас может требовать Artist Pro) и отдельный HTTPS gateway: Client Secret хранится только на сервере, никогда не в APK.",
@@ -3054,6 +3849,22 @@ private fun SettingsScreen(
         Spacer(Modifier.height(11.dp))
         VisualPreset.entries.forEach { preset ->
             PresetCard(preset = preset, selected = selectedPreset == preset, onClick = { onPresetSelected(preset) })
+            Spacer(Modifier.height(10.dp))
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Text("Стиль YouTube-клиента", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Оформление видео-раздела выбирается отдельно от музыкального плеера.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp
+        )
+        Spacer(Modifier.height(9.dp))
+        VisualPreset.entries.forEach { preset ->
+            PresetCard(
+                preset = preset,
+                selected = youtubePreset == preset,
+                onClick = { onYoutubePresetSelected(preset) }
+            )
             Spacer(Modifier.height(10.dp))
         }
 
@@ -3176,7 +3987,20 @@ private fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
         InfoTile("Сервисы", "Подключения будут добавляться отдельными адаптерами с проверкой разрешённых функций", Icons.Filled.FolderOpen, colors)
-        InfoTile("YouTube", "Поиск и просмотр открываются в официальном приложении или браузере; фон и скачивание не обходятся", Icons.Filled.PlayCircle, colors)
+        InfoTile(
+            "YouTube",
+            "Встроенный клиент: поиск, Shorts, подписки, комментарии и официальный embed-плеер с PiP; " +
+                "SponsorBlock пропускает сегменты сообщества, ничего не скачивая",
+            Icons.Filled.PlayCircle,
+            colors
+        )
+        InfoTile(
+            "Rust-ядро",
+            if (GlitchikRustBridge.isAvailable) "Версия нативного ядра: ${GlitchikRustBridge.version()}"
+            else "Ядро не загружено в этой сборке — функции хранения и синхронизации вернутся с нативным ядром",
+            Icons.Filled.Code,
+            colors
+        )
         Spacer(Modifier.height(12.dp))
         Text(
             "Оформление сохраняется на устройстве. Названия и логотипы сторонних сервисов не копируются; будущие подключения будут обозначаться как независимые интеграции. Скачивание сервисных потоков и обход ограничений не выполняются.",

@@ -24,6 +24,15 @@
             </intent-filter>
         </activity>
 
+        <!-- YouTube client: official embed player page with PiP + MediaSession -->
+        <activity
+            android:name=".youtube.YouTubePlayerActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <service
             android:name=".player.PlaybackService"
             android:exported="true"

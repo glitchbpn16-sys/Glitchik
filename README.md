@@ -2,6 +2,28 @@
 
 Native Android music player, package `com.glitchik.app`.
 
+[![Rust core](https://github.com/glitchbpn16-sys/Glitchik/actions/workflows/rust.yml/badge.svg)](https://github.com/glitchbpn16-sys/Glitchik/actions/workflows/rust.yml)
+[![Android APK](https://github.com/glitchbpn16-sys/Glitchik/actions/workflows/android.yml/badge.svg)](https://github.com/glitchbpn16-sys/Glitchik/actions/workflows/android.yml)
+[![Release](https://img.shields.io/github/v/release/glitchbpn16-sys/Glitchik?label=release&color=brightgreen)](https://github.com/glitchbpn16-sys/Glitchik/releases/latest)
+
+## ⬇️ Скачать APK
+
+# 👉 [**Glitchik.apk** — скачать напрямую](https://github.com/glitchbpn16-sys/Glitchik/releases/latest/download/Glitchik.apk)
+
+Один клик — файл скачивается сразу, без поиска по страницам:
+
+- **Прямая ссылка:** [`releases/latest/download/Glitchik.apk`](https://github.com/glitchbpn16-sys/Glitchik/releases/latest/download/Glitchik.apk)
+- **Через страницу релизов:** [Releases](https://github.com/glitchbpn16-sys/Glitchik/releases/latest) → свежий релиз → вложение **Glitchik.apk**
+- Android 8+, debug-сборка, подпись ключом CI: при установке разреши «неизвестные источники» для этого файла.
+- Сборка автоматическая: каждый тег `v*` → CI собирает APK (включая Rust-ядро) и публикует релиз с этим же именем файла — ссылка выше всегда ведёт на свежую версию.
+
+## Возможности (кратко)
+
+- **Rust-ядро** (`rust/`): очередь, история, кэш, загрузки, темы, фильтры SponsorBlock, провайдеры — компилируется и тестируется в CI (более 170 тестов), FFI JNI для Android.
+- **Онлайн-источники:** SoundCloud через свой HTTPS-шлюз; **cobalt** — своя инстанция резолвит ссылку в прямой поток; **TuneIn** — свободное интернет-радио без ключей; **Spotify** — поиск, медиатека и официальные 30-секундные превью без Premium; YouTube — поиск и официальный клиент/embed.
+- **Design Studio:** два визуальных основания (Liquid Glass / Material 3 Expressive), акценты, материалы поверхностей, переставляемый мини-плеер, маскот Блобби с озвучкой.
+- Локальная медиатека, плейлисты, история, системный эквалайзер, фоновое воспроизведение, загрузка прямых HTTPS-ссылок.
+
 ## Что в этой версии реализовано
 
 - Kotlin, Jetpack Compose, Material 3, AndroidX Media3 ExoPlayer и Coil 3.4.0 (Apache-2.0) для отображения встроенных обложек аудиофайлов.

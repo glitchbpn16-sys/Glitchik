@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
+  #player { position:absolute; top:0; left:0; width:100%; height:100%; }
+  #sb-bar { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(255,255,255,.18); z-index:5; }
+  .sb-mark { position:absolute; top:0; bottom:0; background:#ff5f3f; opacity:.85; }
+  #sb-note { position:absolute; top:8px; left:8px; color:#fff; background:rgba(0,0,0,.6);
+             font:12px sans-serif; padding:4px 8px; border-radius:6px; display:none; z-index:6; }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<div id="sb-bar"></div>
+<div id="sb-note"></div>
+<script>
+// Official YouTube IFrame Player API page. The player is YouTube's own
+// embed player — no stream extraction happens here. Glitchik only drives
+// it (play/pause/seek/rate) and applies SponsorBlock segment skips through
+// the player's public seekTo() API.
+var player = null;
+var videoId = "";
+var segments = [];
+var sbCategories = [];
+var sbAutoSkip = true;
+var sbTimeline = true;
+var progressTimer = null;
+
+function bridge() {
+  if (window.AndroidBridge) return window.AndroidBridge;
+  return null;
+}
+
+function setSegments(json) {
+  try {
+    var data = typeof json === "string" ? JSON.parse(json) : json;
+    segments = (data && data.segments) ? data.segments : (data || []);
+    drawTimeline();
+    note("SponsorBlock: " + segments.length + " сегмент(ов)");
+  } catch (e) { note("SponsorBlock parse error: " + e); }
+}
+
+function setSponsorOptions(opts) {
+  try {
+    var o = typeof opts === "string" ? JSON.parse(opts) : opts;
+    sbCategories = o.categories || [];
+    sbAutoSkip = o.autoSkip !== false;
+    sbTimeline = o.timeline !== false;
+    drawTimeline();
+  } catch (e) {}
+}
+
+function note(text) {
+  var el = document.getElementById("sb-note");
+  if (!el) return;
+  el.textContent = text;
+  el.style.display = "block";
+  setTimeout(function(){ el.style.display = "none"; }, 3500);
+}
+
+function drawTimeline() {
+  var bar = document.getElementById("sb-bar");
+  if (!bar) return;
+  bar.innerHTML = "";
+  if (!sbTimeline || !player || !segments.length) return;
+  var dur = 0;
+  try { dur = player.getDuration() || 0; } catch (e) {}
+  if (!dur) return;
+  segments.forEach(function(s) {
+    var left = Math.max(0, (s.startSec / dur) * 100);
+    var width = Math.max(0.6, ((s.endSec - s.startSec) / dur) * 100);
+    var mark = document.createElement("div");
+    mark.className = "sb-mark";
+    mark.style.left = left + "%";
+    mark.style.width = width + "%";
+    bar.appendChild(mark);
+  });
+}
+
+function maybeSkip(position) {
+  if (!sbAutoSkip || !segments.length) return;
+  for (var i = 0; i < segments.length; i++) {
+    var s = segments[i];
+    if (sbCategories.length && sbCategories.indexOf(s.category) === -1) continue;
+    if (position >= s.startSec && position < s.endSec - 0.25) {
+      try {
+        player.seekTo(s.endSec, true);
+        note("Пропущен сегмент: " + s.category);
+      } catch (e) {}
+      return;
+    }
+  }
+}
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("player", {
+    videoId: videoId || "",
+    playerVars: {
+      autoplay: 1,
+      playsinline: 1,
+      rel: 0,
+      modestbranding: 1,
+      iv_load_policy: 3,
+      cc_load_policy: 0
+    },
+    events: {
+      onReady: onPlayerReady,
+      onStateChange: onPlayerState,
+      onError: onPlayerError
+    }
+  });
+}
+
+function onPlayerReady() {
+  var b = bridge();
+  if (b) b.onPlayerEvent("ready", "");
+  if (progressTimer) clearInterval(progressTimer);
+  progressTimer = setInterval(tick, 250);
+  drawTimeline();
+}
+
+function onPlayerState(e) {
+  var b = bridge();
+  if (b) b.onPlayerEvent("state", String(e.data));
+  if (e.data === YT.PlayerState.PLAYING) drawTimeline();
+}
+
+function onPlayerError(e) {
+  var b = bridge();
+  if (b) b.onPlayerEvent("error", String(e.data));
+  note("Ошибка плеера YouTube: " + e.data);
+}
+
+function tick() {
+  if (!player || typeof player.getCurrentTime !== "function") return;
+  var pos = 0, dur = 0, state = -1;
+  try {
+    pos = player.getCurrentTime() || 0;
+    dur = player.getDuration() || 0;
+    state = player.getPlayerState();
+  } catch (e) { return; }
+  maybeSkip(pos);
+  var b = bridge();
+  if (b) b.onProgress(pos, dur, state);
+}
+
+// ---- Controls called from Android ----
+
+function loadVideo(id, startSeconds) {
+  videoId = id;
+  segments = [];
+  drawTimeline();
+  if (player && player.loadVideoById) {
+    player.loadVideoById({ videoId: id, startSeconds: startSeconds || 0 });
+  }
+}
+
+function play()  { if (player && player.playVideo)  player.playVideo(); }
+function pause() { if (player && player.pauseVideo) player.pauseVideo(); }
+function seek(sec){ if (player && player.seekTo) player.seekTo(sec, true); }
+function setRate(rate) {
+  if (player && player.setPlaybackRate) {
+    try { player.setPlaybackRate(rate); } catch (e) {}
+  }
+}
+function setCaptions(show) {
+  if (!player) return;
+  try {
+    if (show) {
+      if (player.loadModule) player.loadModule("captions");
+      if (player.setOption) player.setOption("captions", "reload", true);
+    } else if (player.unloadModule) {
+      player.unloadModule("captions");
+    }
+  } catch (e) {}
+}
+function setQuality(quality) {
+  // YouTube negotiates quality for embeds; the request is best-effort.
+  if (player && player.setPlaybackQuality) {
+    try { player.setPlaybackQuality(quality); } catch (e) {}
+  }
+}
+function getState() {
+  try { return player ? player.getPlayerState() : -1; } catch (e) { return -1; }
+}
+function getDurationSec() {
+  try { return player ? (player.getDuration() || 0) : 0; } catch (e) { return 0; }
+}
+
+// Bootstrap: videoId comes from the query string built by Android.
+(function(){
+  var m = /[?&]vid=([^&]+)/.exec(location.search);
+  videoId = m ? decodeURIComponent(m[1]) : "";
+})();
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
