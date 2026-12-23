@@ -57,7 +57,18 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/AndroidManifest.xml
       - name: Unit tests
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+        run: |
+          set +e
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle-test.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ "$code" -ne 0 ]; then
+            # Surface compiler/test errors as annotations (visible without raw logs).
+            grep -E "^e: |error:|FAILED|AssertionError|expected:" "$RUNNER_TEMP/gradle-test.log" | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line:0:300}"
+            done
+            exit "$code"
+          fi
       - name: Lint (report; not yet blocking)
         continue-on-error: true
         run: ./gradlew --no-daemon --stacktrace :app:lintDebug
