@@ -19,7 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.currentCoroutineContext
 import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -107,7 +107,7 @@ class SpotifyOAuthClient(context: Context) {
             // accept() is blocking and ignores coroutine cancellation by itself.
             // Closing the socket from the cancellation handler is what actually
             // interrupts it and frees the port when the user leaves the login flow.
-            coroutineContext[Job]?.invokeOnCancellation { runCatching { server.close() } }
+            currentCoroutineContext()[kotlinx.coroutines.Job]?.invokeOnCancellation { runCatching { server.close() } }
 
             val authorizationUri = buildAuthorizationUri(challenge, state)
             withContext(Dispatchers.Main) {
@@ -134,7 +134,7 @@ class SpotifyOAuthClient(context: Context) {
                     "Попробуй войти ещё раз."
             )
         } catch (error: SocketException) {
-            if (!coroutineContext.isActive) throw CancellationException("Spotify login cancelled")
+            if (!currentCoroutineContext().isActive) throw CancellationException("Spotify login cancelled")
             throw IllegalStateException("Локальный сервер возврата Spotify недоступен на этом устройстве.", error)
         } finally {
             runCatching { server.close() }
