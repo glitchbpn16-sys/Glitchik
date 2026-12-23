@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.invokeOnCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -107,7 +106,9 @@ class SpotifyOAuthClient(context: Context) {
             // accept() is blocking and ignores coroutine cancellation by itself.
             // Closing the socket from the cancellation handler is what actually
             // interrupts it and frees the port when the user leaves the login flow.
-            currentCoroutineContext()[kotlinx.coroutines.Job]?.invokeOnCancellation { runCatching { server.close() } }
+            currentCoroutineContext()[kotlinx.coroutines.Job]?.invokeOnCompletion { cause ->
+                if (cause is CancellationException) runCatching { server.close() }
+            }
 
             val authorizationUri = buildAuthorizationUri(challenge, state)
             withContext(Dispatchers.Main) {
