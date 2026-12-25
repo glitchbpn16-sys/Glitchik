@@ -79,9 +79,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
@@ -2450,26 +2448,17 @@ private fun GlitchikTheme(
         onSurface = colors.text,
         onSurfaceVariant = colors.muted
     )
-    if (expressive) {
-        MaterialExpressiveTheme(
-            colorScheme = scheme,
-            motionScheme = MotionScheme.expressive(),
-            shapes = Shapes(
-                extraSmall = RoundedCornerShape(8.dp),
-                small = RoundedCornerShape(14.dp),
-                medium = RoundedCornerShape(20.dp),
-                large = RoundedCornerShape(28.dp),
-                extraLarge = RoundedCornerShape(36.dp)
-            ),
-            content = content
-        )
-    } else {
-        MaterialTheme(
-            colorScheme = scheme,
-            shapes = Shapes(),
-            content = content
-        )
-    }
+    MaterialTheme(
+        colorScheme = scheme,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(28.dp),
+            extraLarge = RoundedCornerShape(36.dp)
+        ),
+        content = content
+    )
 }
 
 @Composable
@@ -3695,11 +3684,7 @@ private fun PlayerScreen(
         ?.mediaMetadata?.albumTitle?.toString()
         ?.takeIf { it.startsWith("https://soundcloud.com/") }
     val isExpressive = preset == VisualPreset.MATERIAL3_EXPRESSIVE
-    val playMotion = if (isExpressive) {
-        MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    } else {
-        spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
-    }
+    val playMotion = spring<Float>(dampingRatio = 0.78f, stiffness = 520f)
     val playScale by animateFloatAsState(
         targetValue = if (isPlaying) 1.04f else 1f,
         animationSpec = playMotion,
@@ -5537,7 +5522,7 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
     }
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.985f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+        animationSpec = spring<Float>(dampingRatio = 0.82f, stiffness = 640f),
         label = "preset-card-motion"
     )
     Surface(

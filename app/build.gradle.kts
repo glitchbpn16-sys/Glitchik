@@ -11,7 +11,8 @@ val releaseKeystorePath = System.getenv("GLITCHIK_KEYSTORE_PATH")
 
 android {
     namespace = "com.glitchik.app"
-    compileSdk = 37
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.glitchik.app"
@@ -62,24 +63,24 @@ tasks.withType<org.gradle.api.tasks.testing.Test> {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    // Explicit beta is required for the public Material 3 Expressive theme and motion APIs.
-    implementation("androidx.compose.material3:material3:1.5.0-beta02")
+    // Pinned stable 1.3.1: last Material3 line with minSdk 21 (Android 5.0).
+    implementation("androidx.compose.material3:material3:1.3.1")
     implementation("androidx.compose.material:material-icons-extended")
 
-    implementation("io.coil-kt.coil3:coil-compose:3.4.0") // Apache-2.0: local/embedded album artwork loading
+    implementation("io.coil-kt.coil3:coil-compose:3.0.4") // Apache-2.0: local/embedded album artwork loading
 
-    implementation("androidx.media3:media3-exoplayer:1.11.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
-    implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
     implementation("com.google.guava:guava:33.4.8-android")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     // Pure-Kotlin extractor module (Audius/SoundCloud parsing/direct media).
     implementation(project(":extractors"))

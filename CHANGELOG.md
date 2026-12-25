@@ -2,6 +2,7 @@
 - Home and player redesigned after the Aura / Liquid Wave web concepts: time-of-day greeting, hero №1 card with cover-adaptive tint, quick-start actions, weekly chart, Audius carousels, Playlists of the Week, offline studio card, Fresh Underground grid and All-Time Hits (Audius `time=allTime`).
 - New player styles `Aura` and `Liquid Wave` (Liquid Wave is the new default; its screen is tinted by the current artwork's dominant color and uses the waveform progress).
 - Chart/hero/playlist taps now play with a real queue, so next/previous walk the list.
+- Android 5.0 (API 21) support restored: libraries downgraded to the last API-21 lines (Compose 1.7.5, Material3 1.3.1, Media3 1.4.1, Coil 3.0.4, coroutines 1.8.1), minSdk back to 21 — installs on ASUS ZE500KL again.
 - CI helper scripts for diagnostics live in `scripts/` (fetch-sdk-package, diag-tail, ci-failures, run-gradle).
 
 ## 0.21.0
