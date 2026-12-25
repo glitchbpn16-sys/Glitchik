@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - arena/**
       - build/glitchik-0.7.0
       - 'feature/**'
       - 'integration/**'
@@ -14,8 +15,19 @@ on:
       - 'ui/**'
       - 'perf/**'
       - 'audit/**'
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish APK to GitHub Releases after a green build'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Tag name for a manual release (ignored for tag pushes)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -26,9 +38,11 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Test and build APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
+    outputs:
+      app_name: ${{ steps.package.outputs.app_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -48,11 +62,84 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/AndroidManifest.xml
+          test -f extractors/src/main/kotlin/com/glitchik/extractors/AudiusExtractor.kt
+      - name: Run unit tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :extractors:test
+      - name: Prepare release keystore (optional)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/glitchik-release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing keystore decoded from secret ANDROID_KEYSTORE_BASE64."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set — building a DEBUG-signed APK. Users cannot update over a previously signed install. See docs/SIGNING.md."
+          fi
+      - name: Build signed release APK
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          GLITCHIK_KEYSTORE_PATH: ${{ runner.temp }}/glitchik-release.jks
+          GLITCHIK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GLITCHIK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GLITCHIK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
       - name: Build debug APK
+        if: steps.signing.outputs.signed != 'true'
         run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Package APK artifact
+        id: package
+        shell: bash
+        run: |
+          APK_PATH="$(find app/build/outputs/apk -name '*.apk' | head -n 1)"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" Glitchik.apk
+          echo "app_name=Glitchik.apk" >> "$GITHUB_OUTPUT"
+          ls -lh Glitchik.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Glitchik-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Glitchik-APK
+          path: Glitchik.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+  publish:
+    name: Publish APK to GitHub Releases
+    needs: build
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glitchik-APK
+      - name: Create GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG:-}" ]; then
+            TAG_NAME="${INPUT_TAG}"
+          else
+            TAG_NAME="v0.21.0-build${GITHUB_RUN_NUMBER}"
+          fi
+          NOTES="$(printf 'Glitchik %s\n\nSigned/unsigned APK built by GitHub Actions (unit tests green).\n\nInstall: download Glitchik.apk, allow installs from this source, open the file.\nIf the APK is debug-signed (no ANDROID_KEYSTORE_BASE64 secret), uninstall the previous Glitchik first — debug keys change between CI machines. See docs/SIGNING.md in the repository.\n' "$TAG_NAME")"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" Glitchik.apk --clobber
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --verify-tag
+          else
+            gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          echo "Release published: $TAG_NAME"

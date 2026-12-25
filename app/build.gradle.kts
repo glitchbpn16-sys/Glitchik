@@ -3,16 +3,47 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release signing is controlled by CI secrets (see docs/SIGNING.md).
+// When GLITCHIK_KEYSTORE_PATH is provided the release build is signed with
+// the permanent project key so updates install over previous versions;
+// without it the build stays a plain debug build.
+val releaseKeystorePath = System.getenv("GLITCHIK_KEYSTORE_PATH")
+
 android {
     namespace = "com.glitchik.app"
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.glitchik.app"
-        minSdk = 24
+        // Android 5.0: widest practical floor for Media3/Compose/Coil stack.
+        minSdk = 21
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.20.0"
+        versionCode = 23
+        versionName = "0.21.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystorePath != null) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("GLITCHIK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GLITCHIK_KEY_ALIAS")
+                keyPassword = System.getenv("GLITCHIK_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (releaseKeystorePath != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
     }
 
     buildFeatures {
@@ -24,6 +55,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+}
+
+tasks.withType<org.gradle.api.tasks.testing.Test> {
+    useJUnitPlatform()
 }
 
 dependencies {
@@ -45,6 +80,12 @@ dependencies {
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    // Pure-Kotlin extractor module (Audius/SoundCloud parsing/direct media).
+    implementation(project(":extractors"))
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

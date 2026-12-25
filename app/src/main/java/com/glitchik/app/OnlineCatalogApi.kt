@@ -1,6 +1,8 @@
 package com.glitchik.app
 
 import android.net.Uri
+import com.glitchik.extractors.ExtractorTrack
+import com.glitchik.extractors.SoundCloudGatewayParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -10,7 +12,8 @@ import java.net.URL
 enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
     YOUTUBE("YouTube"),
-    SOUNDCLOUD("SoundCloud")
+    SOUNDCLOUD("SoundCloud"),
+    AUDIUS("Audius")
 }
 
 enum class CatalogItemKind {
@@ -34,8 +37,40 @@ data class OnlineCatalogItem(
     val durationMs: Long? = null,
     val permalinkUrl: String,
     val playable: Boolean = false,
-    val attribution: String? = null
+    val attribution: String? = null,
+    /** Creator explicitly allows downloading this track (Audius `is_downloadable`). */
+    val downloadable: Boolean = false,
+    /** Short provider badge, e.g. play count or ranking note. */
+    val badge: String? = null
 )
+
+/** Maps the shared extractor model to the app's catalog model. */
+fun ExtractorTrack.toCatalogItem(): OnlineCatalogItem {
+    val catalogSource = when (source) {
+        SoundCloudGatewayParser.SOURCE_SOUNDCLOUD -> CatalogSource.SOUNDCLOUD
+        else -> CatalogSource.AUDIUS
+    }
+    val attributionText = badge ?: when (catalogSource) {
+        CatalogSource.SOUNDCLOUD -> "SoundCloud · $artist"
+        CatalogSource.AUDIUS -> "Audius · $artist"
+        else -> null
+    }
+    return OnlineCatalogItem(
+        source = catalogSource,
+        kind = CatalogItemKind.TRACK,
+        id = providerId,
+        title = title,
+        creator = artist,
+        collection = album,
+        artworkUrl = artworkUrl,
+        durationMs = durationMs,
+        permalinkUrl = permalinkUrl,
+        playable = playable,
+        attribution = attributionText,
+        downloadable = downloadable,
+        badge = badge
+    )
+}
 
 data class OnlineSearchState(
     val query: String = "",
@@ -44,7 +79,8 @@ data class OnlineSearchState(
     val message: String = "",
     val spotifyMessage: String? = null,
     val youtubeMessage: String? = null,
-    val soundCloudMessage: String? = null
+    val soundCloudMessage: String? = null,
+    val audiusMessage: String? = null
 )
 
 /**
@@ -116,31 +152,8 @@ class SoundCloudGatewayApi(baseUrl: String) {
             val request = Uri.parse("$base/api/soundcloud/search").buildUpon()
                 .appendQueryParameter("q", query.trim())
                 .build()
-            val json = getJson(request.toString())
-            val items = json.optJSONArray("items") ?: return@withContext emptyList()
-            buildList {
-                for (index in 0 until items.length()) {
-                    val item = items.optJSONObject(index) ?: continue
-                    val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
-                    val title = item.optString("title").takeIf(String::isNotBlank) ?: continue
-                    val artist = item.optString("artist").takeIf(String::isNotBlank) ?: "SoundCloud creator"
-                    val duration = item.optLong("duration_ms", -1L).takeIf { it >= 0L }
-                    add(
-                        OnlineCatalogItem(
-                            source = CatalogSource.SOUNDCLOUD,
-                            kind = CatalogItemKind.TRACK,
-                            id = id,
-                            title = title,
-                            creator = artist,
-                            artworkUrl = item.optString("artwork_url").takeIf(String::isNotBlank),
-                            durationMs = duration,
-                            permalinkUrl = item.optString("permalink_url"),
-                            playable = item.optBoolean("playable", false),
-                            attribution = "SoundCloud · $artist"
-                        )
-                    )
-                }
-            }
+            // Parsing lives in the :extractors module and is unit tested there.
+            SoundCloudGatewayParser.parseSearch(getText(request.toString())).map(ExtractorTrack::toCatalogItem)
         }
 
     /**
@@ -151,13 +164,9 @@ class SoundCloudGatewayApi(baseUrl: String) {
         require(itemId.matches(Regex("soundcloud:tracks:[0-9]{1,24}"))) {
             "Некорректный идентификатор SoundCloud."
         }
-        val json = getJson("$base/api/soundcloud/tracks/$itemId/stream")
-        val streamUrl = json.optString("stream_url")
-        require(streamUrl.startsWith("https://")) {
-            "SoundCloud не вернул разрешённый поток для этого трека."
-        }
-        val mimeType = json.optString("mime_type").takeIf(String::isNotBlank)
-            ?: "audio/*"
+        val (streamUrl, mimeType) = SoundCloudGatewayParser.parseStream(
+            getText("$base/api/soundcloud/tracks/$itemId/stream")
+        ) ?: throw IllegalStateException("SoundCloud не вернул разрешённый поток для этого трека.")
         SoundCloudResolvedStream(streamUrl, mimeType)
     }
 
@@ -170,13 +179,15 @@ class SoundCloudGatewayApi(baseUrl: String) {
     }
 }
 
-private fun getJson(rawUrl: String): JSONObject {
+private fun getJson(rawUrl: String): JSONObject = JSONObject(getText(rawUrl))
+
+private fun getText(rawUrl: String): String {
     val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 15_000
         readTimeout = 20_000
         setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Glitchik-Android/0.20")
+        setRequestProperty("User-Agent", "Glitchik-Android/0.21")
     }
     try {
         val status = connection.responseCode
@@ -187,7 +198,7 @@ private fun getJson(rawUrl: String): JSONObject {
                 ?.takeIf(String::isNotBlank)
             throw IllegalStateException(detail ?: "Источник вернул HTTP $status.")
         }
-        return JSONObject(body)
+        return body
     } finally {
         connection.disconnect()
     }

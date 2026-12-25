@@ -1,0 +1,61 @@
+name: Emulator smoke (manual)
+
+# Manual-only smoke test: builds the debug APK, installs it on emulators and
+# launches the main activity. It never blocks releases. Run it from the
+# Actions tab when you want device-level confidence for a specific API level.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'Android API level to test'
+        type: choice
+        default: '35'
+        options:
+          - '21'
+          - '26'
+          - '29'
+          - '35'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Install and launch on API ${{ inputs.api_level }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 37
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Emulator smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb wait-for-device
+            adb shell getprop sys.boot_completed | grep -q 1
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.glitchik.app/.MainActivity
+            sleep 8
+            PID="$(adb shell pidof com.glitchik.app || true)"
+            echo "Glitchik pid: $PID"
+            test -n "$PID"
+            adb shell dumpsys activity activities | grep -m1 -i "com.glitchik.app" || true
+            adb logcat -d *:E | tail -50 || true
