@@ -28,3 +28,19 @@ A clean-room process is a risk-reduction technique, not a guarantee that an impl
 ## Original implementation
 
 The player screens, Blobby mascot, theme tokens, navigation, and download authorization checks are Glitchik code. Service-inspired designs are expressed through generic design tokens and original layouts rather than reproductions of proprietary applications.
+
+## Additional adopted public APIs/components (0.21.0)
+
+- Project: Audius discovery API (https://docs.audius.co)
+- Use in Glitchik: public trending/search/stream/download resolution for
+  artist-published tracks. No code or assets are copied; the client is
+  written for this repository in the `:extractors` module. Audius
+  attribution ("Audius · <artist>") is shown on every Audius track, and
+  downloads respect the creator's `is_downloadable` flag.
+- Project: LRCLIB (https://lrclib.net)
+- Use in Glitchik: community lyrics lookup (search by current artist/title)
+  with synced LRC display. Lyrics are fetched on demand and not redistributed
+  beyond display in the player.
+- Glitchik Connect uses only JDK/JCA standard algorithms
+  (PBKDF2WithHmacSHA256, AES/GCM/NoPadding, SecureRandom) — no third-party
+  cryptography code is included.

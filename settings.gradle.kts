@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Glitchik"
 include(":app")
+include(":extractors")

@@ -1,0 +1,110 @@
+name: Emulator smoke (manual)
+
+# Manual-only smoke test: builds the debug APK, installs it on emulators and
+# launches the main activity. It never blocks releases. Run it from the
+# Actions tab when you want device-level confidence for a specific API level.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'Android API level to test'
+        type: choice
+        default: '35'
+        options:
+          - '21'
+          - '26'
+          - '29'
+          - '35'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Install and launch on API ${{ inputs.api_level }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK packages (direct download)
+        shell: bash
+        timeout-minutes: 25
+        run: |
+          set +e
+          set -u
+          set +o pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$ANDROID_HOME/licenses" /tmp/diag
+          printf '%s\n' "8933bad161af4178b1185d1a37fbf41ea5269c55" "d56f5187479451eabf01fb78af6dfcb131a6481e" "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '%s\n' "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-platforms::$l"; done
+          ls "$ANDROID_HOME/build-tools" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-buildtools::$l"; done
+          have_platform() { [ -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; }
+          have_buildtools() { [ -d "$ANDROID_HOME/build-tools/36.0.0" ]; }
+          if ! have_platform; then
+            for pv in android-37.0 android-37.1 android-37.2; do
+              echo "::warning title=sdk-stage::fetching platform $pv"
+              python3 scripts/fetch-sdk-package.py "platforms;$pv" "$ANDROID_HOME/platforms/$pv" > "/tmp/diag/fetch-$pv.log" 2>&1
+              echo "fetch $pv rc=$?"
+              if [ -f "$ANDROID_HOME/platforms/$pv/android.jar" ]; then
+                ln -sfn "$pv" "$ANDROID_HOME/platforms/android-37"
+                echo "linked platforms/android-37 -> $pv"
+                break
+              fi
+            done
+          fi
+          if ! have_buildtools; then
+            echo "::warning title=sdk-stage::fetching build-tools 36.0.0"
+            python3 scripts/fetch-sdk-package.py "build-tools;36.0.0" "$ANDROID_HOME/build-tools/36.0.0" > /tmp/diag/fetch-buildtools.log 2>&1
+            echo "fetch build-tools rc=$?"
+          fi
+          if [ ! -d "$ANDROID_HOME/platform-tools" ]; then
+            echo "::warning title=sdk-stage::fetching platform-tools"
+            python3 scripts/fetch-sdk-package.py "platform-tools" "$ANDROID_HOME/platform-tools" > /tmp/diag/fetch-platform-tools.log 2>&1
+            echo "fetch platform-tools rc=$?"
+          fi
+          if have_platform && have_buildtools; then
+            grep -E "ApiLevel|Pkg.Revision" "$ANDROID_HOME/platforms/android-37/source.properties" 2>/dev/null | while IFS= read -r l; do echo "::warning title=platform-info::$l"; done
+            echo "SDK OK: platforms=$(ls "$ANDROID_HOME/platforms" | tr '\n' ' ') build-tools=$(ls "$ANDROID_HOME/build-tools" | tr '\n' ' ')"
+          else
+            echo "::error title=SDK::android-37 platform or build-tools 36 missing after direct download"
+            python3 scripts/diag-tail.py /tmp/diag/fetch-android-37.0.log /tmp/diag/fetch-android-37.1.log /tmp/diag/fetch-android-37.2.log /tmp/diag/fetch-buildtools.log /tmp/diag/fetch-platform-tools.log || true
+            exit 1
+          fi
+      - name: Upload SDK diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-diagnostics
+          path: /tmp/diag
+          if-no-files-found: ignore
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Emulator smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb wait-for-device
+            adb shell getprop sys.boot_completed | grep -q 1
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.glitchik.app/.MainActivity
+            sleep 8
+            PID="$(adb shell pidof com.glitchik.app || true)"
+            echo "Glitchik pid: $PID"
+            test -n "$PID"
+            adb shell dumpsys activity activities | grep -m1 -i "com.glitchik.app" || true
+            adb logcat -d *:E | tail -50 || true
