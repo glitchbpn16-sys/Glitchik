@@ -5,7 +5,7 @@
 - Glitchik Connect: UDP LAN discovery, 6-digit PIN pairing, AES-256-GCM control channel (PBKDF2 key derivation), track/queue transfer with position, remote transport, state mirroring.
 - Mascot Blobby: moods (dancing/sleepy/thinking/excited), chattiness + volume settings, original Russian phrases per event; lives on artwork.
 - Design Studio: player style picker, corner radius and surface transparency sliders, preset export/import via clipboard, undo and reset.
-- minSdk lowered 24 → 21 (Android 5.0); adaptive launcher icon added.
+- minSdk 24 (Android 7.0; current Compose libraries require API 24+); adaptive launcher icon added.
 - CI: unit tests gate the build, optional permanent release signing from GitHub Secrets, automatic Release publication on `v*` tags.
 
 ## 0.14.0
