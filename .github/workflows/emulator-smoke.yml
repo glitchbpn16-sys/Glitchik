@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
-      - name: Install Android SDK packages (manual cmdline-tools)
+      - name: Install Android SDK packages (direct download)
         shell: bash
         timeout-minutes: 25
         run: |
@@ -40,85 +40,42 @@ jobs:
           set -u
           set +o pipefail
           export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          mkdir -p "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/licenses" /tmp/diag
+          mkdir -p "$ANDROID_HOME/licenses" /tmp/diag
           printf '%s\n' "8933bad161af4178b1185d1a37fbf41ea5269c55" "d56f5187479451eabf01fb78af6dfcb131a6481e" "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_HOME/licenses/android-sdk-license"
           printf '%s\n' "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
           echo "ANDROID_HOME=$ANDROID_HOME"
           ls "$ANDROID_HOME/platforms" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-platforms::$l"; done
           ls "$ANDROID_HOME/build-tools" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-buildtools::$l"; done
-          have_ok() { [ -d "$ANDROID_HOME/platforms/android-37/android.jar" ] && [ -d "$ANDROID_HOME/build-tools/37.0.0" ]; }
-          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          need=""
-          [ -d "$ANDROID_HOME/platforms/android-37" ] || need="$need platforms;android-37"
-          [ -d "$ANDROID_HOME/build-tools/37.0.0" ] || need="$need build-tools;37.0.0"
-          [ -d "$ANDROID_HOME/platform-tools" ] || need="$need platform-tools"
-          if [ -n "$need" ]; then
-            echo "need:$need"
-            if [ ! -x "$SM" ]; then
-              echo "downloading cmdline-tools..."
-              curl -fsSL --retry 3 -o /tmp/cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" 2>/tmp/diag/curl.log || { echo "::error title=curl::cmdline-tools download failed"; cat /tmp/diag/curl.log; exit 1; }
-              rm -rf /tmp/cmdtools && mkdir -p /tmp/cmdtools
-              unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools 2>/tmp/diag/unzip.log || python3 -c "import zipfile; zipfile.ZipFile('/tmp/cmdtools.zip').extractall('/tmp/cmdtools')"
-              mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
-              cp -r /tmp/cmdtools/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
-            fi
-            chmod +x "$SM" || true
-            echo "sdkmanager: $SM"
-            for attempt in 1 2; do
-              if have_ok; then break; fi
-              echo "::warning title=sdk-stage::stable install attempt $attempt"
-              yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" $need > "/tmp/diag/install-stable-$attempt.log" 2>&1
-              echo "after stable $attempt: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
+          have_platform() { [ -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; }
+          have_buildtools() { [ -d "$ANDROID_HOME/build-tools/36.0.0" ]; }
+          if ! have_platform; then
+            for pv in android-37.0 android-37.1 android-37.2; do
+              echo "::warning title=sdk-stage::fetching platform $pv"
+              python3 scripts/fetch-sdk-package.py "platforms;$pv" "$ANDROID_HOME/platforms/$pv" > "/tmp/diag/fetch-$pv.log" 2>&1
+              echo "fetch $pv rc=$?"
+              if [ -f "$ANDROID_HOME/platforms/$pv/android.jar" ]; then
+                ln -sfn "$pv" "$ANDROID_HOME/platforms/android-37"
+                echo "linked platforms/android-37 -> $pv"
+                break
+              fi
             done
-            if ! have_ok; then
-              echo "::warning title=sdk-stage::canary install attempt"
-              yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 $need > /tmp/diag/install-canary.log 2>&1
-              echo "after canary: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
-            fi
-            if ! have_ok; then
-              CLI="$(command -v android || true)"
-              if [ -n "$CLI" ]; then
-                echo "::warning title=sdk-stage::android CLI attempt via $CLI"
-                yes | timeout 300 "$CLI" --sdk="$ANDROID_HOME" sdk install platforms/android-37 build-tools/37.0.0 > /tmp/diag/install-androidcli.log 2>&1
-                echo "after android cli: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
-              fi
-            fi
-            if ! have_ok; then
-              echo "::warning title=sdk-stage::probing available 37 packages (canary list)"
-              timeout 240 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 --list > /tmp/diag/list.log 2>&1
-              { grep -E "^  (platforms;android-37|build-tools;37)" /tmp/diag/list.log; grep -E "^  platforms;" /tmp/diag/list.log; } > /tmp/diag/available.log || true
-              python3 scripts/diag-tail.py /tmp/diag/available.log || true
-              for cand in $(grep -oE "platforms;android-37[0-9.]*" /tmp/diag/list.log | sort -u); do
-                if have_ok; then break; fi
-                echo "::warning title=sdk-stage::trying candidate $cand"
-                yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 "$cand" > /tmp/diag/install-cand.log 2>&1
-                d="$(ls -d "$ANDROID_HOME"/platforms/android-37* 2>/dev/null | grep -v 'android-37$' | head -1)"
-                if [ -n "$d" ]; then
-                  ln -sfn "$(basename "$d")" "$ANDROID_HOME/platforms/android-37"
-                  echo "linked platforms/android-37 -> $(basename "$d")"
-                  break
-                fi
-              done
-              if [ -d "$ANDROID_HOME/platforms/android-37" ] && [ ! -d "$ANDROID_HOME/build-tools/37.0.0" ]; then
-                for cand in $(grep -oE "build-tools;37[0-9.]*" /tmp/diag/list.log | sort -u); do
-                  echo "::warning title=sdk-stage::trying build-tools candidate $cand"
-                  yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 "$cand" > /tmp/diag/install-btcand.log 2>&1
-                  d="$(ls -d "$ANDROID_HOME"/build-tools/37* 2>/dev/null | grep -v '37.0.0$' | head -1)"
-                  if [ -n "$d" ]; then
-                    ln -sfn "$(basename "$d")" "$ANDROID_HOME/build-tools/37.0.0"
-                    echo "linked build-tools/37.0.0 -> $(basename "$d")"
-                    break
-                  fi
-                done
-              fi
-            fi
           fi
-          if have_ok; then
-            grep -E "ApiLevel|Pkg.Revision|AndroidVersion" "$ANDROID_HOME/platforms/android-37/source.properties" 2>/dev/null | while IFS= read -r l; do echo "::warning title=platform-info::$l"; done
-            echo "SDK OK: $(ls "$ANDROID_HOME/platforms" | tr '\n' ' ')"
+          if ! have_buildtools; then
+            echo "::warning title=sdk-stage::fetching build-tools 36.0.0"
+            python3 scripts/fetch-sdk-package.py "build-tools;36.0.0" "$ANDROID_HOME/build-tools/36.0.0" > /tmp/diag/fetch-buildtools.log 2>&1
+            echo "fetch build-tools rc=$?"
+          fi
+          if [ ! -d "$ANDROID_HOME/platform-tools" ]; then
+            echo "::warning title=sdk-stage::fetching platform-tools"
+            python3 scripts/fetch-sdk-package.py "platform-tools" "$ANDROID_HOME/platform-tools" > /tmp/diag/fetch-platform-tools.log 2>&1
+            echo "fetch platform-tools rc=$?"
+          fi
+          if have_platform && have_buildtools; then
+            grep -E "ApiLevel|Pkg.Revision" "$ANDROID_HOME/platforms/android-37/source.properties" 2>/dev/null | while IFS= read -r l; do echo "::warning title=platform-info::$l"; done
+            echo "SDK OK: platforms=$(ls "$ANDROID_HOME/platforms" | tr '\n' ' ') build-tools=$(ls "$ANDROID_HOME/build-tools" | tr '\n' ' ')"
           else
-            echo "::error title=SDK::android-37/build-tools 37 missing after all install attempts"
-            python3 scripts/diag-tail.py /tmp/diag/curl.log /tmp/diag/install-stable-1.log /tmp/diag/install-stable-2.log /tmp/diag/install-canary.log /tmp/diag/install-androidcli.log /tmp/diag/install-cand.log /tmp/diag/install-btcand.log /tmp/diag/available.log || true
+            echo "::error title=SDK::android-37 platform or build-tools 36 missing after direct download"
+            python3 scripts/diag-tail.py /tmp/diag/fetch-android-37.0.log /tmp/diag/fetch-android-37.1.log /tmp/diag/fetch-android-37.2.log /tmp/diag/fetch-buildtools.log /tmp/diag/fetch-platform-tools.log || true
             exit 1
           fi
       - name: Upload SDK diagnostics
