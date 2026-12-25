@@ -178,7 +178,9 @@ jobs:
           INPUT_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          ls -la
+          test -f Glitchik.apk || { echo "::error title=publish::Glitchik.apk not found after artifact download"; exit 1; }
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
             TAG_NAME="${GITHUB_REF_NAME}"
           elif [ -n "${INPUT_TAG:-}" ]; then
@@ -186,12 +188,23 @@ jobs:
           else
             TAG_NAME="v0.21.0-build${GITHUB_RUN_NUMBER}"
           fi
-          NOTES="$(printf 'Glitchik %s\n\nSigned/unsigned APK built by GitHub Actions (unit tests green).\n\nInstall: download Glitchik.apk, allow installs from this source, open the file.\nIf the APK is debug-signed (no ANDROID_KEYSTORE_BASE64 secret), uninstall the previous Glitchik first — debug keys change between CI machines. See docs/SIGNING.md in the repository.\n' "$TAG_NAME")"
+          echo "::warning title=publish::tag=$TAG_NAME ref_type=${GITHUB_REF_TYPE:-} sha=$GITHUB_SHA"
+          NOTES="$(printf 'Glitchik %s\n\nBuilt by GitHub Actions (unit tests green).\n\nInstall: download Glitchik.apk, allow installs from this source, open the file.\nNote: until the ANDROID_KEYSTORE_BASE64 secret is set (see docs/SIGNING.md), the APK is debug-signed - uninstall the previous Glitchik first, debug keys differ between CI machines.\n' "$TAG_NAME")"
+          run_gh() {
+            echo "+ gh $*"
+            out="$("$@" 2>&1)"
+            rc=$?
+            echo "$out"
+            if [ $rc -ne 0 ]; then
+              echo "$out" | head -25 | while IFS= read -r l; do [ -n "$l" ] && echo "::error title=gh::$l"; done
+            fi
+            return $rc
+          }
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" Glitchik.apk --clobber
+            run_gh gh release upload "$TAG_NAME" Glitchik.apk --clobber || exit 1
           elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
-            gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --verify-tag
+            run_gh gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --verify-tag || exit 1
           else
-            gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --target "$GITHUB_SHA"
+            run_gh gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --target "$GITHUB_SHA" || exit 1
           fi
           echo "Release published: $TAG_NAME"
