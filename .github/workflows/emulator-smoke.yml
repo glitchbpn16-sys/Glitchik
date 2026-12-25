@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
-      - name: Install Android SDK 37 packages (manual cmdline-tools)
+      - name: Install Android SDK packages (manual cmdline-tools)
         shell: bash
         timeout-minutes: 20
         run: |
@@ -43,7 +43,7 @@ jobs:
           ls "$ANDROID_HOME/platforms" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-platforms::$l"; done
           ls "$ANDROID_HOME/build-tools" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-buildtools::$l"; done
           need=""
-          [ -d "$ANDROID_HOME/platforms/android-37" ] || need="$need platforms;android-37"
+          [ -d "$ANDROID_HOME/platforms/android-36" ] || need="$need platforms;android-36"
           [ -d "$ANDROID_HOME/build-tools/36.0.0" ] || need="$need build-tools;36.0.0"
           [ -d "$ANDROID_HOME/platform-tools" ] || need="$need platform-tools"
           if [ -n "$need" ]; then
@@ -63,10 +63,10 @@ jobs:
             yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" $need > /tmp/diag/install.log 2>&1 || true
             echo "platforms now: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
           fi
-          if [ -d "$ANDROID_HOME/platforms/android-37" ]; then
+          if [ -d "$ANDROID_HOME/platforms/android-36" ] && [ -d "$ANDROID_HOME/build-tools/36.0.0" ]; then
             echo "SDK OK: $(ls "$ANDROID_HOME/platforms" | tr '\n' ' ')"
           else
-            echo "::error title=SDK::android-37 missing after manual install"
+            echo "::error title=SDK::android-36/build-tools 36 missing after manual install"
             for f in curl licenses install; do
               if [ -s "/tmp/diag/$f.log" ]; then
                 echo "=== $f ($(wc -l < "/tmp/diag/$f.log") lines) ==="
