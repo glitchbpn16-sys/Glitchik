@@ -50,62 +50,47 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
-      - name: Ensure Android SDK 37 packages
+      - name: Install Android SDK 37 packages (manual cmdline-tools)
         shell: bash
+        timeout-minutes: 20
         run: |
           set -u
           export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          mkdir -p /tmp/diag
-          {
-            echo "ANDROID_HOME=$ANDROID_HOME"
-            echo "-- root ls --"; ls "$ANDROID_HOME"
-            echo "-- platforms --"; ls "$ANDROID_HOME/platforms" 2>/dev/null
-            echo "-- build-tools --"; ls "$ANDROID_HOME/build-tools" 2>/dev/null
-            echo "-- cmdline-tools --"; find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 2>/dev/null | head -40
-            echo "-- which --"; command -v android || true; command -v sdkmanager || true
-          } > /tmp/diag/probe.log 2>&1
-          cat /tmp/diag/probe.log
-          pkgs=""
-          [ -d "$ANDROID_HOME/platforms/android-37" ] || pkgs="$pkgs platforms/android-37"
-          [ -d "$ANDROID_HOME/build-tools/36.0.0" ] || pkgs="$pkgs build-tools/36.0.0"
-          [ -d "$ANDROID_HOME/platform-tools" ] || pkgs="$pkgs platform-tools"
-          if [ -n "$pkgs" ]; then
-            echo "Missing:$pkgs"
-            CLI="$(command -v android || find "$ANDROID_HOME/cmdline-tools" -name android -type f 2>/dev/null | head -n 1)"
-            echo "CLI=$CLI"
-            if [ -n "$CLI" ]; then
-              "$CLI" --version > /tmp/diag/version.log 2>&1 || true
-              yes | script -qec "\"$CLI\" --sdk=\"$ANDROID_HOME\" sdk install $pkgs" /dev/null > /tmp/diag/install-pty.log 2>&1 || true
-              echo "after pty: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
+          mkdir -p "$ANDROID_HOME/cmdline-tools" /tmp/diag
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-platforms::$l"; done
+          ls "$ANDROID_HOME/build-tools" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-buildtools::$l"; done
+          need=""
+          [ -d "$ANDROID_HOME/platforms/android-37" ] || need="$need platforms;android-37"
+          [ -d "$ANDROID_HOME/build-tools/36.0.0" ] || need="$need build-tools;36.0.0"
+          [ -d "$ANDROID_HOME/platform-tools" ] || need="$need platform-tools"
+          if [ -n "$need" ]; then
+            echo "need:$need"
+            SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SM" ]; then
+              echo "downloading cmdline-tools..."
+              curl -fsSL -o /tmp/cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" 2>/tmp/diag/curl.log || { echo "::error title=curl::cmdline-tools download failed"; cat /tmp/diag/curl.log; exit 1; }
+              rm -rf /tmp/cmdtools && mkdir -p /tmp/cmdtools
+              unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools 2>/tmp/diag/unzip.log || python3 -c "import zipfile; zipfile.ZipFile('/tmp/cmdtools.zip').extractall('/tmp/cmdtools')"
+              mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+              cp -r /tmp/cmdtools/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
             fi
-            if [ ! -d "$ANDROID_HOME/platforms/android-37" ] && [ -n "$CLI" ]; then
-              yes | "$CLI" --sdk="$ANDROID_HOME" sdk install $pkgs > /tmp/diag/install-pipe.log 2>&1 || true
-              echo "after pipe: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
-            fi
-            if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
-              SM="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
-              echo "sdkmanager=$SM"
-              if [ -n "$SM" ]; then
-                yes | "$SM" --sdk_root="$ANDROID_HOME" --licenses > /tmp/diag/sdk-licenses.log 2>&1 || true
-                spkgs=""
-                [ -d "$ANDROID_HOME/platforms/android-37" ] || spkgs="$spkgs platforms;android-37"
-                [ -d "$ANDROID_HOME/build-tools/36.0.0" ] || spkgs="$spkgs build-tools;36.0.0"
-                [ -d "$ANDROID_HOME/platform-tools" ] || spkgs="$spkgs platform-tools"
-                yes | "$SM" --sdk_root="$ANDROID_HOME" $spkgs > /tmp/diag/sdk-install.log 2>&1 || true
-                echo "after sdkmanager: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
-              fi
-            fi
+            chmod +x "$SM" || true
+            echo "sdkmanager: $SM"
+            yes | timeout 300 "$SM" --sdk_root="$ANDROID_HOME" --licenses > /tmp/diag/licenses.log 2>&1 || true
+            yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" $need > /tmp/diag/install.log 2>&1 || true
+            echo "platforms now: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
           fi
           if [ -d "$ANDROID_HOME/platforms/android-37" ]; then
             echo "SDK OK: $(ls "$ANDROID_HOME/platforms" | tr '\n' ' ')"
           else
-            for f in version install-pty install-pipe sdk-licenses sdk-install; do
+            echo "::error title=SDK::android-37 missing after manual install"
+            for f in curl licenses install; do
               if [ -s "/tmp/diag/$f.log" ]; then
                 echo "=== $f ($(wc -l < "/tmp/diag/$f.log") lines) ==="
-                tail -8 "/tmp/diag/$f.log" | tr -d '\r' | while IFS= read -r l; do echo "::error title=$f::$l"; done
+                tail -12 "/tmp/diag/$f.log" | tr -d '\r' | while IFS= read -r l; do echo "::error title=$f::$l"; done
               fi
             done
-            echo "::error title=SDK install failed::platforms/android-37 still missing; see sdk-diagnostics artifact"
             exit 1
           fi
       - name: Upload SDK diagnostics
