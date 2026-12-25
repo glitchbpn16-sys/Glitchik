@@ -143,13 +143,16 @@ object SearchIntelligence {
         variants += normalized
         val hasLatin = normalized.any { it in 'a'..'z' }
         val hasCyrillic = normalized.any { it in 'а'..'я' }
+        // Convert from the RAW query: normalize() erases punctuation such as
+        // ';', but ';' is exactly the key that means 'ж' in the EN layout,
+        // so converting after normalization would lose it ("lj;lz" -> "додя").
         if (hasLatin) {
-            variants += normalize(layoutEnToRu(normalized))
-            variants += normalize(translitLatToRu(normalized))
+            variants += normalize(layoutEnToRu(rawQuery))
+            variants += normalize(translitLatToRu(rawQuery))
         }
         if (hasCyrillic) {
-            variants += normalize(layoutRuToEn(normalized))
-            variants += normalize(translitRuToLat(normalized))
+            variants += normalize(layoutRuToEn(rawQuery))
+            variants += normalize(translitRuToLat(rawQuery))
         }
         return variants.toList()
     }
@@ -186,11 +189,34 @@ object SearchIntelligence {
 
     fun filterAndRank(rawQuery: String, tracks: List<SearchableTrack>): List<SearchableTrack> {
         if (normalize(rawQuery).isEmpty()) return tracks
+        val variants = queryVariants(rawQuery)
         return tracks
             .map { track -> track to scoreTrack(rawQuery, track) }
             .filter { (_, score) -> score > 0f }
-            .sortedByDescending { (_, score) -> score }
+            .sortedWith(
+                compareByDescending<Pair<SearchableTrack, Float>> { it.second }
+                    .thenBy { fieldCloseness(variants, it.first) }
+            )
             .map { (track, _) -> track }
+    }
+
+    /**
+     * Tie-breaker for equal scores: 0 when some field equals a query variant
+     * exactly, otherwise the smallest normalized length difference. This makes
+     * an exact artist match ("Три дня дождя") outrank a longer title that
+     * merely contains the query ("Три дня дождя (cover)"), also at score 100.
+     */
+    private fun fieldCloseness(variants: List<String>, track: SearchableTrack): Int {
+        val fields = listOfNotNull(track.title, track.artist, track.album).map { normalize(it) }
+        var best = Int.MAX_VALUE
+        for (variant in variants) {
+            for (field in fields) {
+                if (field == variant) return 0
+                val diff = abs(field.length - variant.length)
+                if (diff < best) best = diff
+            }
+        }
+        return best
     }
 
     private fun documentTokens(track: SearchableTrack): Set<String> {
