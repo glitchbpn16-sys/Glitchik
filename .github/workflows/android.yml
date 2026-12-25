@@ -114,15 +114,7 @@ jobs:
           test -f extractors/src/main/kotlin/com/glitchik/extractors/AudiusExtractor.kt
       - name: Run unit tests
         shell: bash
-        run: |
-          set -uo pipefail
-          if ! gradle --no-daemon --stacktrace :app:testDebugUnitTest :extractors:test > /tmp/tests.log 2>&1; then
-            grep -E "^(e: |.*FAILED|.*error:)" /tmp/tests.log | head -30 || true
-            python3 scripts/ci-failures.py /tmp/tests.log || true
-            tail -40 /tmp/tests.log
-            exit 1
-          fi
-          tail -5 /tmp/tests.log
+        run: bash scripts/run-gradle.sh /tmp/tests.log :app:testDebugUnitTest :extractors:test
       - name: Prepare release keystore (optional)
         id: signing
         env:
@@ -145,27 +137,11 @@ jobs:
           GLITCHIK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           GLITCHIK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
-        run: |
-          set -uo pipefail
-          if ! gradle --no-daemon --stacktrace :app:assembleRelease > /tmp/build.log 2>&1; then
-            grep -E "^(e: |.*error:|FAILURE)" /tmp/build.log | head -30 || true
-            python3 scripts/ci-failures.py /tmp/build.log || true
-            tail -40 /tmp/build.log
-            exit 1
-          fi
-          tail -5 /tmp/build.log
+        run: bash scripts/run-gradle.sh /tmp/build.log :app:assembleRelease
       - name: Build debug APK
         if: steps.signing.outputs.signed != 'true'
         shell: bash
-        run: |
-          set -uo pipefail
-          if ! gradle --no-daemon --stacktrace :app:assembleDebug > /tmp/build.log 2>&1; then
-            grep -E "^(e: |.*error:|FAILURE)" /tmp/build.log | head -30 || true
-            python3 scripts/ci-failures.py /tmp/build.log || true
-            tail -40 /tmp/build.log
-            exit 1
-          fi
-          tail -5 /tmp/build.log
+        run: bash scripts/run-gradle.sh /tmp/build.log :app:assembleDebug
       - name: Package APK artifact
         id: package
         shell: bash
