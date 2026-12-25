@@ -16,7 +16,7 @@ android {
     defaultConfig {
         applicationId = "com.glitchik.app"
         // Android 5.0: widest practical floor for Media3/Compose/Coil stack.
-        minSdk = 21
+        minSdk = 24
         targetSdk = 36
         versionCode = 23
         versionName = "0.21.0"

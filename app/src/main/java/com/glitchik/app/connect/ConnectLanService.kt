@@ -417,7 +417,7 @@ class ConnectLanService(
     private fun acquireMulticastLock() {
         runCatching {
             val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
-            val lock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL, "GlitchikConnectDiscovery")
+            val lock = wifi.createMulticastLock("GlitchikConnectDiscovery")
             lock.setReferenceCounted(false)
             lock.acquire()
             multicastLock = lock

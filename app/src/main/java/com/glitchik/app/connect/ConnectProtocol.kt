@@ -81,7 +81,7 @@ object ConnectProtocol {
                 parts += item.artworkUrl ?: EMPTY
                 parts += item.durationMs?.toString() ?: EMPTY
             }
-            join(*parts.toTypedArray())
+            join(parts[0], *parts.drop(1).toTypedArray())
         }
         is ConnectMessage.Control -> join("CONTROL", message.action, message.positionMs.toString())
         is ConnectMessage.State -> join(

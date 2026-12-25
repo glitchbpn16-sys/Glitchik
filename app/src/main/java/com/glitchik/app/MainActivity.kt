@@ -2086,6 +2086,7 @@ private fun GlitchikApp(
                                                 AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
                                                 AppTab.EQUALIZER -> Icons.Filled.GraphicEq
+                                                AppTab.CONNECT -> Icons.Filled.Cast
                                             },
                                             contentDescription = tab.title
                                         )
