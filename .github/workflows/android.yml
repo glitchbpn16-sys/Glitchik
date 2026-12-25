@@ -54,23 +54,27 @@ jobs:
         shell: bash
         timeout-minutes: 20
         run: |
+          set +e
           set -u
+          set +o pipefail
           export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          mkdir -p "$ANDROID_HOME/cmdline-tools" /tmp/diag
+          mkdir -p "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/licenses" /tmp/diag
+          printf '%s\n' "8933bad161af4178b1185d1a37fbf41ea5269c55" "d56f5187479451eabf01fb78af6dfcb131a6481e" "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '%s\n' "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
           echo "ANDROID_HOME=$ANDROID_HOME"
           ls "$ANDROID_HOME/platforms" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-platforms::$l"; done
           ls "$ANDROID_HOME/build-tools" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-buildtools::$l"; done
           have_ok() { [ -d "$ANDROID_HOME/platforms/android-37" ] && [ -d "$ANDROID_HOME/build-tools/37.0.0" ]; }
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           need=""
           [ -d "$ANDROID_HOME/platforms/android-37" ] || need="$need platforms;android-37"
           [ -d "$ANDROID_HOME/build-tools/37.0.0" ] || need="$need build-tools;37.0.0"
           [ -d "$ANDROID_HOME/platform-tools" ] || need="$need platform-tools"
           if [ -n "$need" ]; then
             echo "need:$need"
-            SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
             if [ ! -x "$SM" ]; then
               echo "downloading cmdline-tools..."
-              curl -fsSL -o /tmp/cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" 2>/tmp/diag/curl.log || { echo "::error title=curl::cmdline-tools download failed"; cat /tmp/diag/curl.log; exit 1; }
+              curl -fsSL --retry 3 -o /tmp/cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" 2>/tmp/diag/curl.log || { echo "::error title=curl::cmdline-tools download failed"; cat /tmp/diag/curl.log; exit 1; }
               rm -rf /tmp/cmdtools && mkdir -p /tmp/cmdtools
               unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools 2>/tmp/diag/unzip.log || python3 -c "import zipfile; zipfile.ZipFile('/tmp/cmdtools.zip').extractall('/tmp/cmdtools')"
               mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
@@ -78,12 +82,15 @@ jobs:
             fi
             chmod +x "$SM" || true
             echo "sdkmanager: $SM"
-            yes | timeout 300 "$SM" --sdk_root="$ANDROID_HOME" --licenses > /tmp/diag/licenses.log 2>&1 || true
-            yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" $need > /tmp/diag/install.log 2>&1 || true
-            echo "after stable: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
+            for attempt in 1 2; do
+              if have_ok; then break; fi
+              echo "::warning title=sdk-stage::stable install attempt $attempt"
+              yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" $need > "/tmp/diag/install-stable-$attempt.log" 2>&1
+              echo "after stable $attempt: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
+            done
             if ! have_ok; then
-              echo "retrying with canary channel..."
-              yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 $need > /tmp/diag/install-canary.log 2>&1 || true
+              echo "::warning title=sdk-stage::canary install attempt"
+              yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 $need > /tmp/diag/install-canary.log 2>&1
               echo "after canary: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
             fi
           fi
@@ -91,13 +98,9 @@ jobs:
             echo "SDK OK: $(ls "$ANDROID_HOME/platforms" | tr '\n' ' ')"
           else
             echo "::error title=SDK::android-37/build-tools 37 missing after manual install"
-            for f in curl licenses install install-canary; do
-              if [ -s "/tmp/diag/$f.log" ]; then
-                echo "=== $f ($(wc -l < "/tmp/diag/$f.log") lines) ==="
-                tail -15 "/tmp/diag/$f.log" | tr '\r' '\n' | tail -15 | while IFS= read -r l; do [ -n "$l" ] && echo "::error title=$f::$l"; done
-              fi
-            done
-            timeout 180 "$SM" --sdk_root="$ANDROID_HOME" --list 2>/dev/null | grep -E "android-37|build-tools;37" | head -20 | while IFS= read -r l; do echo "::error title=available::$l"; done || true
+            timeout 240 "$SM" --sdk_root="$ANDROID_HOME" --list > /tmp/diag/list.log 2>&1
+            grep -E "android-37|build-tools;37" /tmp/diag/list.log > /tmp/diag/available.log || true
+            python3 scripts/diag-tail.py /tmp/diag/curl.log /tmp/diag/install-stable-1.log /tmp/diag/install-stable-2.log /tmp/diag/install-canary.log /tmp/diag/available.log || true
             exit 1
           fi
       - name: Upload SDK diagnostics
