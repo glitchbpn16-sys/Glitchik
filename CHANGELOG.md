@@ -1,3 +1,13 @@
+## 0.21.0
+- New pure-Kotlin `:extractors` module: Audius public API (trending, search, streaming, creator-allowed downloads with ID3 tags + artwork), SoundCloud gateway parser, direct/HLS media classifier, own JSON parser. Fully unit-tested.
+- Smart search: layout conversion (EN↔RU), transliteration both ways, Damerau–Levenshtein typo tolerance, suggestions, search history, ranked local results.
+- Player: 19 styles with own geometry (button shapes, artwork radius, linear/thick/waveform progress), swipe gestures on artwork, sleep timer, LRCLIB lyrics with synced highlighting, favorites, Media3 stream cache (256 MB LRU).
+- Glitchik Connect: UDP LAN discovery, 6-digit PIN pairing, AES-256-GCM control channel (PBKDF2 key derivation), track/queue transfer with position, remote transport, state mirroring.
+- Mascot Blobby: moods (dancing/sleepy/thinking/excited), chattiness + volume settings, original Russian phrases per event; lives on artwork.
+- Design Studio: player style picker, corner radius and surface transparency sliders, preset export/import via clipboard, undo and reset.
+- minSdk lowered 24 → 21 (Android 5.0); adaptive launcher icon added.
+- CI: unit tests gate the build, optional permanent release signing from GitHub Secrets, automatic Release publication on `v*` tags.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.

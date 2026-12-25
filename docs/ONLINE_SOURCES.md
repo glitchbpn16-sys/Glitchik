@@ -53,3 +53,22 @@ The player shows SoundCloud attribution and a link to the original track. Expiri
 | SoundCloud | Yes, through the gateway | Yes, for public tracks the API marks playable, subject to stream resolution |
 
 Search errors are shown per provider so one unavailable source does not hide successful results from the others.
+
+## Audius
+
+Audius is an open, decentralized music catalog with a public discovery API
+that needs no account and no API key (only the `app_name=Glitchik`
+attribution parameter). The `:extractors` module implements it:
+
+- Home shows the weekly trending chart (`GET /v1/tracks/trending`).
+- Search queries Audius together with the other providers
+  (`GET /v1/tracks/search`).
+- Tapping a playable track resolves the official stream endpoint
+  (`GET /v1/tracks/{id}/stream`, signed URL or redirect) and plays it in
+  Media3. Artist attribution stays visible (`Audius · artist`).
+- Downloads are offered only when the API reports the track as
+  downloadable by its creator (`is_downloadable` + `access.download`). The
+  file is saved to `Music/Glitchik` as MP3 with ID3 title/artist/album and
+  embedded cover art. Non-downloadable tracks cannot be downloaded in the
+  app; their stream URLs are also excluded from the persisted queue/history
+  because they are signed and short-lived.

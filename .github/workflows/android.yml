@@ -49,11 +49,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK 37
+      - name: Install Android SDK command-line tools and SDK 37
+        shell: bash
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          curl -sSL -o /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          rm -rf /tmp/cmdline-tools-extract
+          mkdir -p /tmp/cmdline-tools-extract
+          unzip -qo /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extract
+          cp -r /tmp/cmdline-tools-extract/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
@@ -64,7 +73,16 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
           test -f extractors/src/main/kotlin/com/glitchik/extractors/AudiusExtractor.kt
       - name: Run unit tests
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :extractors:test
+        shell: bash
+        run: |
+          set -uo pipefail
+          if ! gradle --no-daemon --stacktrace :app:testDebugUnitTest :extractors:test > /tmp/tests.log 2>&1; then
+            grep -E "^(e: |.*FAILED|.*error:)" /tmp/tests.log | head -30 || true
+            echo "::error title=Unit tests failed::$(grep -E '^(e: |.*FAILED)' /tmp/tests.log | head -5 | tr '\n' ' ')"
+            tail -40 /tmp/tests.log
+            exit 1
+          fi
+          tail -5 /tmp/tests.log
       - name: Prepare release keystore (optional)
         id: signing
         env:
@@ -86,10 +104,28 @@ jobs:
           GLITCHIK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           GLITCHIK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           GLITCHIK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon --stacktrace :app:assembleRelease
+        shell: bash
+        run: |
+          set -uo pipefail
+          if ! gradle --no-daemon --stacktrace :app:assembleRelease > /tmp/build.log 2>&1; then
+            grep -E "^(e: |.*error:|FAILURE)" /tmp/build.log | head -30 || true
+            echo "::error title=Build failed::Build signed release APK::$(grep -E '^(e: )' /tmp/build.log | head -3 | tr '\n' ' ')"
+            tail -40 /tmp/build.log
+            exit 1
+          fi
+          tail -5 /tmp/build.log
       - name: Build debug APK
         if: steps.signing.outputs.signed != 'true'
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        shell: bash
+        run: |
+          set -uo pipefail
+          if ! gradle --no-daemon --stacktrace :app:assembleDebug > /tmp/build.log 2>&1; then
+            grep -E "^(e: |.*error:|FAILURE)" /tmp/build.log | head -30 || true
+            echo "::error title=Build failed::Build debug APK::$(grep -E '^(e: )' /tmp/build.log | head -3 | tr '\n' ' ')"
+            tail -40 /tmp/build.log
+            exit 1
+          fi
+          tail -5 /tmp/build.log
       - name: Package APK artifact
         id: package
         shell: bash
