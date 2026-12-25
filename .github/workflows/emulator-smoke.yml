@@ -34,7 +34,7 @@ jobs:
       - uses: android-actions/setup-android@v4
       - name: Install Android SDK packages (manual cmdline-tools)
         shell: bash
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: |
           set +e
           set -u
@@ -46,7 +46,7 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           ls "$ANDROID_HOME/platforms" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-platforms::$l"; done
           ls "$ANDROID_HOME/build-tools" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-buildtools::$l"; done
-          have_ok() { [ -d "$ANDROID_HOME/platforms/android-37" ] && [ -d "$ANDROID_HOME/build-tools/37.0.0" ]; }
+          have_ok() { [ -d "$ANDROID_HOME/platforms/android-37/android.jar" ] && [ -d "$ANDROID_HOME/build-tools/37.0.0" ]; }
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           need=""
           [ -d "$ANDROID_HOME/platforms/android-37" ] || need="$need platforms;android-37"
@@ -75,14 +75,50 @@ jobs:
               yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 $need > /tmp/diag/install-canary.log 2>&1
               echo "after canary: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
             fi
+            if ! have_ok; then
+              CLI="$(command -v android || true)"
+              if [ -n "$CLI" ]; then
+                echo "::warning title=sdk-stage::android CLI attempt via $CLI"
+                yes | timeout 300 "$CLI" --sdk="$ANDROID_HOME" sdk install platforms/android-37 build-tools/37.0.0 > /tmp/diag/install-androidcli.log 2>&1
+                echo "after android cli: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
+              fi
+            fi
+            if ! have_ok; then
+              echo "::warning title=sdk-stage::probing available 37 packages (canary list)"
+              timeout 240 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 --list > /tmp/diag/list.log 2>&1
+              { grep -E "^  (platforms;android-37|build-tools;37)" /tmp/diag/list.log; grep -E "^  platforms;" /tmp/diag/list.log; } > /tmp/diag/available.log || true
+              python3 scripts/diag-tail.py /tmp/diag/available.log || true
+              for cand in $(grep -oE "platforms;android-37[0-9.]*" /tmp/diag/list.log | sort -u); do
+                if have_ok; then break; fi
+                echo "::warning title=sdk-stage::trying candidate $cand"
+                yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 "$cand" > /tmp/diag/install-cand.log 2>&1
+                d="$(ls -d "$ANDROID_HOME"/platforms/android-37* 2>/dev/null | grep -v 'android-37$' | head -1)"
+                if [ -n "$d" ]; then
+                  ln -sfn "$(basename "$d")" "$ANDROID_HOME/platforms/android-37"
+                  echo "linked platforms/android-37 -> $(basename "$d")"
+                  break
+                fi
+              done
+              if [ -d "$ANDROID_HOME/platforms/android-37" ] && [ ! -d "$ANDROID_HOME/build-tools/37.0.0" ]; then
+                for cand in $(grep -oE "build-tools;37[0-9.]*" /tmp/diag/list.log | sort -u); do
+                  echo "::warning title=sdk-stage::trying build-tools candidate $cand"
+                  yes | timeout 900 "$SM" --sdk_root="$ANDROID_HOME" --channel=3 "$cand" > /tmp/diag/install-btcand.log 2>&1
+                  d="$(ls -d "$ANDROID_HOME"/build-tools/37* 2>/dev/null | grep -v '37.0.0$' | head -1)"
+                  if [ -n "$d" ]; then
+                    ln -sfn "$(basename "$d")" "$ANDROID_HOME/build-tools/37.0.0"
+                    echo "linked build-tools/37.0.0 -> $(basename "$d")"
+                    break
+                  fi
+                done
+              fi
+            fi
           fi
           if have_ok; then
+            grep -E "ApiLevel|Pkg.Revision|AndroidVersion" "$ANDROID_HOME/platforms/android-37/source.properties" 2>/dev/null | while IFS= read -r l; do echo "::warning title=platform-info::$l"; done
             echo "SDK OK: $(ls "$ANDROID_HOME/platforms" | tr '\n' ' ')"
           else
-            echo "::error title=SDK::android-37/build-tools 37 missing after manual install"
-            timeout 240 "$SM" --sdk_root="$ANDROID_HOME" --list > /tmp/diag/list.log 2>&1
-            grep -E "android-37|build-tools;37" /tmp/diag/list.log > /tmp/diag/available.log || true
-            python3 scripts/diag-tail.py /tmp/diag/curl.log /tmp/diag/install-stable-1.log /tmp/diag/install-stable-2.log /tmp/diag/install-canary.log /tmp/diag/available.log || true
+            echo "::error title=SDK::android-37/build-tools 37 missing after all install attempts"
+            python3 scripts/diag-tail.py /tmp/diag/curl.log /tmp/diag/install-stable-1.log /tmp/diag/install-stable-2.log /tmp/diag/install-canary.log /tmp/diag/install-androidcli.log /tmp/diag/install-cand.log /tmp/diag/install-btcand.log /tmp/diag/available.log || true
             exit 1
           fi
       - name: Upload SDK diagnostics
