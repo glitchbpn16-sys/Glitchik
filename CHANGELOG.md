@@ -1,3 +1,9 @@
+## 0.22.0
+- Home and player redesigned after the Aura / Liquid Wave web concepts: time-of-day greeting, hero №1 card with cover-adaptive tint, quick-start actions, weekly chart, Audius carousels, Playlists of the Week, offline studio card, Fresh Underground grid and All-Time Hits (Audius `time=allTime`).
+- New player styles `Aura` and `Liquid Wave` (Liquid Wave is the new default; its screen is tinted by the current artwork's dominant color and uses the waveform progress).
+- Chart/hero/playlist taps now play with a real queue, so next/previous walk the list.
+- CI helper scripts for diagnostics live in `scripts/` (fetch-sdk-package, diag-tail, ci-failures, run-gradle).
+
 ## 0.21.0
 - New pure-Kotlin `:extractors` module: Audius public API (trending, search, streaming, creator-allowed downloads with ID3 tags + artwork), SoundCloud gateway parser, direct/HLS media classifier, own JSON parser. Fully unit-tested.
 - Smart search: layout conversion (EN↔RU), transliteration both ways, Damerau–Levenshtein typo tolerance, suggestions, search history, ranked local results.

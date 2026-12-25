@@ -258,6 +258,28 @@ enum class PlayerStyle(
             text = Color(0xFFF2FFF5), muted = Color(0xFFA9C9B2),
             artRadiusDp = 18f, controlShape = PlayerControlShape.ROUNDED, progress = PlayerProgressStyle.LINEAR
         )
+    ),
+    AURA(
+        title = "Aura",
+        description = "Элегантная тёмная тема: мягкое приветствие, большой герой-чарт",
+        tokens = PlayerStyleTokens(
+            backgroundTop = Color(0xFF1B1533), backgroundBottom = Color(0xFF0B0818),
+            surface = Color(0xFF241C42), border = Color(0xFF3D3468),
+            accent = Color(0xFFA78BFA), accent2 = Color(0xFFF0ABFC), onAccent = Color(0xFF1B1035),
+            text = Color(0xFFF5F3FF), muted = Color(0xFFB9B3D9),
+            artRadiusDp = 26f, controlShape = PlayerControlShape.CIRCLE, progress = PlayerProgressStyle.LINEAR
+        )
+    ),
+    LIQUID_WAVE(
+        title = "Liquid Wave",
+        description = "Экран подкрашивается под обложку трека, волнообразный прогресс",
+        tokens = PlayerStyleTokens(
+            backgroundTop = Color(0xFF0E2233), backgroundBottom = Color(0xFF08131F),
+            surface = Color(0x1FFFFFFF), border = Color(0x59FFFFFF),
+            accent = Color(0xFF67E8F9), accent2 = Color(0xFFA5B4FC), onAccent = Color(0xFF06222B),
+            text = Color(0xFFF0F9FF), muted = Color(0xFFB6CADA),
+            artRadiusDp = 30f, controlShape = PlayerControlShape.CIRCLE, progress = PlayerProgressStyle.WAVEFORM
+        )
     );
 
     /** True when this style should override the app palette wholesale (all but the default). */

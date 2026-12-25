@@ -30,7 +30,7 @@ def main():
 
     errs = [l for l in lines if l.startswith("e: ") or re.search(r"\berror:", l)]
     if errs:
-        emit("compile-errors", "\n".join(errs[:30]))
+        emit("compile-errors", "\n".join(errs[:90]), limit=6000)
 
     failed = [l for l in lines if "FAILED" in l]
     if failed:

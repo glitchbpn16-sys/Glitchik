@@ -189,7 +189,13 @@ import com.glitchik.app.mascot.MascotMood
 import com.glitchik.app.search.SearchHistoryStore
 import com.glitchik.app.search.SearchIntelligence
 import com.glitchik.app.search.SearchableTrack
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.glitchik.extractors.AudiusExtractor
+import com.glitchik.extractors.ExtractorPlaylist
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -385,7 +391,7 @@ class MainActivity : ComponentActivity() {
     private val accentChoiceState = mutableStateOf(AccentChoice.ROSE)
     private val surfaceTreatmentState = mutableStateOf(SurfaceTreatment.SOFT)
     private val miniPlayerPlacementState = mutableStateOf(MiniPlayerPlacement.BOTTOM)
-    private val playerStyleState = mutableStateOf(PlayerStyle.GLITCHIK)
+    private val playerStyleState = mutableStateOf(PlayerStyle.LIQUID_WAVE)
     private val cornerFactorState = mutableFloatStateOf(1f)
     private val surfaceAlphaState = mutableFloatStateOf(1f)
     private val mascotEnabledState = mutableStateOf(true)
@@ -394,6 +400,8 @@ class MainActivity : ComponentActivity() {
     private val favoritesState = mutableStateOf<List<FavoriteTrack>>(emptyList())
     private val searchHistoryState = mutableStateOf<List<String>>(emptyList())
     private val audiusTrendingState = mutableStateOf<List<OnlineCatalogItem>>(emptyList())
+    private val audiusLegendsState = mutableStateOf<List<OnlineCatalogItem>>(emptyList())
+    private val audiusPlaylistsState = mutableStateOf<List<ExtractorPlaylist>>(emptyList())
     private val connectPeersState = mutableStateOf<List<ConnectPeer>>(emptyList())
     private val connectStatusState = mutableStateOf("Connect не запущен")
     private val connectHostingState = mutableStateOf(false)
@@ -447,6 +455,8 @@ class MainActivity : ComponentActivity() {
             }
         )
         loadAudiusTrending()
+        loadAudiusLegends()
+        loadAudiusPlaylists()
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         mascotTts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
@@ -470,8 +480,8 @@ class MainActivity : ComponentActivity() {
             it.name == prefs.getString("mini_player_placement", MiniPlayerPlacement.BOTTOM.name)
         } ?: MiniPlayerPlacement.BOTTOM
         playerStyleState.value = PlayerStyle.entries.firstOrNull {
-            it.name == prefs.getString("player_style", PlayerStyle.GLITCHIK.name)
-        } ?: PlayerStyle.GLITCHIK
+            it.name == prefs.getString("player_style", PlayerStyle.LIQUID_WAVE.name)
+        } ?: PlayerStyle.LIQUID_WAVE
         cornerFactorState.floatValue = prefs.getFloat("corner_factor", 1f).coerceIn(0.4f, 2f)
         surfaceAlphaState.floatValue = prefs.getFloat("surface_alpha", 1f).coerceIn(0.2f, 2f)
         mascotEnabledState.value = prefs.getBoolean("mascot_enabled", true)
@@ -501,6 +511,10 @@ class MainActivity : ComponentActivity() {
                 favorites = favoritesState.value,
                 searchHistory = searchHistoryState.value,
                 audiusTrending = audiusTrendingState.value,
+                audiusLegends = audiusLegendsState.value,
+                audiusPlaylists = audiusPlaylistsState.value,
+                onPlayAudiusQueue = { items, start -> playAudiusItems(items, start) },
+                onOpenAudiusPlaylist = { playlist -> playAudiusPlaylist(playlist) },
                 connectPeers = connectPeersState.value,
                 connectStatus = connectStatusState.value,
                 connectHosting = connectHostingState.value,
@@ -642,7 +656,7 @@ class MainActivity : ComponentActivity() {
         miniPlayerPlacementState.value = MiniPlayerPlacement.entries.firstOrNull { it.name == snapshot.miniPlacement }
             ?: MiniPlayerPlacement.BOTTOM
         playerStyleState.value = PlayerStyle.entries.firstOrNull { it.name == snapshot.playerStyle }
-            ?: PlayerStyle.GLITCHIK
+            ?: PlayerStyle.LIQUID_WAVE
         cornerFactorState.floatValue = snapshot.cornerFactor.coerceIn(0.4f, 2f)
         surfaceAlphaState.floatValue = snapshot.surfaceAlpha.coerceIn(0.2f, 2f)
         mascotEnabledState.value = snapshot.mascotEnabled
@@ -742,10 +756,30 @@ class MainActivity : ComponentActivity() {
         onlineScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    AudiusExtractor().trendingTracks(limit = 10).map { track -> track.toCatalogItem() }
+                    AudiusExtractor().trendingTracks(limit = 24).map { track -> track.toCatalogItem() }
                 }
             }.onSuccess { items -> audiusTrendingState.value = items }
                 .onFailure { /* Home section simply stays hidden offline. */ }
+        }
+    }
+
+    private fun loadAudiusLegends() {
+        onlineScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    AudiusExtractor().trendingTracks(limit = 20, time = "allTime").map { track -> track.toCatalogItem() }
+                }
+            }.onSuccess { items -> audiusLegendsState.value = items }
+                .onFailure { /* Section simply stays hidden offline. */ }
+        }
+    }
+
+    private fun loadAudiusPlaylists() {
+        onlineScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { AudiusExtractor().trendingPlaylists(limit = 12) }
+            }.onSuccess { playlists -> audiusPlaylistsState.value = playlists }
+                .onFailure { /* Section simply stays hidden offline. */ }
         }
     }
 
@@ -1318,6 +1352,90 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun playAudiusItems(items: List<OnlineCatalogItem>, startItem: OnlineCatalogItem) {
+        val controller = controllerState.value
+        if (controller == null) {
+            Toast.makeText(this, "Плеер ещё подключается.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val playable = items.filter { it.playable }
+        if (playable.isEmpty()) {
+            Toast.makeText(this, "Эти треки недоступны для воспроизведения по настройкам авторов.", Toast.LENGTH_LONG).show()
+            return
+        }
+        onlineScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val extractor = AudiusExtractor()
+                    playable.mapNotNull { item ->
+                        runCatching { extractor.resolveStreamUrl(item.id) }.getOrNull()?.let { streamUrl ->
+                            TrackEntry(
+                                uri = Uri.parse(streamUrl),
+                                title = item.title,
+                                artist = "${item.creator} · Audius",
+                                album = item.collection,
+                                artworkUri = item.artworkUrl?.let(Uri::parse),
+                                sourceId = "audius:${item.id}",
+                                playbackMimeType = "audio/mpeg"
+                            )
+                        }
+                    }
+                }
+            }.onSuccess { tracks ->
+                if (tracks.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "Не удалось получить потоки Audius.", Toast.LENGTH_LONG).show()
+                    return@onSuccess
+                }
+                val startIndex = tracks.indexOfFirst { it.sourceId == "audius:${startItem.id}" }.coerceAtLeast(0)
+                queueState.value = tracks
+                controller.setMediaItems(tracks.map(TrackEntry::toMediaItem), startIndex, 0L)
+                controller.prepare()
+                controller.play()
+                speakMascotEvent(MascotEvent.PLAY)
+            }.onFailure { error ->
+                speakMascotEvent(MascotEvent.ERROR)
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Не удалось получить потоки Audius.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun playAudiusPlaylist(playlist: ExtractorPlaylist) {
+        if (playlist.trackIds.isEmpty()) {
+            Toast.makeText(this, "Плейлист пуст или ещё не загрузился.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (controllerState.value == null) {
+            Toast.makeText(this, "Плеер ещё подключается.", Toast.LENGTH_LONG).show()
+            return
+        }
+        onlineScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val extractor = AudiusExtractor()
+                    playlist.trackIds.take(20)
+                        .mapNotNull { id -> runCatching { extractor.trackById(id) }.getOrNull() }
+                        .map { track -> track.toCatalogItem() }
+                }
+            }.onSuccess { items ->
+                if (items.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "Не удалось загрузить треки плейлиста.", Toast.LENGTH_LONG).show()
+                } else {
+                    playAudiusItems(items, items.first())
+                }
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "Не удалось загрузить плейлист Audius.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     private fun openProviderLink(rawUrl: String) {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
         val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
@@ -1806,6 +1924,10 @@ private fun GlitchikApp(
     favorites: List<FavoriteTrack>,
     searchHistory: List<String>,
     audiusTrending: List<OnlineCatalogItem>,
+    audiusLegends: List<OnlineCatalogItem>,
+    audiusPlaylists: List<ExtractorPlaylist>,
+    onPlayAudiusQueue: (List<OnlineCatalogItem>, OnlineCatalogItem) -> Unit,
+    onOpenAudiusPlaylist: (ExtractorPlaylist) -> Unit,
     connectPeers: List<ConnectPeer>,
     connectStatus: String,
     connectHosting: Boolean,
@@ -2155,12 +2277,15 @@ private fun GlitchikApp(
                             modifier = Modifier.weight(1f), colors = colors, preset = visualPreset,
                             greeting = greetingByTime(),
                             trending = audiusTrending,
+                            legends = audiusLegends,
+                            playlists = audiusPlaylists,
                             isPlaying = isPlaying,
                             mascotEnabled = mascotEnabled,
                             onOpenSearch = { selectedTab = AppTab.SEARCH },
                             onOpenLibrary = { selectedTab = AppTab.LIBRARY },
                             onOpenSpotify = launchSpotifyLibrary,
-                            onPlayTrending = onPlayCatalogItem,
+                            onPlayQueue = onPlayAudiusQueue,
+                            onOpenPlaylist = onOpenAudiusPlaylist,
                             onMascotSpeak = onMascotSpeak
                         )
                         AppTab.NOW_PLAYING -> PlayerScreen(
@@ -2656,23 +2781,396 @@ private fun DividerLine(colors: GlitchPalette) {
 }
 
 @Composable
+private val coverTintCache = mutableMapOf<String, Color>()
+
+private fun darken(color: Color, factor: Float): Color =
+    Color(color.red * factor, color.green * factor, color.blue * factor, color.alpha)
+
+/** Average non-extreme color of an artwork URL, or null when unavailable. */
+private fun dominantColor(url: String): Color? = runCatching {
+    val conn = URL(url).openConnection() as? HttpURLConnection ?: return null
+    conn.connectTimeout = 8_000
+    conn.readTimeout = 8_000
+    conn.instanceFollowRedirects = true
+    conn.inputStream.use { input ->
+        val bmp = BitmapFactory.decodeStream(input) ?: return null
+        val small = Bitmap.createScaledBitmap(bmp, 24, 24, true)
+        var rSum = 0L
+        var gSum = 0L
+        var bSum = 0L
+        var count = 0L
+        for (x in 0 until small.width) {
+            for (y in 0 until small.height) {
+                val px = small.getPixel(x, y)
+                val cr = android.graphics.Color.red(px)
+                val cg = android.graphics.Color.green(px)
+                val cb = android.graphics.Color.blue(px)
+                val mx = maxOf(cr, cg, cb)
+                if (mx < 40 || mx > 235) continue
+                rSum += cr
+                gSum += cg
+                bSum += cb
+                count++
+            }
+        }
+        if (count == 0L) null
+        else Color((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt())
+    }
+}.getOrNull()
+
+@Composable
+private fun rememberCoverTint(url: String?): Color? {
+    if (url.isNullOrBlank()) return null
+    var tint by remember(url) { mutableStateOf(coverTintCache[url]) }
+    LaunchedEffect(url) {
+        if (tint == null) {
+            val computed = withContext(Dispatchers.IO) { dominantColor(url) }
+            if (computed != null) {
+                coverTintCache[url] = computed
+                tint = computed
+            }
+        }
+    }
+    return tint
+}
+
+@Composable
+private fun SectionHeader(title: String, subtitle: String, colors: GlitchPalette) {
+    Column {
+        Text(title, color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = colors.muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun CoverImage(url: String?, colors: GlitchPalette, cornerRadiusDp: Float, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadiusDp.dp))
+            .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!url.isNullOrBlank()) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                Icons.Filled.MusicNote,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(item: OnlineCatalogItem, colors: GlitchPalette, onClick: () -> Unit) {
+    val tint = rememberCoverTint(item.artworkUrl)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(300.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .clickable(onClick = onClick)
+            .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd)))
+    ) {
+        if (!item.artworkUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = item.artworkUrl,
+                contentDescription = "Обложка: ${item.title}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                Icons.Filled.MusicNote,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.align(Alignment.Center).size(72.dp)
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.82f))
+                )
+            )
+        )
+        if (tint != null) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), Color.Transparent))
+                )
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = colors.primary,
+            modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
+        ) {
+            Text(
+                "№1 В ТРЕНДЕ",
+                color = colors.onPrimary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            )
+        }
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).padding(18.dp).fillMaxWidth(0.78f)
+        ) {
+            Text(
+                item.title,
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                item.creator,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            item.badge?.let { badge ->
+                Spacer(Modifier.height(6.dp))
+                Text(badge, color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, maxLines = 1)
+            }
+        }
+        Surface(
+            shape = CircleShape,
+            color = colors.primary,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).size(56.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = "Слушать ${item.title}",
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAction(
+    modifier: Modifier,
+    icon: ImageVector,
+    label: String,
+    colors: GlitchPalette,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(label, color = colors.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ChartRow(rank: Int, item: OnlineCatalogItem, colors: GlitchPalette, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "№$rank",
+                color = colors.primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.width(36.dp)
+            )
+            CoverImage(item.artworkUrl, colors, 12f, Modifier.size(52.dp))
+            Spacer(Modifier.width(11.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    item.title,
+                    color = colors.text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    item.creator,
+                    color = colors.muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                item.badge?.let { badge ->
+                    Text(badge, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = "Слушать ${item.title}",
+                tint = colors.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoverCard(item: OnlineCatalogItem, colors: GlitchPalette, onClick: () -> Unit) {
+    Column(modifier = Modifier.width(132.dp).clickable(onClick = onClick)) {
+        CoverImage(item.artworkUrl, colors, 18f, Modifier.size(132.dp))
+        Spacer(Modifier.height(7.dp))
+        Text(
+            item.title,
+            color = colors.text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            item.creator,
+            color = colors.muted,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        item.badge?.let { badge ->
+            Text(badge, color = colors.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun CoverGridCell(modifier: Modifier, item: OnlineCatalogItem, colors: GlitchPalette, onClick: () -> Unit) {
+    Column(modifier = modifier.clickable(onClick = onClick)) {
+        CoverImage(item.artworkUrl, colors, 16f, Modifier.fillMaxWidth().aspectRatio(1f))
+        Spacer(Modifier.height(6.dp))
+        Text(
+            item.title,
+            color = colors.text,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            item.creator,
+            color = colors.muted,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun PlaylistCard(playlist: ExtractorPlaylist, colors: GlitchPalette, onClick: () -> Unit) {
+    Column(modifier = Modifier.width(148.dp).clickable(onClick = onClick)) {
+        CoverImage(playlist.artworkUrl, colors, 18f, Modifier.size(148.dp))
+        Spacer(Modifier.height(7.dp))
+        Text(
+            playlist.title,
+            color = colors.text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            playlist.owner,
+            color = colors.muted,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (playlist.trackIds.isNotEmpty()) {
+            Text("${playlist.trackIds.size} треков", color = colors.muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun SourceRow(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    subtitle: String,
+    colors: GlitchPalette,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceStrong,
+        border = BorderStroke(1.dp, colors.border)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colors.surface,
+                modifier = Modifier.size(46.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = colors.muted, fontSize = 11.sp)
+            }
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = colors.primary)
+        }
+    }
+}
+
 private fun HomeScreen(
     modifier: Modifier,
     colors: GlitchPalette,
     preset: VisualPreset,
     greeting: String,
     trending: List<OnlineCatalogItem>,
+    legends: List<OnlineCatalogItem>,
+    playlists: List<ExtractorPlaylist>,
     isPlaying: Boolean,
     mascotEnabled: Boolean,
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSpotify: () -> Unit,
-    onPlayTrending: (OnlineCatalogItem) -> Unit,
+    onPlayQueue: (List<OnlineCatalogItem>, OnlineCatalogItem) -> Unit,
+    onOpenPlaylist: (ExtractorPlaylist) -> Unit,
     onMascotSpeak: () -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (mascotEnabled) {
@@ -2696,165 +3194,157 @@ private fun HomeScreen(
             Spacer(Modifier.width(13.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(greeting, color = colors.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                Text("Главная · онлайн-музыка и твои источники", color = colors.muted, fontSize = 12.sp)
+                Text(
+                    "Миллионы треков независимых артистов из каталога Audius. Включайте — цвета подстроятся под обложку.",
+                    color = colors.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                )
             }
         }
-        GlitchPanel(
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            preset = preset,
-            shape = RoundedCornerShape(24.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)
-        ) {
-            Text("Найди, что послушать", color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Открывай онлайн-источники через поиск. Локальные файлы, плейлисты и история находятся отдельно в медиатеке.",
-                color = colors.muted, fontSize = 12.sp, lineHeight = 17.sp
-            )
-            Spacer(Modifier.height(13.dp))
-            Button(
-                onClick = onOpenSearch,
+
+        if (trending.isEmpty()) {
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(15.dp)
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surfaceStrong,
+                border = BorderStroke(1.dp, colors.border)
             ) {
-                Icon(Icons.Filled.Search, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Перейти к поиску")
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Каталог Audius недоступен", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Нет сети или каталог пуст. Локальная музыка и скачанное доступны в медиатеке.",
+                        color = colors.muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    Spacer(Modifier.height(13.dp))
+                    Button(onClick = onOpenLibrary, shape = RoundedCornerShape(15.dp)) {
+                        Icon(Icons.Filled.LibraryMusic, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Открыть медиатеку")
+                    }
+                }
+            }
+        } else {
+            val hero = trending.first()
+            HeroCard(hero, colors) { onPlayQueue(trending, hero) }
+
+            SectionHeader("Быстрый старт", "Популярное прямо сейчас", colors)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickAction(Modifier.weight(1f), Icons.Filled.Search, "Поиск", colors) { onOpenSearch() }
+                QuickAction(Modifier.weight(1f), Icons.Filled.LibraryMusic, "Медиатека", colors) { onOpenLibrary() }
+                QuickAction(Modifier.weight(1f), Icons.Filled.Shuffle, "Случайное", colors) {
+                    onPlayQueue(trending, trending.random())
+                }
+                QuickAction(Modifier.weight(1f), Icons.Filled.GraphicEq, "Spotify", colors) { onOpenSpotify() }
+            }
+
+            SectionHeader("В тренде на этой неделе", "Свежий чарт открытой платформы Audius", colors)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                trending.drop(1).take(6).forEachIndexed { index, item ->
+                    ChartRow(rank = index + 2, item = item, colors = colors) { onPlayQueue(trending, item) }
+                }
+            }
+
+            val carousel = trending.drop(7).take(8)
+            if (carousel.isNotEmpty()) {
+                SectionHeader("Что слушает Audius", "Популярное прямо сейчас", colors)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(carousel) { item ->
+                        CoverCard(item, colors) { onPlayQueue(trending, item) }
+                    }
+                }
             }
         }
-        if (trending.isNotEmpty()) {
-            Column {
-                Text("В тренде на этой неделе", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Свежий чарт открытой платформы Audius · без аккаунта и рекламы", color = colors.muted, fontSize = 11.sp)
-                Spacer(Modifier.height(8.dp))
-                trending.take(5).forEachIndexed { index, item ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
-                            .clickable { onPlayTrending(item) },
-                        shape = RoundedCornerShape(18.dp),
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.border)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                "№${index + 1}",
-                                color = colors.primary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black,
-                                modifier = Modifier.width(34.dp)
-                            )
-                            Box(
-                                modifier = Modifier.size(50.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!item.artworkUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = item.artworkUrl,
-                                        contentDescription = "Обложка: ${item.title}",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
-                            }
-                            Spacer(Modifier.width(11.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    item.title,
-                                    color = colors.text,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    item.creator,
-                                    color = colors.muted,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                item.badge?.let { badge ->
-                                    Text(badge, color = colors.primary, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Слушать ${item.title}", tint = colors.primary)
+
+        if (playlists.isNotEmpty()) {
+            SectionHeader("Плейлисты недели", "Подборки от артистов и кураторов", colors)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(playlists) { playlist ->
+                    PlaylistCard(playlist, colors) { onOpenPlaylist(playlist) }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary),
+            shape = RoundedCornerShape(24.dp),
+            color = colors.surfaceStrong,
+            border = BorderStroke(1.dp, colors.border)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(50.dp).clip(RoundedCornerShape(16.dp))
+                        .background(Brush.linearGradient(listOf(colors.coverStart, colors.coverMiddle, colors.coverEnd))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Офлайн-студия", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Скачанное и локальное — играет без сети",
+                        color = colors.muted,
+                        fontSize = 12.sp
+                    )
+                }
+                Icon(Icons.Filled.ArrowForward, contentDescription = "Открыть медиатеку", tint = colors.primary)
+            }
+        }
+
+        if (trending.size > 15) {
+            val fresh = trending.drop(15).take(9)
+            SectionHeader("Свежий андеграунд", "Открытия, о которых ещё не знают", colors)
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                fresh.chunked(3).forEach { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowItems.forEach { item ->
+                            CoverGridCell(Modifier.weight(1f), item, colors) { onPlayQueue(trending, item) }
                         }
+                        repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
         }
-        Text("Музыкальные источники", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.surfaceStrong,
-            border = BorderStroke(1.dp, colors.border)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch).padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF242424), modifier = Modifier.size(48.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color(0xFFFF4545), modifier = Modifier.size(29.dp))
-                    }
+
+        if (legends.isNotEmpty()) {
+            SectionHeader("Хиты всех времён", "Самые популярные треки за всю историю Audius", colors)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(legends) { item ->
+                    CoverCard(item, colors) { onPlayQueue(legends, item) }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("YouTube", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Поиск видео и музыкальных выступлений", color = colors.muted, fontSize = 11.sp)
-                }
-                Icon(Icons.Filled.Search, contentDescription = "Искать на YouTube", tint = colors.primary)
             }
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.surfaceStrong,
-            border = BorderStroke(1.dp, colors.border)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSpotify).padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF173B2A), modifier = Modifier.size(48.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = Color(0xFF4DE28B), modifier = Modifier.size(28.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Spotify", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Сохранённые треки и управление через Spotify Web Player", color = colors.muted, fontSize = 11.sp)
-                }
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть Spotify", tint = colors.primary)
-            }
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.surface.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, colors.border.copy(alpha = 0.75f))
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary).padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(27.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Локальная музыка", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Отдельная библиотека файлов, альбомов и плейлистов", color = colors.muted, fontSize = 11.sp)
-                }
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Открыть медиатеку", tint = colors.primary)
-            }
+
+        SectionHeader("Музыкальные источники", "Онлайн и локальная музыка", colors)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SourceRow(
+                icon = Icons.Filled.PlayCircle,
+                tint = Color(0xFFFF4545),
+                title = "YouTube",
+                subtitle = "Поиск видео и музыкальных выступлений",
+                colors = colors
+            ) { onOpenSearch() }
+            SourceRow(
+                icon = Icons.Filled.GraphicEq,
+                tint = Color(0xFF4DE28B),
+                title = "Spotify",
+                subtitle = "Сохранённые треки и Web Player",
+                colors = colors
+            ) { onOpenSpotify() }
+            SourceRow(
+                icon = Icons.Filled.LibraryMusic,
+                tint = colors.secondary,
+                title = "Локальная музыка",
+                subtitle = "Файлы, альбомы, плейлисты и загрузки",
+                colors = colors
+            ) { onOpenLibrary() }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -3237,8 +3727,21 @@ private fun PlayerScreen(
         }
     }
 
+    val coverTint = if (playerStyle == PlayerStyle.LIQUID_WAVE) {
+        rememberCoverTint(artworkUri?.toString())
+    } else {
+        null
+    }
+    val screenBrush: Brush? = when (playerStyle) {
+        PlayerStyle.LIQUID_WAVE -> Brush.verticalGradient(
+            listOf(darken(coverTint ?: styleTokens.backgroundTop, 0.55f), styleTokens.backgroundTop, styleTokens.backgroundBottom)
+        )
+        PlayerStyle.AURA -> Brush.verticalGradient(listOf(styleTokens.backgroundTop, styleTokens.backgroundBottom))
+        else -> null
+    }
     Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .then(if (screenBrush != null) Modifier.background(screenBrush) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         GlitchPanel(

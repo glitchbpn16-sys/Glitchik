@@ -18,8 +18,8 @@ android {
         // Android 5.0: widest practical floor for Media3/Compose/Coil stack.
         minSdk = 24
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.21.0"
+        versionCode = 24
+        versionName = "0.22.0"
     }
 
     signingConfigs {

@@ -96,6 +96,45 @@ jobs:
             python3 scripts/diag-tail.py /tmp/diag/fetch-android-37.0.log /tmp/diag/fetch-android-37.1.log /tmp/diag/fetch-android-37.2.log /tmp/diag/fetch-buildtools.log /tmp/diag/fetch-platform-tools.log || true
             exit 1
           fi
+      - name: Probe AAR minSdk (temporary)
+        shell: bash
+        run: |
+          set +e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          probe() {
+            url="$1"; name="$2"
+            f=/tmp/probe.aar
+            if curl -fsSL -o "$f" "$url" 2>/dev/null; then
+              raw=$("$AAPT2" dump xmltree "$f" --file AndroidManifest.xml 2>/dev/null | grep "minSdkVersion" | head -1 | awk '{print $NF}' | tr -d '\r')
+              ms="?"
+              if [ -n "$raw" ]; then ms=$((raw)); fi
+              echo "::warning title=minSdkProbe::$name minSdk=$ms"
+            else
+              echo "::warning title=minSdkProbe::$name DOWNLOAD-FAILED"
+            fi
+          }
+          G=https://dl.google.com/android/repository/maven2
+          C=https://repo1.maven.org/maven2
+          probe "$G/androidx/compose/foundation/foundation-android/1.7.6/foundation-android-1.7.6.aar" "foundation-android:1.7.6"
+          probe "$G/androidx/compose/foundation/foundation-android/1.8.3/foundation-android-1.8.3.aar" "foundation-android:1.8.3"
+          probe "$G/androidx/compose/foundation/foundation-android/1.9.4/foundation-android-1.9.4.aar" "foundation-android:1.9.4"
+          probe "$G/androidx/compose/foundation/foundation-android/1.10.4/foundation-android-1.10.4.aar" "foundation-android:1.10.4"
+          probe "$G/androidx/compose/ui/ui-android/1.7.6/ui-android-1.7.6.aar" "ui-android:1.7.6"
+          probe "$G/androidx/compose/ui/ui-android/1.9.4/ui-android-1.9.4.aar" "ui-android:1.9.4"
+          probe "$G/androidx/compose/material3/material3-android/1.3.1/material3-android-1.3.1.aar" "material3-android:1.3.1"
+          probe "$G/androidx/compose/material3/material3-android/1.4.0/material3-android-1.4.0.aar" "material3-android:1.4.0"
+          probe "$G/androidx/compose/animation/animation-android/1.7.6/animation-android-1.7.6.aar" "animation-android:1.7.6"
+          probe "$G/androidx/activity/activity-compose/1.9.3/activity-compose-1.9.3.aar" "activity-compose:1.9.3"
+          probe "$G/androidx/activity/activity-compose/1.10.1/activity-compose-1.10.1.aar" "activity-compose:1.10.1"
+          probe "$G/androidx/core/core-ktx/1.13.1/core-ktx-1.13.1.aar" "core-ktx:1.13.1"
+          probe "$G/androidx/core/core-ktx/1.15.0/core-ktx-1.15.0.aar" "core-ktx:1.15.0"
+          probe "$G/androidx/lifecycle/lifecycle-runtime-ktx/2.8.7/lifecycle-runtime-ktx-2.8.7.aar" "lifecycle-runtime-ktx:2.8.7"
+          probe "$G/androidx/media3/media3-session/1.4.1/media3-session-1.4.1.aar" "media3-session:1.4.1"
+          probe "$G/androidx/media3/media3-session/1.8.0/media3-session-1.8.0.aar" "media3-session:1.8.0"
+          probe "$G/androidx/media3/media3-exoplayer/1.4.1/media3-exoplayer-1.4.1.aar" "media3-exoplayer:1.4.1"
+          probe "$C/io/coil-kt/coil3/coil-android/3.4.0/coil-android-3.4.0.aar" "coil-android:3.4.0"
+          probe "$G/androidx/compose/material/material-icons-extended-android/1.7.6/material-icons-extended-android-1.7.6.aar" "icons-extended:1.7.6"
       - name: Upload SDK diagnostics
         if: always()
         uses: actions/upload-artifact@v4

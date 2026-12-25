@@ -21,9 +21,10 @@ class AudiusExtractor(
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val appName: String = "Glitchik"
 ) {
-    fun trendingTracks(limit: Int = 10): List<ExtractorTrack> {
+    fun trendingTracks(limit: Int = 10, time: String? = null): List<ExtractorTrack> {
         val safeLimit = limit.coerceIn(1, 50)
-        val json = ExtractorHttp.getText("$baseUrl/tracks/trending?limit=$safeLimit&offset=0&app_name=${ExtractorHttp.encode(appName)}")
+        val timeParam = if (time.isNullOrBlank()) "" else "&time=${ExtractorHttp.encode(time)}"
+        val json = ExtractorHttp.getText("$baseUrl/tracks/trending?limit=$safeLimit&offset=0$timeParam&app_name=${ExtractorHttp.encode(appName)}")
         return parseTracks(json)
     }
 
