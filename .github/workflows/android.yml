@@ -114,7 +114,7 @@ jobs:
               echo "::warning title=minSdkProbe::$name DOWNLOAD-FAILED"
             fi
           }
-          G=https://dl.google.com/android/repository/maven2
+          G=https://dl.google.com/dl/android/maven2
           C=https://repo1.maven.org/maven2
           probe "$G/androidx/compose/foundation/foundation-android/1.7.6/foundation-android-1.7.6.aar" "foundation-android:1.7.6"
           probe "$G/androidx/compose/foundation/foundation-android/1.8.3/foundation-android-1.8.3.aar" "foundation-android:1.8.3"

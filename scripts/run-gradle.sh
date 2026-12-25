@@ -11,10 +11,10 @@ while :; do
     tail -5 "$log"
     exit 0
   fi
-  if [ "$attempt" -lt 3 ] && grep -qE "was not found in any of the following|Could not resolve|Could not GET|Could not HEAD|Connection reset|Bad Gateway|Service Unavailable|Read timed out|Connect timed out|Received status code" "$log"; then
+  if [ "$attempt" -lt 5 ] && grep -qE "was not found in any of the following|Could not resolve|Could not GET|Could not HEAD|Connection reset|Bad Gateway|Service Unavailable|Read timed out|Connect timed out|Received status code" "$log"; then
     attempt=$((attempt + 1))
     echo "transient resolution/network failure; retrying (attempt $attempt)..."
-    sleep 20
+    sleep 30
     continue
   fi
   grep -E "^(e: |.*FAILED|.*error:|FAILURE)" "$log" | head -30 || true
