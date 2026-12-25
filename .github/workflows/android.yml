@@ -53,8 +53,18 @@ jobs:
       - name: Install Android SDK 37
         shell: bash
         run: |
-          set -eu
-          "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${ANDROID_HOME:-/usr/local/lib/android/sdk}" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          set -u
+          SDKMANAGER="$(command -v sdkmanager || find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          echo "sdkmanager=$SDKMANAGER"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error title=SDK install failed::sdkmanager binary not found on runner"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          if ! "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;36.0.0"; then
+            echo "::error title=SDK install failed::sdkmanager package install failed"
+            exit 1
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
