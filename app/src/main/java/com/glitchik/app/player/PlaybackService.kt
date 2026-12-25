@@ -144,7 +144,7 @@ class PlaybackService : MediaSessionService() {
         player = exoPlayer
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
-        connectEqualizerToSession(exoPlayer.audioSessionId)
+        runCatching { connectEqualizerToSession(exoPlayer.audioSessionId) }
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 

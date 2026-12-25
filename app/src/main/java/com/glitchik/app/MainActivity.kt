@@ -3217,15 +3217,15 @@ private fun HomeScreen(
                 }
             }
         } else {
-            val hero = trending.first()
-            HeroCard(hero, colors) { onPlayQueue(trending, hero) }
+            val hero = trending.firstOrNull()
+            if (hero != null) HeroCard(hero, colors) { onPlayQueue(trending, hero) }
 
             SectionHeader("Быстрый старт", "Популярное прямо сейчас", colors)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickAction(Modifier.weight(1f), Icons.Filled.Search, "Поиск", colors) { onOpenSearch() }
                 QuickAction(Modifier.weight(1f), Icons.Filled.LibraryMusic, "Медиатека", colors) { onOpenLibrary() }
                 QuickAction(Modifier.weight(1f), Icons.Filled.Shuffle, "Случайное", colors) {
-                    onPlayQueue(trending, trending.random())
+                    trending.firstOrNull()?.let { onPlayQueue(trending, it) }
                 }
                 QuickAction(Modifier.weight(1f), Icons.Filled.GraphicEq, "Spotify", colors) { onOpenSpotify() }
             }
