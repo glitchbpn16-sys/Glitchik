@@ -115,7 +115,7 @@ jobs:
           set -uo pipefail
           if ! gradle --no-daemon --stacktrace :app:testDebugUnitTest :extractors:test > /tmp/tests.log 2>&1; then
             grep -E "^(e: |.*FAILED|.*error:)" /tmp/tests.log | head -30 || true
-            echo "::error title=Unit tests failed::$(grep -E '^(e: |.*FAILED)' /tmp/tests.log | head -5 | tr '\n' ' ')"
+            python3 scripts/ci-failures.py /tmp/tests.log || true
             tail -40 /tmp/tests.log
             exit 1
           fi
@@ -146,7 +146,7 @@ jobs:
           set -uo pipefail
           if ! gradle --no-daemon --stacktrace :app:assembleRelease > /tmp/build.log 2>&1; then
             grep -E "^(e: |.*error:|FAILURE)" /tmp/build.log | head -30 || true
-            echo "::error title=Build failed::Build signed release APK::$(grep -E '^(e: )' /tmp/build.log | head -3 | tr '\n' ' ')"
+            python3 scripts/ci-failures.py /tmp/build.log || true
             tail -40 /tmp/build.log
             exit 1
           fi
@@ -158,7 +158,7 @@ jobs:
           set -uo pipefail
           if ! gradle --no-daemon --stacktrace :app:assembleDebug > /tmp/build.log 2>&1; then
             grep -E "^(e: |.*error:|FAILURE)" /tmp/build.log | head -30 || true
-            echo "::error title=Build failed::Build debug APK::$(grep -E '^(e: )' /tmp/build.log | head -3 | tr '\n' ' ')"
+            python3 scripts/ci-failures.py /tmp/build.log || true
             tail -40 /tmp/build.log
             exit 1
           fi
