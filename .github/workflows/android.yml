@@ -102,16 +102,25 @@ jobs:
           set +e
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          OUT="aapt2 executable: $(test -x "$AAPT2" && echo yes || echo NO) ($AAPT2)"
           probe() {
             url="$1"; name="$2"
             f=/tmp/probe.aar
             if curl -fsSL -o "$f" "$url" 2>/dev/null; then
-              raw=$("$AAPT2" dump xmltree "$f" --file AndroidManifest.xml 2>/dev/null | grep "minSdkVersion" | head -1 | awk '{print $NF}' | tr -d '\r')
+              dump=$("$AAPT2" dump xmltree "$f" --file AndroidManifest.xml 2>&1)
+              raw=$(printf '%s' "$dump" | grep "minSdkVersion" | head -1 | awk '{print $NF}' | tr -d '\r')
               ms="?"
-              if [ -n "$raw" ]; then ms=$((raw)); fi
-              echo "::warning title=minSdkProbe::$name minSdk=$ms"
+              if [ -n "$raw" ]; then ms=$((raw)) 2>/dev/null || ms="raw:$raw"; fi
+              OUT="$OUT
+          $name minSdk=$ms"
+              if [ "$name" = "foundation-android:1.7.6" ]; then
+                OUT="$OUT
+          --- sample dump foundation-android:1.7.6 ---
+          $(printf '%s' "$dump" | head -14 | sed 's/^/    /')"
+              fi
             else
-              echo "::warning title=minSdkProbe::$name DOWNLOAD-FAILED"
+              OUT="$OUT
+          $name DOWNLOAD-FAILED"
             fi
           }
           G=https://dl.google.com/dl/android/maven2
@@ -135,6 +144,7 @@ jobs:
           probe "$G/androidx/media3/media3-exoplayer/1.4.1/media3-exoplayer-1.4.1.aar" "media3-exoplayer:1.4.1"
           probe "$C/io/coil-kt/coil3/coil-android/3.4.0/coil-android-3.4.0.aar" "coil-android:3.4.0"
           probe "$G/androidx/compose/material/material-icons-extended-android/1.7.6/material-icons-extended-android-1.7.6.aar" "icons-extended:1.7.6"
+          python3 -c "import sys; d=sys.stdin.read().replace('%','%25').replace(chr(10),'%0A'); print('::warning title=minSdkProbe::'+d)" <<< "$OUT"
       - name: Upload SDK diagnostics
         if: always()
         uses: actions/upload-artifact@v4

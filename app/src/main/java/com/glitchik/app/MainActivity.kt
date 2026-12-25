@@ -2780,7 +2780,6 @@ private fun DividerLine(colors: GlitchPalette) {
     )
 }
 
-@Composable
 private val coverTintCache = mutableMapOf<String, Color>()
 
 private fun darken(color: Color, factor: Float): Color =
@@ -3151,6 +3150,7 @@ private fun SourceRow(
     }
 }
 
+@Composable
 private fun HomeScreen(
     modifier: Modifier,
     colors: GlitchPalette,
@@ -3294,7 +3294,7 @@ private fun HomeScreen(
                         fontSize = 12.sp
                     )
                 }
-                Icon(Icons.Filled.ArrowForward, contentDescription = "Открыть медиатеку", tint = colors.primary)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Открыть медиатеку", tint = colors.primary)
             }
         }
 
