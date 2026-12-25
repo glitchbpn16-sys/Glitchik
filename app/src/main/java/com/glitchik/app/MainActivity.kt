@@ -3294,7 +3294,7 @@ private fun HomeScreen(
                         fontSize = 12.sp
                     )
                 }
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Открыть медиатеку", tint = colors.primary)
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Открыть медиатеку", tint = colors.primary)
             }
         }
 
