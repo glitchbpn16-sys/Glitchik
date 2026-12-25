@@ -175,6 +175,7 @@ jobs:
       - name: Create GitHub Release with APK
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           INPUT_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
