@@ -32,8 +32,37 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools platforms;android-37 build-tools;36.0.0'
+      - name: Ensure Android SDK 37 packages
+        shell: bash
+        run: |
+          set -u
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "platforms present: $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ')"
+          echo "build-tools present: $(ls "$ANDROID_HOME/build-tools" 2>/dev/null | tr '\n' ' ')"
+          missing=""
+          [ -d "$ANDROID_HOME/platforms/android-37" ] || missing="$missing platforms;android-37"
+          [ -d "$ANDROID_HOME/build-tools/36.0.0" ] || missing="$missing build-tools;36.0.0"
+          [ -d "$ANDROID_HOME/platform-tools" ] || missing="$missing platform-tools"
+          if [ -n "$missing" ]; then
+            echo "Missing packages:$missing"
+            CLI="$(command -v android || find "$ANDROID_HOME/cmdline-tools" -name android -type f 2>/dev/null | head -n 1)"
+            echo "android cli: $CLI"
+            if [ -z "$CLI" ]; then
+              echo "::error title=SDK packages missing::no android CLI found; missing:$missing"
+              exit 1
+            fi
+            yes | "$CLI" sdk install $missing > /tmp/android-sdk.log 2>&1 || true
+            tail -8 /tmp/android-sdk.log || true
+            [ -d "$ANDROID_HOME/platforms/android-37" ] || {
+              echo "::error title=SDK install failed::platforms/android-37 still missing after android sdk install"
+              tail -20 /tmp/android-sdk.log | while IFS= read -r l; do echo "::error title=sdkinstall::$l"; done
+              "$CLI" sdk --help > /tmp/android-help.log 2>&1 || true
+              head -30 /tmp/android-help.log | while IFS= read -r l; do echo "::error title=android-help::$l"; done
+              exit 1
+            }
+          fi
+          echo "SDK ready: $(ls "$ANDROID_HOME/platforms" | tr '\n' ' ')"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
