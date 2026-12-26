@@ -11,9 +11,16 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import java.io.File
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
@@ -31,6 +38,7 @@ import org.json.JSONObject
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private var playbackCache: SimpleCache? = null
     private lateinit var historyStore: ListeningHistoryStore
     private lateinit var equalizerSettings: EqualizerSettingsStore
     private var equalizer: Equalizer? = null
@@ -101,8 +109,27 @@ class PlaybackService : MediaSessionService() {
         equalizerSettings = EqualizerSettingsStore(applicationContext)
         equalizerSettings.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
 
+        // Bounded LRU media cache shared by local streaming and provider
+        // streams (including HLS segments): recently played audio replays
+        // without re-downloading. DefaultMediaSourceFactory picks the HLS
+        // source factory automatically when media3-exoplayer-hls is present.
+        val cache = SimpleCache(
+            File(cacheDir, "glitchik_media3_cache"),
+            LeastRecentlyUsedCacheEvictor(CACHE_MAX_BYTES),
+            StandaloneDatabaseProvider(this)
+        )
+        playbackCache = cache
+        val upstreamFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+        val cacheDataSourceFactory = CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(upstreamFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(cacheDataSourceFactory)
+
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
+            .setMediaSourceFactory(mediaSourceFactory)
             .build()
             .apply {
                 setAudioAttributes(
@@ -117,7 +144,7 @@ class PlaybackService : MediaSessionService() {
         player = exoPlayer
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
-        connectEqualizerToSession(exoPlayer.audioSessionId)
+        runCatching { connectEqualizerToSession(exoPlayer.audioSessionId) }
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 
@@ -139,6 +166,8 @@ class PlaybackService : MediaSessionService() {
         mediaSession = null
         player?.release()
         player = null
+        runCatching { playbackCache?.release() }
+        playbackCache = null
         super.onDestroy()
     }
 
@@ -256,6 +285,9 @@ class PlaybackService : MediaSessionService() {
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
+        // Short-lived provider streams (SoundCloud/Audius signed URLs) are
+        // not recorded as local files; they would be dead links on replay.
+        if (item.mediaId.startsWith("soundcloud:") || item.mediaId.startsWith("audius:")) return
         val uri = item.localConfiguration?.uri ?: return
         historyStore.record(
             PlayedTrack(
@@ -346,9 +378,10 @@ class PlaybackService : MediaSessionService() {
 
         for (index in 0 until activePlayer.mediaItemCount) {
             val item = activePlayer.getMediaItemAt(index)
-            // SoundCloud stream URLs are short-lived. Never persist them as a
-            // local/offline queue; the catalog item can be searched again later.
-            if (item.mediaId.startsWith("soundcloud:")) continue
+            // SoundCloud/Audius stream URLs are short-lived and signed.
+            // Never persist them as a local/offline queue; the catalog item
+            // can be searched and re-resolved again later.
+            if (item.mediaId.startsWith("soundcloud:") || item.mediaId.startsWith("audius:")) continue
             val uri = item.localConfiguration?.uri ?: continue
             queue.put(
                 JSONObject()
@@ -388,5 +421,6 @@ class PlaybackService : MediaSessionService() {
         const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 15_000L
         const val MAX_EQUALIZER_BANDS = 32
+        const val CACHE_MAX_BYTES = 256L * 1024L * 1024L
     }
 }

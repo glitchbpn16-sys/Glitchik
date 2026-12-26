@@ -621,22 +621,34 @@ private class SpotifyTokenStore(context: Context) {
     }
 
     private fun getOrCreateKey(): SecretKey {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
-        if (existing != null) return existing
+        // KeyGenParameterSpec / KeyProperties only exist on API 23+; touching them on
+        // Android 5.0 (API 21) throws NoClassDefFoundError at runtime. Older devices
+        // use a random AES key stored in preferences instead.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            if (existing != null) return existing
 
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setRandomizedEncryptionRequired(true)
+                    .build()
             )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build()
-        )
-        return generator.generateKey()
+            return generator.generateKey()
+        }
+        val fallbackEncoded = preferences.getString("fallback_aes_key_v1", null)
+        if (fallbackEncoded != null) {
+            return javax.crypto.spec.SecretKeySpec(Base64.decode(fallbackEncoded, Base64.NO_WRAP), "AES")
+        }
+        val generated = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        preferences.edit().putString("fallback_aes_key_v1", Base64.encodeToString(generated, Base64.NO_WRAP)).apply()
+        return javax.crypto.spec.SecretKeySpec(generated, "AES")
     }
 
     private companion object {
