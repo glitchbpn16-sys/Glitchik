@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - arena/**
       - build/glitchik-0.7.0
       - 'feature/**'
       - 'integration/**'
@@ -14,8 +15,19 @@ on:
       - 'ui/**'
       - 'perf/**'
       - 'audit/**'
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish APK to GitHub Releases after a green build'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Tag name for a manual release (ignored for tag pushes)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -26,33 +38,215 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Test and build APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
+    outputs:
+      app_name: ${{ steps.package.outputs.app_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK 37
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK packages (direct download)
+        shell: bash
+        timeout-minutes: 25
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          set +e
+          set -u
+          set +o pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$ANDROID_HOME/licenses" /tmp/diag
+          printf '%s\n' "8933bad161af4178b1185d1a37fbf41ea5269c55" "d56f5187479451eabf01fb78af6dfcb131a6481e" "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '%s\n' "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-platforms::$l"; done
+          ls "$ANDROID_HOME/build-tools" 2>/dev/null | while IFS= read -r l; do echo "::warning title=probe-buildtools::$l"; done
+          have_platform() { [ -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; }
+          have_buildtools() { [ -d "$ANDROID_HOME/build-tools/36.0.0" ]; }
+          if ! have_platform; then
+            for pv in android-37.0 android-37.1 android-37.2; do
+              echo "::warning title=sdk-stage::fetching platform $pv"
+              python3 scripts/fetch-sdk-package.py "platforms;$pv" "$ANDROID_HOME/platforms/$pv" > "/tmp/diag/fetch-$pv.log" 2>&1
+              echo "fetch $pv rc=$?"
+              if [ -f "$ANDROID_HOME/platforms/$pv/android.jar" ]; then
+                ln -sfn "$pv" "$ANDROID_HOME/platforms/android-37"
+                echo "linked platforms/android-37 -> $pv"
+                break
+              fi
+            done
+          fi
+          if ! have_buildtools; then
+            echo "::warning title=sdk-stage::fetching build-tools 36.0.0"
+            python3 scripts/fetch-sdk-package.py "build-tools;36.0.0" "$ANDROID_HOME/build-tools/36.0.0" > /tmp/diag/fetch-buildtools.log 2>&1
+            echo "fetch build-tools rc=$?"
+          fi
+          if [ ! -d "$ANDROID_HOME/platform-tools" ]; then
+            echo "::warning title=sdk-stage::fetching platform-tools"
+            python3 scripts/fetch-sdk-package.py "platform-tools" "$ANDROID_HOME/platform-tools" > /tmp/diag/fetch-platform-tools.log 2>&1
+            echo "fetch platform-tools rc=$?"
+          fi
+          if have_platform && have_buildtools; then
+            grep -E "ApiLevel|Pkg.Revision" "$ANDROID_HOME/platforms/android-37/source.properties" 2>/dev/null | while IFS= read -r l; do echo "::warning title=platform-info::$l"; done
+            echo "SDK OK: platforms=$(ls "$ANDROID_HOME/platforms" | tr '\n' ' ') build-tools=$(ls "$ANDROID_HOME/build-tools" | tr '\n' ' ')"
+          else
+            echo "::error title=SDK::android-37 platform or build-tools 36 missing after direct download"
+            python3 scripts/diag-tail.py /tmp/diag/fetch-android-37.0.log /tmp/diag/fetch-android-37.1.log /tmp/diag/fetch-android-37.2.log /tmp/diag/fetch-buildtools.log /tmp/diag/fetch-platform-tools.log || true
+            exit 1
+          fi
+      - name: Upload SDK diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-diagnostics
+          path: /tmp/diag
+          if-no-files-found: ignore
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.4.1'
+          gradle-version: '8.13'
       - name: Verify source tree
         run: |
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
           test -f app/src/main/AndroidManifest.xml
+          test -f extractors/src/main/kotlin/com/glitchik/extractors/AudiusExtractor.kt
+      - name: Run unit tests
+        shell: bash
+        run: bash scripts/run-gradle.sh /tmp/tests.log :app:testDebugUnitTest :extractors:test
+      - name: Prepare release keystore (optional)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/glitchik-release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing keystore decoded from secret ANDROID_KEYSTORE_BASE64."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set — building a DEBUG-signed APK. Users cannot update over a previously signed install. See docs/SIGNING.md."
+          fi
+      - name: Build signed release APK
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          GLITCHIK_KEYSTORE_PATH: ${{ runner.temp }}/glitchik-release.jks
+          GLITCHIK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GLITCHIK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GLITCHIK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: bash scripts/run-gradle.sh /tmp/build.log :app:assembleRelease
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        if: steps.signing.outputs.signed != 'true'
+        shell: bash
+        run: bash scripts/run-gradle.sh /tmp/build.log :app:assembleDebug
+      - name: Package APK artifact
+        id: package
+        shell: bash
+        run: |
+          APK_PATH="$(find app/build/outputs/apk -name '*.apk' | head -n 1)"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" Glitchik.apk
+          echo "app_name=Glitchik.apk" >> "$GITHUB_OUTPUT"
+          ls -lh Glitchik.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Glitchik-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Glitchik-APK
+          path: Glitchik.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Emulator launch smoke (API 36)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            set +e
+            adb wait-for-device
+            for i in $(seq 1 60); do
+              BC="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              [ "$BC" = "1" ] && break
+              sleep 5
+            done
+            echo "boot_completed=$BC page_size=$(adb shell getconf PAGE_SIZE 2>/dev/null | tr -d '\r')"
+            adb logcat -c
+            adb install Glitchik.apk
+            INSTALL_RC=$?
+            echo "install_rc=$INSTALL_RC"
+            adb shell am start -W -n com.glitchik.app/.MainActivity
+            START_RC=$?
+            echo "start_rc=$START_RC"
+            sleep 10
+            PID="$(adb shell pidof com.glitchik.app 2>/dev/null | tr -d '\r')"
+            echo "Glitchik pid: $PID"
+            TOP="$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -i 'com.glitchik.app' || true)"
+            echo "top_activity: $TOP"
+            adb logcat -d AndroidRuntime:E ActivityManager:E libc:E DEBUG:E *:S > /tmp/logcat.txt 2>&1
+            echo "--- logcat tail ---"
+            tail -60 /tmp/logcat.txt
+            if [ -n "$PID" ] && [ "$INSTALL_RC" -eq 0 ]; then
+              echo "SMOKE OK pid=$PID"
+            else
+              echo "SMOKE FAILED pid=$PID install_rc=$INSTALL_RC start_rc=$START_RC"
+              grep -a -E "FATAL EXCEPTION|AndroidRuntime|com.glitchik|Process:|Caused by" /tmp/logcat.txt | tail -40 | while IFS= read -r l; do
+                msg="$(printf '%s' "$l" | sed 's/%/%25/g; s/\r//g')"
+                echo "::error title=crash::$msg"
+              done
+              exit 1
+            fi
+
+  publish:
+    name: Publish APK to GitHub Releases
+    needs: build
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glitchik-APK
+      - name: Create GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          ls -la
+          test -f Glitchik.apk || { echo "::error title=publish::Glitchik.apk not found after artifact download"; exit 1; }
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG:-}" ]; then
+            TAG_NAME="${INPUT_TAG}"
+          else
+            TAG_NAME="v0.21.0-build${GITHUB_RUN_NUMBER}"
+          fi
+          echo "::warning title=publish::tag=$TAG_NAME ref_type=${GITHUB_REF_TYPE:-} sha=$GITHUB_SHA"
+          NOTES="$(printf 'Glitchik %s\n\nBuilt by GitHub Actions (unit tests green).\n\nInstall: download Glitchik.apk, allow installs from this source, open the file.\nNote: until the ANDROID_KEYSTORE_BASE64 secret is set (see docs/SIGNING.md), the APK is debug-signed - uninstall the previous Glitchik first, debug keys differ between CI machines.\n' "$TAG_NAME")"
+          run_gh() {
+            echo "+ gh $*"
+            out="$("$@" 2>&1)"
+            rc=$?
+            echo "$out"
+            if [ $rc -ne 0 ]; then
+              echo "$out" | head -25 | while IFS= read -r l; do [ -n "$l" ] && echo "::error title=gh::$l"; done
+            fi
+            return $rc
+          }
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            run_gh gh release upload "$TAG_NAME" Glitchik.apk --clobber || exit 1
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            run_gh gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --verify-tag || exit 1
+          else
+            run_gh gh release create "$TAG_NAME" Glitchik.apk --title "Glitchik $TAG_NAME" --notes "$NOTES" --target "$GITHUB_SHA" || exit 1
+          fi
+          echo "Release published: $TAG_NAME"
