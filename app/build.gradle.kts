@@ -19,8 +19,8 @@ android {
         // Android 5.0: widest practical floor for Media3/Compose/Coil stack.
         minSdk = 21
         targetSdk = 36
-        versionCode = 26
-        versionName = "0.22.2"
+        versionCode = 27
+        versionName = "0.22.7"
     }
 
     signingConfigs {
@@ -44,6 +44,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Modern packaging: AGP aligns bundled .so files to 16 KB pages (Android 15/16 devices).
+            useLegacyPackaging = false
         }
     }
 

@@ -1566,7 +1566,7 @@ class MainActivity : ComponentActivity() {
                         pendingTracks = emptyList()
                         addTracks(waiting)
                     }
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     controllerState.value = null
                 }
             },

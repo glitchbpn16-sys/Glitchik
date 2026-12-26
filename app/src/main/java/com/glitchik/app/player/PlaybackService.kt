@@ -143,8 +143,9 @@ class PlaybackService : MediaSessionService() {
 
         player = exoPlayer
         restorePlaybackState(exoPlayer)
+        try { restorePlaybackState(exoPlayer) } catch (_: Throwable) { /* corrupted saved state must not kill the service */ }
         exoPlayer.addListener(persistenceListener)
-        runCatching { connectEqualizerToSession(exoPlayer.audioSessionId) }
+        try { connectEqualizerToSession(exoPlayer.audioSessionId) } catch (_: Throwable) { /* no audio effects on this device */ }
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 
