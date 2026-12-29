@@ -248,7 +248,7 @@ class SpotifyOAuthClient(context: Context) {
             val requestUri = Uri.parse(SEARCH_ENDPOINT).buildUpon()
                 .appendQueryParameter("q", normalizedQuery)
                 .appendQueryParameter("type", "track")
-                .appendQueryParameter("limit", "20")
+                .appendQueryParameter("limit", "10")
                 .appendQueryParameter("market", "from_token")
                 .build()
             val connection = (URL(requestUri.toString()).openConnection() as HttpURLConnection).apply {
@@ -429,7 +429,9 @@ class SpotifyOAuthClient(context: Context) {
             "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">" +
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<title>" + title + "</title><body style=\"font:16px sans-serif;padding:32px;background:#111;color:#fff\">" +
-                "<h2>" + title + "</h2><p>" + message + "</p><p>Окно можно закрыть.</p></body></html>"
+                "<h2>" + title + "</h2><p>" + message + "</p>" +
+                "<p><a href=\"" + RETURN_LINK + "\" style=\"color:#1ed760;font-size:20px\">Вернуться в Глитчик</a></p>" +
+                "<script>location.href='" + RETURN_LINK + "'</script></body></html>"
             ).toByteArray(StandardCharsets.UTF_8)
         val reason = if (status == 200) "OK" else "Error"
         val header = (
@@ -548,6 +550,8 @@ class SpotifyOAuthClient(context: Context) {
 
     companion object {
         const val CLIENT_ID = "091170dba11548b6907eb4c21bae3a0a"
+        private const val RETURN_LINK =
+            "intent://spotify-done#Intent;scheme=glitchik;package=com.glitchik.app;end"
         const val REDIRECT_URI = "http://127.0.0.1:5588/login"
         private const val CALLBACK_PATH = "/login"
         private const val LOOPBACK_PORT = 5588
@@ -644,3 +648,5 @@ private class SpotifyTokenStore(context: Context) {
         const val PAYLOAD_KEY = "encrypted_token_bundle"
     }
 }
+
+

@@ -244,6 +244,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                     } else {
                         "Подключение сохранено. Каталог и Liked Songs доступны через официальный API."
                     }
+                    if (saved != null) syncSavedTracks()
                 }
                 .onFailure {
                     account = null
@@ -267,6 +268,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ?: "Не удалось подключить Spotify. Попробуй ещё раз."
                 }
             busy = false
+            if (account != null) syncSavedTracks()
         }
     }
 
@@ -299,3 +301,5 @@ class SpotifyConnectActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
+

@@ -58,6 +58,44 @@ function isValidTrackUrn(value) {
   return /^soundcloud:tracks:[0-9]{1,24}$/.test(value);
 }
 
+// Простая защита квоты: лимит запросов на IP в скользящем окне и опциональный
+// общий секрет (GATEWAY_TOKEN). Хранилище живёт в изоляте воркера — этого
+// достаточно, чтобы отсечь случайных чужих клиентов и расхитителей квоты.
+const rateBuckets = new Map();
+
+function clientKey(request) {
+  return (
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
+}
+
+function isRateLimited(request, env) {
+  const limit = Number(env.GATEWAY_RATE_LIMIT || 60);
+  const windowMs = Number(env.GATEWAY_RATE_WINDOW_MS || 60_000);
+  const now = Date.now();
+  const key = clientKey(request);
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now >= bucket.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    if (rateBuckets.size > 10_000) rateBuckets.clear();
+    return false;
+  }
+  bucket.count += 1;
+  return bucket.count > limit;
+}
+
+function isAuthorized(request, env) {
+  const required = env.GATEWAY_TOKEN;
+  if (!required) return true; // секрет не задан — шлюз открыт, лимит остаётся
+  const url = new URL(request.url);
+  return (
+    request.headers.get("x-glitchik-token") === required ||
+    url.searchParams.get("token") === required
+  );
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -75,6 +113,13 @@ export default {
 
     try {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+
+      if (!isAuthorized(request, env)) {
+        return json({ error: "Gateway token required." }, 401);
+      }
+      if (isRateLimited(request, env)) {
+        return json({ error: "Too many requests. Try again in a minute." }, 429);
+      }
 
       if (url.pathname === "/api/soundcloud/search") {
         const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
@@ -120,3 +165,5 @@ export default {
     }
   }
 };
+
+

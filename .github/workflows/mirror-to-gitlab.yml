@@ -55,3 +55,5 @@ jobs:
 
           unset AUTH_HEADER GITLAB_MIRROR_TOKEN
           echo "GitHub branches and tags were pushed to the target GitLab project."
+
+
