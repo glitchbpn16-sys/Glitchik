@@ -6,6 +6,7 @@ on:
       - main
       - master
       - build/glitchik-0.7.0
+      - 'claude/**'
       - 'feature/**'
       - 'integration/**'
       - 'agent/**'
@@ -26,9 +27,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Test and build Glitchik with Claude changes
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -38,23 +39,30 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android SDK 37
+      - name: Install Android SDK 37.0
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
-      - name: Verify source tree
+      - name: Verify Claude source tree
         run: |
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/player/PlaybackService.kt
-          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/glitchik/app/FuzzySearch.kt
+          test -f app/src/main/java/com/glitchik/app/Glass.kt
+          test -f app/src/main/java/com/glitchik/app/YouTubeExtractorApi.kt
+          test -f app/src/test/java/com/glitchik/app/FuzzySearchTest.kt
+          grep -q 'compileSdkMinor = 0' app/build.gradle.kts
+          grep -q 'NewPipeExtractor:v0.26.5' app/build.gradle.kts
+      - name: Run unit tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Glitchik-debug-apk
+          name: Glitchik-Claude-integrated-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
