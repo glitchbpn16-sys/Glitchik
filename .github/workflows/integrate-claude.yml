@@ -27,10 +27,32 @@ jobs:
           set -euo pipefail
           test -f .ci-input/Glitchik-Claude.patch.xz.b64
           xz -dc .ci-input/Glitchik-Claude.patch.xz.b64 > /tmp/Glitchik-Claude.patch
-          git apply --check /tmp/Glitchik-Claude.patch
-          git apply /tmp/Glitchik-Claude.patch
+          git apply --check --exclude='.github/workflows/android.yml' --exclude='app/build.gradle.kts' /tmp/Glitchik-Claude.patch
+          git apply --exclude='.github/workflows/android.yml' --exclude='app/build.gradle.kts' /tmp/Glitchik-Claude.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle.kts")
+          s = p.read_text()
+          if "isCoreLibraryDesugaringEnabled = true" not in s:
+              s = s.replace(
+                  "targetCompatibility = JavaVersion.VERSION_17",
+                  "targetCompatibility = JavaVersion.VERSION_17\n        isCoreLibraryDesugaringEnabled = true",
+                  1
+              )
+          deps = [
+              'testImplementation("junit:junit:4.13.2")',
+              'implementation("io.github.kyant0:backdrop:2.0.1")',
+              'implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")',
+              'implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")',
+              'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")',
+          ]
+          for dep in deps:
+              if dep not in s:
+                  s = s.replace("dependencies {", "dependencies {\n    " + dep, 1)
+          p.write_text(s)
+          PY
           rm -rf .ci-input
-          rm -f .github/workflows/integrate-claude.yml
+          rm -f .github/workflows/integrate-claude.yml claude-integration-trigger.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -56,6 +78,8 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/MainActivity.kt
           test -f app/src/main/java/com/glitchik/app/YouTubeExtractorApi.kt
           grep -q 'compileSdkMinor = 0' app/build.gradle.kts
+          grep -q 'isCoreLibraryDesugaringEnabled = true' app/build.gradle.kts
+          grep -q 'NewPipeExtractor:v0.26.5' app/build.gradle.kts
           grep -q 'Играть следующим' app/src/main/java/com/glitchik/app/MainActivity.kt
       - name: Run unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
