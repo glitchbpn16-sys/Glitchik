@@ -2214,8 +2214,10 @@ private fun LibraryScreen(
                         FuzzySearch.score(
                             tokens,
                             FuzzySearch.words("${track.title} ${track.artist} ${track.album.orEmpty()}")
-                        )?.let { index to track }
-                    }.sortedBy { it.second }
+                        )?.let { score -> Triple(index, track, score) }
+                    }
+                    .sortedBy { it.third }
+                    .map { it.first to it.second }
                 }
             }
             if (visibleTracks.isEmpty()) {
