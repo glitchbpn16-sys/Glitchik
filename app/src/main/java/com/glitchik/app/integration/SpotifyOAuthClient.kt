@@ -81,7 +81,7 @@ class SpotifyOAuthClient(context: Context) {
         val state = randomUrlSafe(24)
 
         ServerSocket().use { server ->
-            server.reuseAddress = false
+            server.reuseAddress = true
             server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), LOOPBACK_PORT))
             server.soTimeout = CALLBACK_TIMEOUT_MS
 
@@ -286,8 +286,7 @@ class SpotifyOAuthClient(context: Context) {
                 429 -> {
                     val waitSeconds = (page.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS)
                         .coerceIn(1L, MAX_RETRY_AFTER_SECONDS)
-                    delay(waitSeconds * 1_000L)
-                    throw IllegalStateException("Spotify временно ограничил запросы. Попробуй позже.")
+                    throw IllegalStateException("Spotify ограничил запросы. Попробуй через $waitSeconds с.")
                 }
                 else -> throw IllegalStateException("Spotify вернул HTTP ${page.statusCode} при поиске.")
             }
@@ -429,7 +428,9 @@ class SpotifyOAuthClient(context: Context) {
             "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">" +
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<title>" + title + "</title><body style=\"font:16px sans-serif;padding:32px;background:#111;color:#fff\">" +
-                "<h2>" + title + "</h2><p>" + message + "</p><p>Окно можно закрыть.</p></body></html>"
+                "<h2>" + title + "</h2><p>" + message + "</p>" +
+                "<p><a href=\"" + RETURN_LINK + "\" style=\"color:#1ed760;font-size:20px\">Вернуться в Глитчик</a></p>" +
+                "<script>location.href='" + RETURN_LINK + "'</script></body></html>"
             ).toByteArray(StandardCharsets.UTF_8)
         val reason = if (status == 200) "OK" else "Error"
         val header = (
@@ -548,6 +549,8 @@ class SpotifyOAuthClient(context: Context) {
 
     companion object {
         const val CLIENT_ID = "091170dba11548b6907eb4c21bae3a0a"
+        private const val RETURN_LINK =
+            "intent://spotify-done#Intent;scheme=glitchik;package=com.glitchik.app;end"
         const val REDIRECT_URI = "http://127.0.0.1:5588/login"
         private const val CALLBACK_PATH = "/login"
         private const val LOOPBACK_PORT = 5588

@@ -58,6 +58,8 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val remote = mediaItem?.localConfiguration?.uri?.scheme?.startsWith("http") == true
+            player?.setWakeMode(if (remote) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
             persistPlaybackState()
             if (player?.isPlaying == true) recordCurrentTrack()
         }
@@ -103,6 +105,7 @@ class PlaybackService : MediaSessionService() {
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
             .apply {
                 setAudioAttributes(
@@ -256,6 +259,7 @@ class PlaybackService : MediaSessionService() {
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
+        if (isTransient(item)) return
         val uri = item.localConfiguration?.uri ?: return
         historyStore.record(
             PlayedTrack(
@@ -332,12 +336,24 @@ class PlaybackService : MediaSessionService() {
     private fun persistPlaybackPosition() {
         val activePlayer = player ?: return
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, savedIndex(activePlayer))
+            .putLong(KEY_POSITION_MS, savedPosition(activePlayer))
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
             .apply()
     }
+
+    private fun isTransient(item: MediaItem) =
+        item.mediaId.startsWith("soundcloud:") || item.mediaId.startsWith("youtube:")
+
+    // Индекс в сохранённой очереди: временные треки в неё не входят.
+    private fun savedIndex(player: Player): Int =
+        (0 until player.currentMediaItemIndex.coerceIn(0, player.mediaItemCount))
+            .count { !isTransient(player.getMediaItemAt(it)) }
+
+    private fun savedPosition(player: Player): Long =
+        if (player.currentMediaItem?.let(::isTransient) == true) 0L
+        else player.currentPosition.coerceAtLeast(0L)
 
     private fun persistPlaybackState() {
         val activePlayer = player ?: return
@@ -348,7 +364,7 @@ class PlaybackService : MediaSessionService() {
             val item = activePlayer.getMediaItemAt(index)
             // SoundCloud stream URLs are short-lived. Never persist them as a
             // local/offline queue; the catalog item can be searched again later.
-            if (item.mediaId.startsWith("soundcloud:")) continue
+            if (isTransient(item)) continue
             val uri = item.localConfiguration?.uri ?: continue
             queue.put(
                 JSONObject()
@@ -362,8 +378,8 @@ class PlaybackService : MediaSessionService() {
 
         val editor = preferences.edit()
             .putString(KEY_QUEUE, queue.toString())
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, savedIndex(activePlayer))
+            .putLong(KEY_POSITION_MS, savedPosition(activePlayer))
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
 

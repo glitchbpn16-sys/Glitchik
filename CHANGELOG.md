@@ -4,6 +4,13 @@
 - Persisted enable state and band levels locally, and report unavailable/unsupported sessions instead of rendering fake controls.
 - Avoided redundant band-level writes while sliders are being adjusted.
 
+## 0.20.0 (не проверено сборкой)
+
+- Поиск по медиатеке с транслитом и опечатками.
+- YouTube и SoundCloud через NewPipeExtractor.
+- Новый плеер, новая главная, стиль Liquid Glass по умолчанию.
+- Подтверждение очистки очереди, исправления сохранения очереди и истории.
+
 ## 0.13.0
 - Added device-local listening history recorded by MediaSessionService while audio is playing, including background playback.
 - Added recent-played list with timestamps, replay action and clear-history action in the Library.

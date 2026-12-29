@@ -1,5 +1,6 @@
 package com.glitchik.app.integration
 
+import androidx.compose.foundation.clickable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -191,7 +192,16 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ) {
                             items(savedTracks, key = { it.id }) { track ->
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        runCatching {
+                                            startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse("https://open.spotify.com/track/${track.id}")
+                                                )
+                                            )
+                                        }
+                                    },
                                     shape = RoundedCornerShape(15.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
@@ -244,6 +254,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                     } else {
                         "Подключение сохранено. Каталог и Liked Songs доступны через официальный API."
                     }
+                    if (saved != null) syncSavedTracks()
                 }
                 .onFailure {
                     account = null
@@ -267,6 +278,7 @@ class SpotifyConnectActivity : ComponentActivity() {
                         ?: "Не удалось подключить Spotify. Попробуй ещё раз."
                 }
             busy = false
+            if (account != null) syncSavedTracks()
         }
     }
 
