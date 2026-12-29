@@ -192,3 +192,5 @@ private fun getJson(rawUrl: String): JSONObject {
         connection.disconnect()
     }
 }
+
+

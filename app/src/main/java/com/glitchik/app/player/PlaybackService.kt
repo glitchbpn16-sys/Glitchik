@@ -10,6 +10,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -35,6 +36,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var equalizerSettings: EqualizerSettingsStore
     private var equalizer: Equalizer? = null
     private var equalizerAudioSessionId: Int = 0
+    private var consecutivePlaybackErrors: Int = 0
 
     private val equalizerPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == EqualizerSettingsStore.KEY_ENABLED || key == EqualizerSettingsStore.KEY_BAND_LEVELS) {
@@ -58,6 +60,8 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val remote = mediaItem?.localConfiguration?.uri?.scheme?.startsWith("http") == true
+            player?.setWakeMode(if (remote) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
             persistPlaybackState()
             if (player?.isPlaying == true) recordCurrentTrack()
         }
@@ -76,6 +80,15 @@ class PlaybackService : MediaSessionService() {
             if (isPlaying) {
                 persistenceHandler.postDelayed(persistenceRunnable, PERSIST_INTERVAL_MS)
             }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) consecutivePlaybackErrors = 0
+            persistPlaybackState()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            skipPastBrokenTrack()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -103,6 +116,7 @@ class PlaybackService : MediaSessionService() {
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
             .apply {
                 setAudioAttributes(
@@ -256,6 +270,7 @@ class PlaybackService : MediaSessionService() {
     private fun recordCurrentTrack() {
         val activePlayer = player ?: return
         val item = activePlayer.currentMediaItem ?: return
+        if (isTransient(item)) return
         val uri = item.localConfiguration?.uri ?: return
         historyStore.record(
             PlayedTrack(
@@ -332,12 +347,46 @@ class PlaybackService : MediaSessionService() {
     private fun persistPlaybackPosition() {
         val activePlayer = player ?: return
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, savedIndex(activePlayer))
+            .putLong(KEY_POSITION_MS, savedPosition(activePlayer))
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
             .apply()
     }
+
+    private fun isTransient(item: MediaItem) =
+        item.mediaId.startsWith("soundcloud:") || item.mediaId.startsWith("youtube:")
+
+    /**
+     * Сетевые ссылки (особенно SoundCloud) живут ограниченное время. Если поток
+     * не открылся, переходим к следующему треку вместо молчаливой остановки,
+     * но ограничиваем серию пропусков, чтобы не крутиться по всей очереди.
+     */
+    private fun skipPastBrokenTrack() {
+        val activePlayer = player ?: return
+        consecutivePlaybackErrors += 1
+        if (consecutivePlaybackErrors > MAX_CONSECUTIVE_PLAYBACK_ERRORS) {
+            consecutivePlaybackErrors = 0
+            activePlayer.pause()
+            return
+        }
+        if (activePlayer.hasNextMediaItem()) {
+            activePlayer.seekToNextMediaItem()
+            activePlayer.prepare()
+            activePlayer.play()
+        } else {
+            activePlayer.pause()
+        }
+    }
+
+    // Индекс в сохранённой очереди: временные треки в неё не входят.
+    private fun savedIndex(player: Player): Int =
+        (0 until player.currentMediaItemIndex.coerceIn(0, player.mediaItemCount))
+            .count { !isTransient(player.getMediaItemAt(it)) }
+
+    private fun savedPosition(player: Player): Long =
+        if (player.currentMediaItem?.let(::isTransient) == true) 0L
+        else player.currentPosition.coerceAtLeast(0L)
 
     private fun persistPlaybackState() {
         val activePlayer = player ?: return
@@ -348,7 +397,7 @@ class PlaybackService : MediaSessionService() {
             val item = activePlayer.getMediaItemAt(index)
             // SoundCloud stream URLs are short-lived. Never persist them as a
             // local/offline queue; the catalog item can be searched again later.
-            if (item.mediaId.startsWith("soundcloud:")) continue
+            if (isTransient(item)) continue
             val uri = item.localConfiguration?.uri ?: continue
             queue.put(
                 JSONObject()
@@ -362,8 +411,8 @@ class PlaybackService : MediaSessionService() {
 
         val editor = preferences.edit()
             .putString(KEY_QUEUE, queue.toString())
-            .putInt(KEY_CURRENT_INDEX, activePlayer.currentMediaItemIndex.coerceAtLeast(0))
-            .putLong(KEY_POSITION_MS, activePlayer.currentPosition.coerceAtLeast(0L))
+            .putInt(KEY_CURRENT_INDEX, savedIndex(activePlayer))
+            .putLong(KEY_POSITION_MS, savedPosition(activePlayer))
             .putBoolean(KEY_SHUFFLE, activePlayer.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, activePlayer.repeatMode)
 
@@ -388,5 +437,8 @@ class PlaybackService : MediaSessionService() {
         const val FIELD_ARTWORK = "artwork"
         const val PERSIST_INTERVAL_MS = 15_000L
         const val MAX_EQUALIZER_BANDS = 32
+        const val MAX_CONSECUTIVE_PLAYBACK_ERRORS = 3
     }
 }
+
+

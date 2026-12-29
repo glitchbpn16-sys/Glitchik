@@ -11,16 +11,9 @@ Glitchik's Search screen sends one query to the configured provider APIs and ren
 
 The Spotify Web API does not provide a third-party app with protected track audio bytes for Media3. The former embedded Web Playback SDK screen has been removed; there is no fake in-app Spotify playback control.
 
-## YouTube music-category videos
+## YouTube
 
-1. Create a Google Cloud project and enable **YouTube Data API v3**.
-2. Create an API key and restrict it to the YouTube Data API and the Android application signing identity used for the installed build.
-3. Enter the key in **Settings → Online sources → YouTube Data API v3 key**.
-4. Save, then search in the main **Search** tab.
-
-The adapter uses the official YouTube Data API video search with category ID 10 (Music), returning title, channel and thumbnail metadata. This is not a private YouTube Music catalog API, and it does not return media files or audio streams. Opening a result uses the official YouTube app/site. Glitchik does not extract audio, download videos, or provide YouTube background audio.
-
-The Google API key is a client-side identifier, not a client secret. Restrict it in Google Cloud rather than treating it as a private credential.
+Search and audio playback use NewPipeExtractor. No API key is needed.
 
 ## SoundCloud
 
@@ -49,7 +42,9 @@ The player shows SoundCloud attribution and a link to the original track. Expiri
 | Provider | Native results | Native Media3 audio |
 |---|---|---|
 | Spotify | Yes, official Web API | No protected audio stream; a matching local file can play |
-| YouTube Data API (Music category videos) | Yes, official Data API | No; open the official YouTube player |
+| YouTube (NewPipeExtractor) | No | Yes, audio stream |
 | SoundCloud | Yes, through the gateway | Yes, for public tracks the API marks playable, subject to stream resolution |
 
 Search errors are shown per provider so one unavailable source does not hide successful results from the others.
+
+

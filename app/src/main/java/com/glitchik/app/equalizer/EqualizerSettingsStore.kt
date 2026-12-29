@@ -131,3 +131,5 @@ class EqualizerSettingsStore(context: Context) {
         private const val MAX_BANDS = 32
     }
 }
+
+

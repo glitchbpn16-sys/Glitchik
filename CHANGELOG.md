@@ -1,3 +1,9 @@
+## 0.21.0
+- Online playback now recovers on its own: when a network stream fails (for example, an expired SoundCloud URL), the player skips to the next track instead of stopping silently, with a cap of three consecutive skips.
+- Search results for YouTube and SoundCloud gained an "add to queue" action that appends a track without interrupting the current playback; if the queue is empty the track starts immediately.
+- Added a session volume slider to the Now Playing screen.
+- The queue screen now mirrors the player queue live, including tracks added from search and automatic skips.
+
 ## 0.14.0
 - Added an Android system Equalizer attached to the active Media3 audio session.
 - Read supported band count, center frequencies and milliBel level range from the device effect; UI displays values in dB.
@@ -60,3 +66,4 @@
 - Ссылки на страницы стриминговых сервисов и потоковое извлечение не поддерживаются.
 - Добавлена документация по оригинальности интерфейса, ограничениям интеграций и отложенному YouTube-режиму.
 - Версия приложения: 0.6.1 (versionCode 7).
+
