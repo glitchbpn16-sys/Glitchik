@@ -65,7 +65,15 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/Glitchik-debug.apk
           git add dist/Glitchik-debug.apk
-          git commit -m "ci: publish debug APK (run ${GITHUB_RUN_ID})"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          if git diff --cached --quiet; then
+            echo "APK не изменился с прошлой сборки — публиковать нечего"
+            exit 0
+          fi
+          git commit -m "ci: publish debug APK (run ${GITHUB_RUN_ID})" \
+            || { echo "::error::git commit failed (exit $?)"; exit 1; }
+          git rebase origin/"${GITHUB_REF_NAME}" \
+            || { echo "::error::git rebase failed (exit $?)"; exit 1; }
+          git push origin "HEAD:${GITHUB_REF_NAME}" \
+            || { echo "::error::git push failed (exit $?)"; exit 1; }
 
 
