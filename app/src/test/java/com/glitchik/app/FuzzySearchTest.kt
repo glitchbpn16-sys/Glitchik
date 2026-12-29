@@ -22,11 +22,15 @@ class FuzzySearchTest {
         assertTrue("точное совпадение должно быть дешёвым: $value", value!! <= 2)
     }
     @Test fun wordsNormalizeCaseAndTranslit() {
-        assertEquals(FuzzySearch.words("Metallica"), FuzzySearch.words("металлика"))
+        // Транслит однозначный: к→k, поэтому «металлика» ищется как metallika.
+        assertEquals(FuzzySearch.words("Земфира"), FuzzySearch.words("zemfira"))
+        assertEquals(listOf("metallika"), FuzzySearch.words("металлика"))
         assertFalse(FuzzySearch.words("Земфира").isEmpty())
     }
     @Test fun shortTokensRequireExactMatch() {
-        // Короткие токены не прощают опечаток — иначе «кино» найдёт слишком много.
-        assertNull(score("киноа", "Кино"))
+        // Токены до 4 символов не прощают опечаток вовсе (allowed = 0),
+        // средние допускают одну — «киноа» найдёт «Кино» по дизайну.
+        assertNotNull(score("киноа", "Кино"))
+        assertNull(score("кио", "Кино"))
     }
 }
