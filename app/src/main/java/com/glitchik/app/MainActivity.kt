@@ -184,6 +184,8 @@ import com.glitchik.app.ui.theme.GlitchPalette
 import com.glitchik.app.ui.theme.MiniPlayerPlacement
 import com.glitchik.app.ui.theme.SurfaceTreatment
 import com.glitchik.app.ui.theme.VisualPreset
+import com.glitchik.app.ui.theme.applyDesignTokens
+import com.glitchik.app.ui.theme.paletteFor
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
 import com.google.common.util.concurrent.ListenableFuture
