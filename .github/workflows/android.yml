@@ -40,13 +40,19 @@ jobs:
       - name: Install Android SDK 37
         run: |
           # На ubuntu-latest (24.04) Android SDK не предустановлен — ставим сами.
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL -o /tmp/clt.zip \
-            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools"
+          set -x
+          echo "::error::diag ANDROID_HOME=$ANDROID_HOME runner=$RUNNER_OS"
+          curl -fL --retry 3 -o /tmp/clt.zip \
+            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+            || { echo "::error::curl failed exit=$?"; exit 1; }
+          ls -l /tmp/clt.zip
+          unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools" \
+            || { echo "::error::unzip failed exit=$?"; exit 1; }
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "platforms;android-37" "build-tools;36.0.0" \
+            || { echo "::error::sdkmanager failed exit=$?"; exit 1; }
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
