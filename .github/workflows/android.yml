@@ -53,7 +53,14 @@ jobs:
           test -f app/src/main/java/com/glitchik/app/model/TrackEntry.kt
           test -f app/src/main/java/com/glitchik/app/ui/theme/GlitchPalette.kt
       - name: Run unit tests
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+        run: |
+          gradle --no-daemon --stacktrace :app:testDebugUnitTest 2>&1 | tee /tmp/test.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            grep -E "^e: |error:|FAILED|AssertionError|expected:" /tmp/test.log | head -30 \
+              | while IFS= read -r line; do echo "::error::${line:0:180}"; done
+            exit 1
+          fi
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - uses: actions/upload-artifact@v4

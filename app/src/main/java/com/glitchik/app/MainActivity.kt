@@ -2220,7 +2220,7 @@ private fun LibraryScreen(
                 Text("Ничего не нашлось по «$libraryQuery»", color = colors.muted, fontSize = 12.sp)
             }
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LocalBottomInset.current)) {
-                itemsIndexed(visibleTracks, key = { _, pair -> pair.first.uri.toString() }) { _, pair ->
+                itemsIndexed(visibleTracks, key = { _, pair -> pair.second.uri.toString() }) { _, pair ->
                     TrackRow(
                         track = pair.second,
                         index = pair.first,
