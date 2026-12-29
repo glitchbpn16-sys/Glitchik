@@ -12,8 +12,8 @@ android {
         applicationId = "com.glitchik.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.21.1"
+        versionCode = 25
+        versionName = "0.22.0"
     }
 
     buildFeatures {
@@ -53,5 +53,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation("junit:junit:4.13.2")
 }
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.animation.core.animateDpAsState
@@ -85,9 +86,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
@@ -173,6 +178,12 @@ import com.glitchik.app.playlists.StoredPlaylist
 import com.glitchik.app.playlists.StoredPlaylistTrack
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
+import com.glitchik.app.model.TrackEntry
+import com.glitchik.app.ui.theme.AccentChoice
+import com.glitchik.app.ui.theme.GlitchPalette
+import com.glitchik.app.ui.theme.MiniPlayerPlacement
+import com.glitchik.app.ui.theme.SurfaceTreatment
+import com.glitchik.app.ui.theme.VisualPreset
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
 import com.google.common.util.concurrent.ListenableFuture
@@ -186,182 +197,6 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
 import kotlin.math.roundToInt
-
-private data class TrackEntry(
-    val uri: Uri,
-    val title: String,
-    val artist: String = "Локальный файл",
-    val album: String? = null,
-    val artworkUri: Uri? = null,
-    val sourceId: String? = null,
-    val playbackMimeType: String? = null
-) {
-    fun toMediaItem(): MediaItem {
-        val builder = MediaItem.Builder()
-            .setMediaId(sourceId ?: uri.toString())
-            .setUri(uri)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist(artist)
-                    .setAlbumTitle(album)
-                    .setArtworkUri(artworkUri)
-                    .build()
-            )
-        playbackMimeType?.let(builder::setMimeType)
-        return builder.build()
-    }
-}
-
-private enum class VisualPreset(
-    val title: String,
-    val description: String,
-    val corner: Int = 20,
-    val fixedColors: Boolean = false
-) {
-    LIQUID_GLASS(
-        title = "Liquid Glass",
-        description = "Светопреломление, стеклянные слои и мягкая глубина"
-    ),
-    MATERIAL3_EXPRESSIVE(
-        title = "Material 3 Expressive",
-        description = "Пружинящие переходы, адаптивные формы и выразительная геометрия"
-    ),
-    MATERIAL2("Material 2", "Тёмная классика с малыми скруглениями", 4, true),
-    MATERIAL3("Material 3", "Спокойные тональные поверхности", 12, true),
-    SPOTIFY_LIKE("Зелёная сцена", "В духе Spotify: чёрный фон и зелёный акцент", 6, true),
-    YTMUSIC_LIKE("Ночной эфир", "В духе YouTube Music: чёрный фон и белые кнопки", 8, true),
-    SOUNDCLOUD_LIKE("Оранжевая волна", "В духе SoundCloud: оранжевый акцент", 3, true)
-}
-
-// These are independent design tokens, not copies of any third-party service interface.
-private enum class AccentChoice(val title: String, val primary: Color, val secondary: Color) {
-    ROSE("Розовый", Color(0xFFFF9BC5), Color(0xFF9CE9DC)),
-    VIOLET("Фиолетовый", Color(0xFFC3A5FF), Color(0xFF8DD8E8)),
-    MINT("Мятный", Color(0xFF80D9BC), Color(0xFFB9D9FF)),
-    AMBER("Янтарный", Color(0xFFFFBD72), Color(0xFFFF8FB0)),
-    BLUE("Синий", Color(0xFF8DBBFF), Color(0xFFB7A2FF))
-}
-
-private enum class SurfaceTreatment(val title: String) {
-    GLASS("Стекло"),
-    SOFT("Мягкая матовая"),
-    SOLID("Плотная")
-}
-
-private enum class MiniPlayerPlacement(val title: String, val description: String) {
-    TOP("Сверху", "Под шапкой приложения"),
-    BOTTOM("Снизу", "Над нижней навигацией"),
-    LEFT("Слева", "Узкая боковая панель"),
-    RIGHT("Справа", "Узкая боковая панель")
-}
-
-private data class GlitchPalette(
-    val backgroundTop: Color,
-    val backgroundBottom: Color,
-    val surface: Color,
-    val surfaceStrong: Color,
-    val primary: Color,
-    val onPrimary: Color,
-    val secondary: Color,
-    val text: Color,
-    val muted: Color,
-    val border: Color,
-    val coverStart: Color,
-    val coverMiddle: Color,
-    val coverEnd: Color,
-    val nav: Color
-)
-
-private fun paletteFor(preset: VisualPreset) = when (preset) {
-    VisualPreset.LIQUID_GLASS -> GlitchPalette(
-        backgroundTop = Color(0xFF171A2A),
-        backgroundBottom = Color(0xFF080A11),
-        surface = Color(0x18FFFFFF),
-        surfaceStrong = Color(0x25FFFFFF),
-        primary = Color(0xFFFF9BC5),
-        onPrimary = Color(0xFF28131F),
-        secondary = Color(0xFF9CE9DC),
-        text = Color(0xFFF8F5FC),
-        muted = Color(0xFFBEB9CB),
-        border = Color(0x35FFFFFF),
-        coverStart = Color(0xFF794C79),
-        coverMiddle = Color(0xFF356C78),
-        coverEnd = Color(0xFF292D50),
-        nav = Color(0xD910121B)
-    )
-    VisualPreset.MATERIAL3_EXPRESSIVE -> GlitchPalette(
-        backgroundTop = Color(0xFF211A34),
-        backgroundBottom = Color(0xFF100F1B),
-        surface = Color(0xFF29243B),
-        surfaceStrong = Color(0xFF342C4B),
-        primary = Color(0xFFD0BCFF),
-        onPrimary = Color(0xFF2D1B4B),
-        secondary = Color(0xFFB5E7C8),
-        text = Color(0xFFF7F1FF),
-        muted = Color(0xFFC4B9D8),
-        border = Color(0xFF514568),
-        coverStart = Color(0xFF8058B5),
-        coverMiddle = Color(0xFF486C9C),
-        coverEnd = Color(0xFF3E8D83),
-        nav = Color(0xFF241F34)
-    )
-    VisualPreset.MATERIAL2 -> flatPalette(0xFF121212, 0xFF1E1E1E, 0xFFBB86FC, 0xFF03DAC6)
-    VisualPreset.MATERIAL3 -> flatPalette(0xFF141218, 0xFF211F26, 0xFFD0BCFF, 0xFFCCC2DC)
-    VisualPreset.SPOTIFY_LIKE -> flatPalette(0xFF0B0B0B, 0xFF1B1B1B, 0xFF2EE66B, 0xFF9AF5B8)
-    VisualPreset.YTMUSIC_LIKE -> flatPalette(0xFF030303, 0xFF1D1D1D, 0xFFFFFFFF, 0xFFFF4E45)
-    VisualPreset.SOUNDCLOUD_LIKE -> flatPalette(0xFF111111, 0xFF222222, 0xFFFF6A1A, 0xFFFFB083)
-}
-
-private fun flatPalette(background: Long, surface: Long, primary: Long, secondary: Long) = GlitchPalette(
-    backgroundTop = Color(background),
-    backgroundBottom = Color(background),
-    surface = Color(surface),
-    surfaceStrong = Color(surface),
-    primary = Color(primary),
-    onPrimary = Color(0xFF101010),
-    secondary = Color(secondary),
-    text = Color(0xFFF5F5F5),
-    muted = Color(0xFFB0B0B0),
-    border = Color(0xFF303030),
-    coverStart = Color(primary),
-    coverMiddle = Color(secondary),
-    coverEnd = Color(surface),
-    nav = Color(background)
-)
-
-private fun applyDesignTokens(
-    base: GlitchPalette,
-    accent: AccentChoice,
-    surfaceTreatment: SurfaceTreatment
-): GlitchPalette {
-    val surfaces = when (surfaceTreatment) {
-        SurfaceTreatment.GLASS -> Triple(
-            Color.White.copy(alpha = 0.075f),
-            Color.White.copy(alpha = 0.15f),
-            Color.White.copy(alpha = 0.23f)
-        )
-        SurfaceTreatment.SOFT -> Triple(
-            base.surfaceStrong.copy(alpha = 0.62f),
-            base.surfaceStrong.copy(alpha = 0.84f),
-            base.border.copy(alpha = 0.65f)
-        )
-        SurfaceTreatment.SOLID -> Triple(
-            base.surfaceStrong.copy(alpha = 0.96f),
-            base.surfaceStrong,
-            base.border.copy(alpha = 0.95f)
-        )
-    }
-    return base.copy(
-        primary = accent.primary,
-        secondary = accent.secondary,
-        surface = surfaces.first,
-        surfaceStrong = surfaces.second,
-        border = surfaces.third,
-        coverStart = accent.primary.copy(alpha = 0.82f),
-        coverMiddle = accent.secondary.copy(alpha = 0.72f)
-    )
-}
 
 private enum class AppTab(val title: String) {
     HOME("Главная"),
@@ -488,14 +323,19 @@ class MainActivity : ComponentActivity() {
                 onSearchOnline = ::searchOnline,
                 onPlayCatalogItem = ::playCatalogItem,
                 onAddCatalogToQueue = ::addCatalogToQueue,
+                onPlayLink = ::playFromLink,
                 onOpenProviderLink = ::openProviderLink,
                 onPickAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onPlayQueueItem = ::playQueueItem,
+                onRemoveQueueItem = ::removeQueueItem,
+                onMoveQueueItem = ::moveQueueItem,
                 onPlayLibraryItem = ::playLibraryItem,
                 onCreatePlaylist = ::createPlaylistFromQueue,
                 onPlayPlaylist = ::playSavedPlaylist,
                 onAddQueueToPlaylist = ::addQueueToPlaylist,
                 onDeletePlaylist = ::deletePlaylist,
+                onRenamePlaylist = ::renamePlaylist,
+                onRemovePlaylistTrack = ::removePlaylistTrack,
                 onPlayHistoryItem = ::playHistoryItem,
                 onClearHistory = ::clearListeningHistory,
                 equalizerUiState = equalizerUiState.value,
@@ -1286,6 +1126,61 @@ class MainActivity : ComponentActivity() {
         controllerState.value?.clearMediaItems()
         queueState.value = emptyList()
     }
+
+    private fun removeQueueItem(index: Int) {
+        val controller = controllerState.value ?: return
+        if (index in 0 until controller.mediaItemCount) {
+            controller.removeMediaItem(index)
+        }
+    }
+
+    private fun moveQueueItem(from: Int, to: Int) {
+        val controller = controllerState.value ?: return
+        if (from in 0 until controller.mediaItemCount) {
+            controller.moveMediaItem(from, to)
+        }
+    }
+
+    private fun renamePlaylist(id: String, rawName: String) {
+        val name = rawName.trim().take(60)
+        if (name.isBlank()) return
+        savePlaylists(playlistsState.value.map { if (it.id == id) it.copy(name = name) else it })
+        Toast.makeText(this, "Плейлист переименован", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun removePlaylistTrack(id: String, index: Int) {
+        val playlist = playlistsState.value.firstOrNull { it.id == id } ?: return
+        if (index !in playlist.tracks.indices) return
+        val updated = playlist.tracks.toMutableList().apply { removeAt(index) }
+        savePlaylists(playlistsState.value.map { if (it.id == id) it.copy(tracks = updated) else it })
+        Toast.makeText(this, "Трек удалён из плейлиста", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Проигрывает публичную ссылку YouTube/SoundCloud тем же разрешённым
+     * потоком, что и поиск: общедоступный аудиострим без обхода ограничений.
+     */
+    private fun playFromLink(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
+        val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
+        val isYouTube = host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be"
+        val isSoundCloud = host == "soundcloud.com" || host.endsWith(".soundcloud.com")
+        if (uri?.scheme != "https" || (!isYouTube && !isSoundCloud)) {
+            Toast.makeText(this, "Поддерживаются публичные ссылки YouTube и SoundCloud", Toast.LENGTH_LONG).show()
+            return
+        }
+        playCatalogItem(
+            OnlineCatalogItem(
+                source = if (isYouTube) CatalogSource.YOUTUBE else CatalogSource.SOUNDCLOUD,
+                kind = CatalogItemKind.VIDEO,
+                id = uri.toString(),
+                title = "Ссылка",
+                creator = if (isYouTube) "YouTube" else "SoundCloud",
+                permalinkUrl = uri.toString(),
+                playable = true
+            )
+        )
+    }
 }
 
 @Composable
@@ -1312,14 +1207,19 @@ private fun GlitchikApp(
     onSearchOnline: (String) -> Unit,
     onPlayCatalogItem: (OnlineCatalogItem) -> Unit,
     onAddCatalogToQueue: (OnlineCatalogItem) -> Unit,
+    onPlayLink: (String) -> Unit,
     onOpenProviderLink: (String) -> Unit,
     onPickAudio: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
+    onRemoveQueueItem: (Int) -> Unit,
+    onMoveQueueItem: (Int, Int) -> Unit,
     onPlayLibraryItem: (Int) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onPlayPlaylist: (String) -> Unit,
     onAddQueueToPlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
+    onRenamePlaylist: (String, String) -> Unit,
+    onRemovePlaylistTrack: (String, Int) -> Unit,
     onPlayHistoryItem: (PlayedTrack) -> Unit,
     onClearHistory: () -> Unit,
     onRecordPlayback: (Player) -> Unit,
@@ -1625,6 +1525,7 @@ private fun GlitchikApp(
                             onOpenSpotify = launchSpotifyLibrary,
                             onPlayItem = onPlayCatalogItem,
                             onAddToQueue = onAddCatalogToQueue,
+                            onPlayLink = onPlayLink,
                             onOpenProviderLink = onOpenProviderLink
                         )
                         AppTab.LIBRARY -> LibraryScreen(
@@ -1636,6 +1537,7 @@ private fun GlitchikApp(
                             onPlay = onPlayLibraryItem, onAdd = onAddAudio, onScan = onScanLibrary,
                             onCreatePlaylist = onCreatePlaylist, onPlayPlaylist = onPlayPlaylist,
                             onAddQueueToPlaylist = onAddQueueToPlaylist, onDeletePlaylist = onDeletePlaylist,
+                            onRenamePlaylist = onRenamePlaylist, onRemovePlaylistTrack = onRemovePlaylistTrack,
                             onPlayHistoryItem = onPlayHistoryItem, onClearHistory = onClearHistory
                         )
                         AppTab.EQUALIZER -> EqualizerScreen(
@@ -1650,6 +1552,7 @@ private fun GlitchikApp(
                             modifier = Modifier.weight(1f), queue = queue,
                             currentIndex = currentIndex, colors = colors, preset = visualPreset,
                             onPlay = onPlayQueueItem, onAdd = onAddAudio, onClear = onClearQueue,
+                            onRemove = onRemoveQueueItem, onMove = onMoveQueueItem,
                             title = "Очередь воспроизведения"
                         )
                         AppTab.SETTINGS -> SettingsScreen(
@@ -2081,12 +1984,18 @@ private fun LibraryScreen(
     onPlayPlaylist: (String) -> Unit,
     onAddQueueToPlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
+    onRenamePlaylist: (String, String) -> Unit,
+    onRemovePlaylistTrack: (String, Int) -> Unit,
     onPlayHistoryItem: (PlayedTrack) -> Unit,
     onClearHistory: () -> Unit
 ) {
     var librarySection by remember { mutableStateOf(LibrarySection.TRACKS) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
+    var libraryQuery by rememberSaveable { mutableStateOf("") }
+    var renameTargetId by remember { mutableStateOf<String?>(null) }
+    var renameName by remember { mutableStateOf("") }
+    var manageTargetId by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2120,6 +2029,27 @@ private fun LibraryScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
+        if (librarySection == LibrarySection.TRACKS && tracks.isNotEmpty()) {
+            OutlinedTextField(
+                value = libraryQuery,
+                onValueChange = { libraryQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Найти в медиатеке: трек, исполнитель") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.border,
+                    cursorColor = colors.primary,
+                    focusedLeadingIconColor = colors.primary,
+                    unfocusedLeadingIconColor = colors.muted
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         if (librarySection == LibrarySection.PLAYLISTS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -2182,6 +2112,12 @@ private fun LibraryScreen(
                                 }
                                 IconButton(onClick = { onAddQueueToPlaylist(playlist.id) }, enabled = queueCount > 0) {
                                     Icon(Icons.Filled.Add, contentDescription = "Добавить очередь в " + playlist.name, tint = colors.text)
+                                }
+                                IconButton(onClick = { renameTargetId = playlist.id; renameName = playlist.name }) {
+                                    Icon(Icons.Filled.Edit, contentDescription = "Переименовать " + playlist.name, tint = colors.text)
+                                }
+                                IconButton(onClick = { manageTargetId = playlist.id }) {
+                                    Icon(Icons.Filled.QueueMusic, contentDescription = "Треки плейлиста " + playlist.name, tint = colors.text)
                                 }
                                 IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
                                     Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить " + playlist.name, tint = colors.muted)
@@ -2267,14 +2203,30 @@ private fun LibraryScreen(
                 }
             }
         } else {
+            val visibleTracks = remember(libraryQuery, tracks) {
+                if (libraryQuery.isBlank()) {
+                    tracks.mapIndexed { index, track -> index to track }
+                } else {
+                    val tokens = FuzzySearch.words(libraryQuery)
+                    tracks.mapIndexedNotNull { index, track ->
+                        FuzzySearch.score(
+                            tokens,
+                            FuzzySearch.words("${track.title} ${track.artist} ${track.album.orEmpty()}")
+                        )?.let { index to track }
+                    }.sortedBy { it.second }
+                }
+            }
+            if (visibleTracks.isEmpty()) {
+                Text("Ничего не нашлось по «$libraryQuery»", color = colors.muted, fontSize = 12.sp)
+            }
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LocalBottomInset.current)) {
-                itemsIndexed(tracks, key = { _, track -> track.uri.toString() }) { index, track ->
+                itemsIndexed(visibleTracks, key = { _, pair -> pair.first.uri.toString() }) { _, pair ->
                     TrackRow(
-                        track = track,
-                        index = index,
-                        selected = track.uri == currentUri,
+                        track = pair.second,
+                        index = pair.first,
+                        selected = pair.second.uri == currentUri,
                         colors = colors,
-                        onClick = { onPlay(index) }
+                        onClick = { onPlay(pair.first) }
                     )
                 }
             }
@@ -2311,6 +2263,71 @@ private fun LibraryScreen(
                 TextButton(onClick = { showCreateDialog = false }) { Text("Отмена") }
             }
         )
+    }
+    if (renameTargetId != null) {
+        AlertDialog(
+            onDismissRequest = { renameTargetId = null },
+            title = { Text("Переименовать плейлист") },
+            text = {
+                OutlinedTextField(
+                    value = renameName,
+                    onValueChange = { renameName = it.take(60) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Новое название") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRenamePlaylist(renameTargetId!!, renameName)
+                        renameTargetId = null
+                    },
+                    enabled = renameName.isNotBlank()
+                ) { Text("Сохранить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTargetId = null }) { Text("Отмена") }
+            }
+        )
+    }
+    if (manageTargetId != null) {
+        val playlist = playlists.firstOrNull { it.id == manageTargetId }
+        if (playlist != null) {
+            AlertDialog(
+                onDismissRequest = { manageTargetId = null },
+                title = { Text("Треки: ${playlist.name}") },
+                text = {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        itemsIndexed(playlist.tracks) { trackIndex, track ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(track.title, color = colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(track.artist, color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                IconButton(onClick = { onRemovePlaylistTrack(playlist.id, trackIndex) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Удалить ${track.title} из плейлиста",
+                                        tint = colors.muted,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { manageTargetId = null }) { Text("Готово") }
+                }
+            )
+        }
     }
 }
 
@@ -2702,6 +2719,7 @@ private fun SearchScreen(
     onOpenSpotify: () -> Unit,
     onPlayItem: (OnlineCatalogItem) -> Unit,
     onAddToQueue: (OnlineCatalogItem) -> Unit,
+    onPlayLink: (String) -> Unit,
     onOpenProviderLink: (String) -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = LocalBottomInset.current)) {
@@ -2753,6 +2771,13 @@ private fun SearchScreen(
             Spacer(Modifier.width(8.dp))
             Text(if (state.loading) "Ищу в источниках…" else "Искать везде")
         }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { onPlayLink(query) },
+            enabled = query.trim().startsWith("https://") && !state.loading,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(15.dp)
+        ) { Text("Слушать по ссылке (YouTube / SoundCloud)") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = onOpenSpotify,
@@ -3063,6 +3088,8 @@ private fun QueueScreen(
     onPlay: (Int) -> Unit,
     onAdd: () -> Unit,
     onClear: () -> Unit,
+    onRemove: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
     title: String = "Очередь"
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -3101,13 +3128,40 @@ private fun QueueScreen(
                         colors = colors,
                         onClick = { onPlay(index) },
                         trailing = {
-                            Text(
-                                "${index + 1}",
-                                color = if (index == currentIndex) colors.primary else colors.muted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { onMove(index, index - 1) },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowUp,
+                                        contentDescription = "Поднять трек",
+                                        tint = if (index > 0) colors.text else colors.muted,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onMove(index, index + 1) },
+                                    enabled = index < queue.lastIndex,
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowDown,
+                                        contentDescription = "Опустить трек",
+                                        tint = if (index < queue.lastIndex) colors.text else colors.muted,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                IconButton(onClick = { onRemove(index) }, modifier = Modifier.size(30.dp)) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Убрать из очереди",
+                                        tint = colors.muted,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
                         }
                     )
                 }

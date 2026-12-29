@@ -1,3 +1,12 @@
+## 0.22.0
+- Queue editing: remove a track and move tracks up/down right from the queue list; the list follows the player timeline live.
+- Playlist editing: rename a playlist and remove individual tracks via the per-playlist manage dialog.
+- Library search: a filter field on the Tracks tab with the same transliteration/typo-tolerant fuzzy matching as global search.
+- "Play by link": paste a public YouTube or SoundCloud URL into Search and play its audio through the same permitted stream path as search (no DRM bypass, no downloads from streaming services).
+- MainActivity.kt split: TrackEntry moved to model/, palette and design presets to ui/theme/; unit tests added for FuzzySearch and wired into CI (`testDebugUnitTest` runs before assembleDebug in future batches).
+- SoundCloud gateway: per-IP sliding-window rate limit (60 req/min by default, tunable via GATEWAY_RATE_LIMIT / GATEWAY_RATE_WINDOW_MS) and optional shared-secret mode via GATEWAY_TOKEN.
+- Backups: YouTube API key, gateway URL and Spotify OAuth tokens are excluded from cloud backup and device transfer (backup_rules / data_extraction_rules).
+
 ## 0.21.1
 - Spotify search requests 10 results instead of 20 — Development Mode apps are capped at 10 and the old limit could fail.
 - System Back now returns to the Home tab instead of closing the app; the selected tab and search query survive screen rotation.

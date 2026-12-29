@@ -1,4 +1,4 @@
-# Глитчик (Glitchik) — 0.21.1
+# Глитчик (Glitchik) — 0.22.0
 
 Native Android music player, package `com.glitchik.app`.
 
@@ -133,8 +133,8 @@ Room, DataStore, расширенное чтение тегов для файл�
 
 ## Версия
 
-- `versionCode`: 24
-- `versionName`: `0.21.1`
+- `versionCode`: 25
+- `versionName`: `0.22.0`
 
 
 ## YouTube and mascot

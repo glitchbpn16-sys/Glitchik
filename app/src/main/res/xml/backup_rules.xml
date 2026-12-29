@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ключи и токены не должны покидать устройство в резервной копии:
+  YouTube Data API key, адрес SoundCloud-шлюза и OAuth-токены Spotify.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+    <exclude domain="sharedpref" path="spotify_tokens.xml" />
+</full-backup-content>

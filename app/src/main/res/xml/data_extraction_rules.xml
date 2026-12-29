@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+: то же правило для облачного бэкапа и переноса на новое
+  устройство — секреты остаются только на самом телефоне.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+        <exclude domain="sharedpref" path="spotify_tokens.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="glitchik_preferences.xml" />
+        <exclude domain="sharedpref" path="spotify_tokens.xml" />
+    </device-transfer>
+</data-extraction-rules>
