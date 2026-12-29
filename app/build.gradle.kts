@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.glitchik.app"
     compileSdk = 37
+    compileSdkMinor = 0
 
     defaultConfig {
         applicationId = "com.glitchik.app"
