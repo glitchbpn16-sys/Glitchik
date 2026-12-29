@@ -1,3 +1,11 @@
+## 0.21.1
+- Spotify search requests 10 results instead of 20 — Development Mode apps are capped at 10 and the old limit could fail.
+- System Back now returns to the Home tab instead of closing the app; the selected tab and search query survive screen rotation.
+- Tapping the player notification opens the app (media session activity).
+- Library scan on return is quiet: the toast only appears when the track set changed, and MediaStore entries are refreshed so deleted files disappear immediately.
+- Download location toast on Android 9 and below now says the file lands in the app folder instead of Music/Glitchik.
+- Removed the stale bootstrap/ blobs and the agent-apps workflow for the non-existent apps/ folder.
+
 ## 0.21.0
 - Online playback now recovers on its own: when a network stream fails (for example, an expired SoundCloud URL), the player skips to the next track instead of stopping silently, with a cap of three consecutive skips.
 - Search results for YouTube and SoundCloud gained an "add to queue" action that appends a track without interrupting the current playback; if the queue is empty the track starts immediately.

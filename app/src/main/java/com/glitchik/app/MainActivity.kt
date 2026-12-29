@@ -43,6 +43,7 @@ import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import coil3.compose.AsyncImage
 import androidx.activity.result.contract.ActivityResultContracts
@@ -136,6 +137,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -513,7 +515,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         refreshListeningHistory()
         connectController()
-        if (hasAudioPermission()) scanLocalAudio()
+        if (hasAudioPermission()) scanLocalAudio(silent = true)
     }
 
     override fun onDestroy() {
@@ -908,7 +910,13 @@ class MainActivity : ComponentActivity() {
             if (downloadId == -1L) {
                 Toast.makeText(this, "Android не принял загрузку. Проверь свободное место и ссылку.", Toast.LENGTH_LONG).show()
             } else {
-                val location = if (isVideo) "Movies/Glitchik" else "Music/Glitchik"
+                // На Android 9 и ниже системная папка недоступна: файл попадает
+                // в приватную папку приложения, и сообщение не должно обманывать.
+                val location = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    if (isVideo) "Movies/Glitchik" else "Music/Glitchik"
+                } else {
+                    "папка приложения (Android/" + packageName + "/files)"
+                }
                 val networkMode = if (wifiOnly) "Только Wi-Fi" else "Wi-Fi и мобильная сеть"
                 Toast.makeText(
                     this,
@@ -992,8 +1000,12 @@ class MainActivity : ComponentActivity() {
     /**
      * Reads the shared Android audio catalogue off the main thread.
      * SAF imports remain available independently of this optional permission.
+     *
+     * Автоматический скан (при возврате в приложение) проходит тихо: тост
+     * появляется только если состав треков изменился, а записи MediaStore
+     * заменяются свежими — удалённые файлы исчезают из списка сразу.
      */
-    private fun scanLocalAudio() {
+    private fun scanLocalAudio(silent: Boolean = false) {
         libraryScanThread?.interrupt()
         libraryScanThread = Thread({
             val scanned = runCatching {
@@ -1040,12 +1052,21 @@ class MainActivity : ComponentActivity() {
 
             if (!Thread.currentThread().isInterrupted) {
                 runOnUiThread {
-                    libraryState.value = (scanned + libraryState.value).distinctBy { it.uri.toString() }
-                    Toast.makeText(
-                        this,
-                        if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val mediaStorePrefix = "content://media/external/audio/media/"
+                    val previousLibrary = libraryState.value
+                    val previousMediaStoreCount = previousLibrary.count { it.uri.toString().startsWith(mediaStorePrefix) }
+                    // Свежий скан заменяет записи MediaStore (удалённые файлы исчезают),
+                    // но сохраняет треки, добавленные вручную через SAF.
+                    libraryState.value = (scanned + previousLibrary.filterNot {
+                        it.uri.toString().startsWith(mediaStorePrefix)
+                    }).distinctBy { it.uri.toString() }
+                    if (!silent || scanned.size != previousMediaStoreCount) {
+                        Toast.makeText(
+                            this,
+                            if (scanned.isEmpty()) "Музыка на устройстве не найдена" else "Найдено композиций: ${scanned.size}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }, "Glitchik-MediaStore-Scan").also {
@@ -1333,8 +1354,10 @@ private fun GlitchikApp(
         if (visualPreset.fixedColors) baseColors
         else applyDesignTokens(baseColors, accentChoice, surfaceTreatment)
     }
-    var selectedTab by remember { mutableStateOf(AppTab.HOME) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    // Системная «Назад» возвращает на главную вместо закрытия приложения.
+    BackHandler(enabled = selectedTab != AppTab.HOME) { selectedTab = AppTab.HOME }
     val launchSpotifyLibrary: () -> Unit = {
         context.startActivity(
             Intent(context, com.glitchik.app.integration.SpotifyConnectActivity::class.java)

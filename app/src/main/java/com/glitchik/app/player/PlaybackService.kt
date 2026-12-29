@@ -1,5 +1,6 @@
 package com.glitchik.app.player
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.SharedPreferences
 import android.media.audiofx.Equalizer
@@ -15,6 +16,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.glitchik.app.MainActivity
 import com.glitchik.app.history.ListeningHistoryStore
 import com.glitchik.app.history.PlayedTrack
 import com.glitchik.app.equalizer.EqualizerSettingsStore
@@ -132,7 +134,19 @@ class PlaybackService : MediaSessionService() {
         restorePlaybackState(exoPlayer)
         exoPlayer.addListener(persistenceListener)
         connectEqualizerToSession(exoPlayer.audioSessionId)
-        mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        mediaSession = MediaSession.Builder(this, exoPlayer)
+            // Тап по уведомлению плеера возвращает в приложение.
+            .setSessionActivity(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    Intent(this, MainActivity::class.java).setFlags(
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    ),
+                    PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession

@@ -248,7 +248,7 @@ class SpotifyOAuthClient(context: Context) {
             val requestUri = Uri.parse(SEARCH_ENDPOINT).buildUpon()
                 .appendQueryParameter("q", normalizedQuery)
                 .appendQueryParameter("type", "track")
-                .appendQueryParameter("limit", "20")
+                .appendQueryParameter("limit", "10")
                 .appendQueryParameter("market", "from_token")
                 .build()
             val connection = (URL(requestUri.toString()).openConnection() as HttpURLConnection).apply {
