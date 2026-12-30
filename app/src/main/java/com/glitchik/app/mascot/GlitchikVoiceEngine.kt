@@ -115,6 +115,12 @@ class GlitchikVoiceEngine(
         }
     }
 
+    /** Длительность звучания фразы — нужна, чтобы анимация рта совпадала с голосом. */
+    fun speechDurationMs(utterance: String): Long {
+        val syllables = syllableCount(utterance)
+        return ((SYLLABLE_SECONDS + SYLLABLE_GAP_SECONDS) * syllables * 1000f).toLong() + 50L
+    }
+
     /** Синтез короткой фразы из нескольких «слогов»-гласных. */
     fun render(utterance: String, preset: VoicePreset, volume: Float, emotion: Float): ShortArray {
         val syllables = syllableCount(utterance)

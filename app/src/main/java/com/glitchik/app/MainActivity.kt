@@ -190,7 +190,10 @@ import com.glitchik.app.ui.theme.paletteFor
 import com.glitchik.app.ui.theme.materialYouPalette
 import com.glitchik.app.mascot.AudioFeatures
 import com.glitchik.app.mascot.GlitchikMascotHost
+import com.glitchik.app.mascot.GlitchikVoiceEngine
 import com.glitchik.app.mascot.MascotHabitat
+import com.glitchik.app.mascot.MascotVoiceSettings
+import com.glitchik.app.mascot.VoicePreset
 import androidx.compose.ui.graphics.luminance
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
@@ -247,6 +250,7 @@ class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
+    private var mascotTtsReady = false
     private var libraryScanThread: Thread? = null
 
     // Пусть UI-список очереди всегда повторяет реальную очередь контроллера:
@@ -286,12 +290,30 @@ class MainActivity : ComponentActivity() {
         equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
         equalizerUiState.value = equalizerSettingsStore.readUiState()
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
-        mascotTts = TextToSpeech(this) {}
+        mascotTts = TextToSpeech(this) { status ->
+            val tts = mascotTts
+            mascotTtsReady = status == TextToSpeech.SUCCESS && tts != null
+            if (mascotTtsReady && tts != null) {
+                // Голос-подсказка: звучит поверх музыки и не забирает у плеера аудиофокус.
+                tts.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                tts.setPitch(1.28f)
+                tts.setSpeechRate(0.95f)
+            }
+        }
         val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .getString("visual_preset", VisualPreset.LIQUID_GLASS.name)
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
             ?: VisualPreset.LIQUID_GLASS
         val prefs = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
+        MascotVoiceSettings.load(
+            prefs.getString("mascot_voice_preset", null),
+            prefs.getFloat("mascot_voice_volume", GlitchikVoiceEngine.DEFAULT_VOLUME)
+        )
         youtubeApiKeyState.value = prefs.getString("youtube_data_api_key", "").orEmpty()
         soundCloudGatewayUrlState.value = prefs.getString("soundcloud_gateway_url", "").orEmpty()
         accentChoiceState.value = AccentChoice.entries.firstOrNull {
@@ -369,6 +391,7 @@ class MainActivity : ComponentActivity() {
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
+        mascotTtsReady = false
         equalizerSettingsStore.preferences.unregisterOnSharedPreferenceChangeListener(equalizerPreferenceListener)
         super.onDestroy()
     }
@@ -376,17 +399,9 @@ class MainActivity : ComponentActivity() {
     // Возвращает true, только если TTS реально начал фразу; иначе маскот говорит процедурным голосом.
     private fun speakMascot(phrase: String): Boolean {
         val tts = mascotTts ?: return false
-        // Голос-подсказка: звучит поверх музыки и не забирает у плеера аудиофокус.
-        tts.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-        )
+        if (!mascotTtsReady) return false
         val language = tts.setLanguage(Locale("ru", "RU"))
         if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) return false
-        tts.setPitch(1.28f)
-        tts.setSpeechRate(0.95f)
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0.85f) }
         return tts.speak(phrase.ifBlank { "Привет! Я Блобби!" }, TextToSpeech.QUEUE_FLUSH, params, "blobby-greeting") == TextToSpeech.SUCCESS
     }
@@ -1581,7 +1596,8 @@ private fun GlitchikApp(
                             soundCloudGatewayUrl = soundCloudGatewayUrl,
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
-                            onDownloadUrl = onDownloadUrl
+                            onDownloadUrl = onDownloadUrl,
+                            onMascotSpeak = onMascotSpeak
                         )
                     }
                     }
@@ -1808,6 +1824,8 @@ private fun BlobbyMascotLive(
     GlitchikMascotHost(
         modifier = Modifier,
         size = size,
+        voicePreset = MascotVoiceSettings.preset,
+        voiceVolume = MascotVoiceSettings.volume,
         habitat = habitat,
         audio = audio,
         onSpeak = onSpeak
@@ -3184,10 +3202,17 @@ private fun SettingsScreen(
     soundCloudGatewayUrl: String,
     onSaveOnlineSettings: (String, String) -> Unit,
     onOpenSpotify: () -> Unit,
-    onDownloadUrl: (String, Boolean) -> Unit
+    onDownloadUrl: (String, Boolean) -> Unit,
+    onMascotSpeak: (String) -> Boolean = { false }
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
+    val context = LocalContext.current
+    val voicePrefs = remember {
+        context.getSharedPreferences("glitchik_preferences", android.content.Context.MODE_PRIVATE)
+    }
+    val fallbackVoice = remember { GlitchikVoiceEngine() }
+    DisposableEffect(Unit) { onDispose { fallbackVoice.release() } }
     var directMediaUrl by remember { mutableStateOf("") }
     var confirmsRights by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -3366,6 +3391,63 @@ private fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("Голос Блобби", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(
+            "Основной голос — системный синтез речи (TTS) на русском. Если он недоступен, говорит запасной процедурный голос. Параметры ниже меняют только запасной голос.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        VoicePreset.entries.forEach { voicePreset ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                    .clickable {
+                        MascotVoiceSettings.preset = voicePreset
+                        voicePrefs.edit().putString("mascot_voice_preset", voicePreset.id).apply()
+                    }
+                    .padding(vertical = 9.dp, horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(voicePreset.title, color = colors.text, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                if (MascotVoiceSettings.preset == voicePreset) {
+                    Icon(Icons.Filled.Check, contentDescription = "Выбрано", tint = colors.primary)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Громкость", color = colors.text, modifier = Modifier.weight(1f), fontSize = 14.sp)
+            Text("${(MascotVoiceSettings.volume * 100).toInt()}%", color = colors.muted, fontSize = 12.sp)
+        }
+        Slider(
+            value = MascotVoiceSettings.volume,
+            onValueChange = {
+                MascotVoiceSettings.volume = it
+                voicePrefs.edit().putFloat("mascot_voice_volume", it).apply()
+            },
+            valueRange = MascotVoiceSettings.MIN_VOLUME..MascotVoiceSettings.MAX_VOLUME,
+            colors = SliderDefaults.colors(
+                thumbColor = colors.primary,
+                activeTrackColor = colors.primary,
+                inactiveTrackColor = colors.border
+            )
+        )
+        Button(
+            onClick = {
+                val phrase = "Привет! Я Блобби!"
+                if (!onMascotSpeak(phrase)) {
+                    fallbackVoice.speak(phrase, MascotVoiceSettings.preset, MascotVoiceSettings.volume)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+        ) {
+            Icon(Icons.Filled.GraphicEq, contentDescription = null)
+            Spacer(Modifier.width(7.dp))
+            Text("Проверить голос")
         }
 
         Spacer(Modifier.height(17.dp))

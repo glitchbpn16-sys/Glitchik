@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,10 +51,22 @@ fun GlitchikMascot(
     engine: GlitchikLifeEngine,
     modifier: Modifier = Modifier,
     size: Dp = 64.dp,
+    speaking: Boolean = false,
     onInteract: (InteractionKind) -> Unit = {}
 ) {
     val state = engine.state
     val activity = engine.activity
+    // Естественное моргание: короткое закрытие глаз через случайные промежутки.
+    var blinking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val random = kotlin.random.Random.Default
+        while (true) {
+            kotlinx.coroutines.delay(2400L + random.nextLong(2800L))
+            blinking = true
+            kotlinx.coroutines.delay(140L)
+            blinking = false
+        }
+    }
     val transition = rememberInfiniteTransition(label = "glitchik-life")
     val time by transition.animateFloat(
         initialValue = 0f,
@@ -91,15 +104,17 @@ fun GlitchikMascot(
     val bodyBottom = moodColor(state.moodKind, bright = false)
     val eyeColor = if (state.sleepiness > 0.7f) Color(0xFF6B4A63) else Color(0xFF3A2140)
     val awake = state.sleepiness < 0.7f
+    // Пока маскот говорит, рот и отростки-аудиограмма пульсируют в такт речи.
+    val talkPulse = if (speaking) abs(sin(time * Math.PI.toFloat() * 3f)) else 0f
 
     Box(
         modifier = modifier
             .size(size)
             .graphicsLayer {
-                translationY = jump + sin(time * 2f) * size.value * 0.012f
+                translationY = jump + sin(time * 2f) * size.value * 0.012f - talkPulse * size.value * 0.025f
                 rotationZ = spin
                 scaleX = scale
-                scaleY = scale
+                scaleY = scale + talkPulse * 0.03f
             }
             .clip(MascotDropShape)
             .background(Brush.verticalGradient(listOf(bodyTop, bodyBottom)))
@@ -123,7 +138,7 @@ fun GlitchikMascot(
                 Box(
                     Modifier
                         .width(size * 0.035f)
-                        .height(size * 0.16f * factor * (0.7f + state.energy * 0.6f))
+                        .height(size * 0.16f * factor * (0.7f + state.energy * 0.6f + talkPulse * 0.5f))
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.7f))
                 )
@@ -134,14 +149,17 @@ fun GlitchikMascot(
             modifier = Modifier.offset(y = size * 0.02f),
             horizontalArrangement = Arrangement.spacedBy(size * 0.18f)
         ) {
-            MascotEye(size = size * 0.085f, color = eyeColor, closed = !awake)
-            MascotEye(size = size * 0.085f, color = eyeColor, closed = !awake)
+            MascotEye(size = size * 0.085f, color = eyeColor, closed = !awake || blinking)
+            MascotEye(size = size * 0.085f, color = eyeColor, closed = !awake || blinking)
         }
 
         Box(
             Modifier
                 .offset(y = size * 0.17f)
-                .size(width = size * 0.16f, height = size * 0.07f)
+                .size(
+                    width = size * (0.16f + talkPulse * 0.04f),
+                    height = size * (0.07f + talkPulse * 0.07f)
+                )
                 .clip(RoundedCornerShape(50))
                 .background(mouthColor(state.moodKind))
         )
@@ -221,6 +239,15 @@ fun GlitchikMascotHost(
     val engine = remember { GlitchikLifeEngine() }
     var lastActivity by remember { mutableStateOf(MascotActivity.IDLE) }
     var currentAudio by remember { mutableStateOf(audio) }
+    var speaking by remember { mutableStateOf(false) }
+    var speakToken by remember { mutableIntStateOf(0) }
+    var speakDurationMs by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(speakToken) {
+        if (!speaking) return@LaunchedEffect
+        kotlinx.coroutines.delay(speakDurationMs)
+        speaking = false
+    }
 
     LaunchedEffect(audio) {
         currentAudio = audio
@@ -250,17 +277,25 @@ fun GlitchikMascotHost(
         engine = engine,
         modifier = modifier,
         size = size,
+        speaking = speaking,
         onInteract = { kind ->
             engine.onInteraction(kind)
             if (kind == InteractionKind.TAP || kind == InteractionKind.DOUBLE_TAP) {
                 // Сначала пробуем Android TextToSpeech на русском; если он не озвучил — говорит процедурный голос.
-                val spokenByTts = onSpeak?.invoke(engine.suggestedUtterance()) == true
-                if (!spokenByTts && engine.shouldSpeak()) {
-                    voice.speak(
-                        utterance = engine.suggestedUtterance(),
-                        preset = voicePreset,
-                        volume = voiceVolume
-                    )
+                val phrase = engine.suggestedUtterance()
+                val spokenByTts = onSpeak?.invoke(phrase) == true
+                val durationMs = when {
+                    spokenByTts -> phrase.length * 80L + 350L
+                    engine.shouldSpeak() && voicePreset != VoicePreset.SILENT -> {
+                        voice.speak(utterance = phrase, preset = voicePreset, volume = voiceVolume)
+                        voice.speechDurationMs(phrase)
+                    }
+                    else -> 0L
+                }
+                if (durationMs > 0L) {
+                    speakDurationMs = durationMs
+                    speaking = true
+                    speakToken += 1
                 }
             }
         }
