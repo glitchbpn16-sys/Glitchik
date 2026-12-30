@@ -1,0 +1,57 @@
+diff --git a/app/src/main/java/com/glitchik/app/MainActivity.kt b/app/src/main/java/com/glitchik/app/MainActivity.kt
+index 91d9691..a9da2bd 100644
+--- a/app/src/main/java/com/glitchik/app/MainActivity.kt
++++ b/app/src/main/java/com/glitchik/app/MainActivity.kt
+@@ -385,9 +385,10 @@ class MainActivity : ComponentActivity() {
+         )
+         val language = tts.setLanguage(Locale("ru", "RU"))
+         if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) return false
+-        tts.setPitch(1.58f)
+-        tts.setSpeechRate(1.02f)
+-        return tts.speak(phrase.ifBlank { "Привет! Я Блобби!" }, TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting") == TextToSpeech.SUCCESS
++        tts.setPitch(1.28f)
++        tts.setSpeechRate(0.95f)
++        val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0.85f) }
++        return tts.speak(phrase.ifBlank { "Привет! Я Блобби!" }, TextToSpeech.QUEUE_FLUSH, params, "blobby-greeting") == TextToSpeech.SUCCESS
+     }
+ 
+     private fun openYoutubeSearch(query: String) {
+diff --git a/app/src/main/java/com/glitchik/app/mascot/GlitchikVoiceEngine.kt b/app/src/main/java/com/glitchik/app/mascot/GlitchikVoiceEngine.kt
+index 4229672..a0dbe82 100644
+--- a/app/src/main/java/com/glitchik/app/mascot/GlitchikVoiceEngine.kt
++++ b/app/src/main/java/com/glitchik/app/mascot/GlitchikVoiceEngine.kt
+@@ -119,7 +119,8 @@ class GlitchikVoiceEngine(
+     fun render(utterance: String, preset: VoicePreset, volume: Float, emotion: Float): ShortArray {
+         val syllables = syllableCount(utterance)
+         val syllableSamples = (sampleRate * SYLLABLE_SECONDS).toInt()
+-        val total = syllableSamples * syllables + sampleRate / 20
++        val gapSamples = (sampleRate * SYLLABLE_GAP_SECONDS).toInt()
++        val total = (syllableSamples + gapSamples) * syllables + sampleRate / 20
+         val output = ShortArray(total)
+ 
+         val f0 = BASE_PITCH * preset.pitch * (1f + (emotion - 0.5f) * 0.18f)
+@@ -135,7 +136,7 @@ class GlitchikVoiceEngine(
+                 volume = volume,
+                 emotion = emotion
+             )
+-            offset += syllableSamples
++            offset += syllableSamples + gapSamples
+         }
+         return output
+     }
+@@ -214,12 +215,13 @@ class GlitchikVoiceEngine(
+ 
+     private fun syllableCount(utterance: String): Int {
+         val vowels = utterance.count { it.lowercaseChar() in "аеёиоуыэюяaeiouy" }
+-        return (vowels / 2 + 1).coerceIn(1, 8)
++        return (vowels / 2 + 1).coerceIn(1, 12)
+     }
+ 
+     companion object {
+-        const val DEFAULT_VOLUME = 0.12f
++        const val DEFAULT_VOLUME = 0.5f
+         const val SYLLABLE_SECONDS = 0.16f
++        const val SYLLABLE_GAP_SECONDS = 0.03f
+         const val BASE_PITCH = 260f
+         val VOWEL_SHIFTS = floatArrayOf(1.00f, 1.12f, 0.92f, 1.24f, 0.86f, 1.08f)
+     }

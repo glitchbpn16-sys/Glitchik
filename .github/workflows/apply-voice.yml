@@ -1,0 +1,23 @@
+name: Apply voice patch
+on:
+  push:
+    paths:
+      - '.tmp/voice.diff'
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/designs-and-mascot
+          fetch-depth: 0
+      - run: |
+          git config user.name "glitchbpn16-sys"
+          git config user.email "glitchbpn16@gmail.com"
+          git apply --unidiff-zero .tmp/voice.diff
+          git add -A app
+          git commit -m "Tune mascot voice: TTS pitch, rate, volume; procedural volume and gaps"
+          git push origin HEAD:integration/designs-and-mascot
