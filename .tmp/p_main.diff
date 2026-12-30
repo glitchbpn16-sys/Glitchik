@@ -1,0 +1,281 @@
+diff --git a/app/src/main/java/com/glitchik/app/MainActivity.kt b/app/src/main/java/com/glitchik/app/MainActivity.kt
+index 1b9861a..91d9691 100644
+--- a/app/src/main/java/com/glitchik/app/MainActivity.kt
++++ b/app/src/main/java/com/glitchik/app/MainActivity.kt
+@@ -40,0 +41 @@ import android.os.Environment
++import android.media.AudioAttributes
+@@ -188,0 +190,5 @@ import com.glitchik.app.ui.theme.paletteFor
++import com.glitchik.app.ui.theme.materialYouPalette
++import com.glitchik.app.mascot.AudioFeatures
++import com.glitchik.app.mascot.GlitchikMascotHost
++import com.glitchik.app.mascot.MascotHabitat
++import androidx.compose.ui.graphics.luminance
+@@ -283,5 +289 @@ class MainActivity : ComponentActivity() {
+-        mascotTts = TextToSpeech(this) { status ->
+-            if (status == TextToSpeech.SUCCESS) {
+-                mascotTts?.language = Locale("ru", "RU")
+-            }
+-        }
++        mascotTts = TextToSpeech(this) {}
+@@ -374,6 +376,12 @@ class MainActivity : ComponentActivity() {
+-    private fun speakMascot() {
+-        val tts = mascotTts
+-        if (tts == null) {
+-            Toast.makeText(this, "Голосовой движок Android ещё запускается", Toast.LENGTH_SHORT).show()
+-            return
+-        }
++    // Возвращает true, только если TTS реально начал фразу; иначе маскот говорит процедурным голосом.
++    private fun speakMascot(phrase: String): Boolean {
++        val tts = mascotTts ?: return false
++        // Голос-подсказка: звучит поверх музыки и не забирает у плеера аудиофокус.
++        tts.setAudioAttributes(
++            AudioAttributes.Builder()
++                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
++                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
++                .build()
++        )
++        val language = tts.setLanguage(Locale("ru", "RU"))
++        if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) return false
+@@ -382 +390 @@ class MainActivity : ComponentActivity() {
+-        tts.speak("Привет! Я Блобби! Давай включим что-нибудь классное!", TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting")
++        return tts.speak(phrase.ifBlank { "Привет! Я Блобби!" }, TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting") == TextToSpeech.SUCCESS
+@@ -1234 +1242 @@ private fun GlitchikApp(
+-    onMascotSpeak: () -> Unit
++    onMascotSpeak: (String) -> Boolean
+@@ -1239 +1247 @@ private fun GlitchikApp(
+-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
++        if (visualPreset == VisualPreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+@@ -1241,5 +1249,2 @@ private fun GlitchikApp(
+-            base.copy(
+-                backgroundTop = wallpaper.surface,
+-                backgroundBottom = wallpaper.surfaceVariant,
+-                surface = wallpaper.surfaceVariant.copy(alpha = 0.34f),
+-                surfaceStrong = wallpaper.surfaceVariant.copy(alpha = 0.78f),
++            materialYouPalette(
++                primary = wallpaper.primary,
+@@ -1247,5 +1252,9 @@ private fun GlitchikApp(
+-                text = wallpaper.onSurface,
+-                muted = wallpaper.onSurfaceVariant,
+-                border = wallpaper.outlineVariant,
+-                coverEnd = wallpaper.tertiaryContainer,
+-                nav = wallpaper.surface.copy(alpha = 0.96f)
++                secondary = wallpaper.secondary,
++                onSecondary = wallpaper.onSecondary,
++                background = wallpaper.background,
++                surface = wallpaper.surface,
++                surfaceVariant = wallpaper.surfaceVariant,
++                onSurface = wallpaper.onSurface,
++                onSurfaceVariant = wallpaper.onSurfaceVariant,
++                outlineVariant = wallpaper.outlineVariant,
++                tertiaryContainer = wallpaper.tertiaryContainer
+@@ -1346 +1355,2 @@ private fun GlitchikApp(
+-    val glass = if (visualPreset == VisualPreset.LIQUID_GLASS) glassBackdrop else null
++    val glassTheme = visualPreset == VisualPreset.LIQUID_GLASS || visualPreset == VisualPreset.FROSTED_GLASS
++    val glass = if (glassTheme) glassBackdrop else null
+@@ -1361 +1371 @@ private fun GlitchikApp(
+-            if (visualPreset == VisualPreset.LIQUID_GLASS) {
++            if (glassTheme) {
+@@ -1391,0 +1402 @@ private fun GlitchikApp(
++                            onMascotSpeak = onMascotSpeak,
+@@ -1446 +1457 @@ private fun GlitchikApp(
+-                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
++                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING }, onMascotSpeak = onMascotSpeak,
+@@ -1478,0 +1490 @@ private fun GlitchikApp(
++                            onMascotSpeak = onMascotSpeak,
+@@ -1581 +1593 @@ private fun GlitchikApp(
+-                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
++                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING }, onMascotSpeak = onMascotSpeak,
+@@ -1600,0 +1613,2 @@ private fun GlitchikTheme(
++        primaryContainer = colors.primary.copy(alpha = 0.24f),
++        onPrimaryContainer = colors.text,
+@@ -1601,0 +1616,5 @@ private fun GlitchikTheme(
++        onSecondary = if (colors.secondary.luminance() > 0.45f) Color(0xFF101010) else Color.White,
++        secondaryContainer = colors.secondary.copy(alpha = 0.26f),
++        onSecondaryContainer = colors.text,
++        tertiary = colors.secondary,
++        onTertiary = colors.onPrimary,
+@@ -1602,0 +1622 @@ private fun GlitchikTheme(
++        onBackground = colors.text,
+@@ -1605 +1625,6 @@ private fun GlitchikTheme(
+-        onSurfaceVariant = colors.muted
++        surfaceVariant = colors.surfaceStrong,
++        onSurfaceVariant = colors.muted,
++        outline = colors.border,
++        outlineVariant = colors.border.copy(alpha = 0.55f),
++        error = Color(0xFFFF6B7A),
++        onError = Color(0xFF2A0A0E)
+@@ -1606,0 +1632,5 @@ private fun GlitchikTheme(
++    val typography = Typography().let { t -> t.copy(
++        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
++        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
++        labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold)
++    ) }
+@@ -1611,5 +1641 @@ private fun GlitchikTheme(
+-            typography = Typography().let { t -> t.copy(
+-                headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
+-                titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
+-                labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+-            ) },
++            typography = typography,
+@@ -1628,5 +1654 @@ private fun GlitchikTheme(
+-            typography = Typography().let { t -> t.copy(
+-                headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
+-                titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
+-                labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+-            ) },
++            typography = typography,
+@@ -1634 +1656 @@ private fun GlitchikTheme(
+-                extraSmall = RoundedCornerShape((corner / 2).dp),
++                extraSmall = RoundedCornerShape((corner / 2).coerceAtLeast(0).dp),
+@@ -1636,3 +1658,3 @@ private fun GlitchikTheme(
+-                medium = RoundedCornerShape(corner.dp),
+-                large = RoundedCornerShape(corner.dp),
+-                extraLarge = RoundedCornerShape(corner.dp)
++                medium = RoundedCornerShape((corner + 2).dp),
++                large = RoundedCornerShape((corner + 8).dp),
++                extraLarge = RoundedCornerShape((corner + 16).dp)
+@@ -1654 +1676,3 @@ private fun GlitchPanel(
+-    val isLiquid = preset == VisualPreset.LIQUID_GLASS
++    val isLiquid = preset == VisualPreset.LIQUID_GLASS || preset == VisualPreset.FROSTED_GLASS
++    val panelShape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE || isLiquid) shape
++        else RoundedCornerShape(preset.corner.dp)
+@@ -1657 +1681 @@ private fun GlitchPanel(
+-            .clip(shape)
++            .clip(panelShape)
+@@ -1671 +1695 @@ private fun GlitchPanel(
+-            .border(1.dp, colors.border, shape),
++            .border(1.dp, colors.border, panelShape),
+@@ -1777 +1801 @@ private fun Header(
+-private fun BlobbyMascot(
++private fun BlobbyMascotLive(
+@@ -1779 +1803,3 @@ private fun BlobbyMascot(
+-    onTap: () -> Unit = {}
++    habitat: MascotHabitat,
++    audio: AudioFeatures = AudioFeatures(),
++    onSpeak: ((String) -> Boolean)?
+@@ -1781,6 +1807,6 @@ private fun BlobbyMascot(
+-    val motion = rememberInfiniteTransition(label = "blobby-idle")
+-    val bob by motion.animateFloat(
+-        initialValue = -1.5f,
+-        targetValue = 2.0f,
+-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
+-        label = "blobby-bob"
++    GlitchikMascotHost(
++        modifier = Modifier,
++        size = size,
++        habitat = habitat,
++        audio = audio,
++        onSpeak = onSpeak
+@@ -1788,42 +1813,0 @@ private fun BlobbyMascot(
+-    val breathe by motion.animateFloat(
+-        initialValue = 0.985f,
+-        targetValue = 1.025f,
+-        animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
+-        label = "blobby-breathe"
+-    )
+-    Box(
+-        modifier = Modifier
+-            .size(size)
+-            .graphicsLayer { translationY = bob; scaleX = breathe; scaleY = breathe }
+-            .clip(CircleShape)
+-            .background(
+-                Brush.radialGradient(
+-                    colors = listOf(Color(0xFFFFE6F3), Color(0xFFFFA7D0), Color(0xFFD96BA8), Color(0x887B477E)),
+-                    center = Offset(0.31f, 0.22f),
+-                    radius = size.value * 1.25f
+-                )
+-            )
+-            .border(1.dp, Color.White.copy(alpha = 0.58f), CircleShape)
+-            .clickable(onClick = onTap),
+-        contentAlignment = Alignment.Center
+-    ) {
+-        Box(
+-            Modifier.align(Alignment.TopStart).padding(start = size * 0.19f, top = size * 0.14f)
+-                .size(size * 0.24f).background(Color.White.copy(alpha = 0.62f), CircleShape)
+-        )
+-        Row(            modifier = Modifier.offset(y = size * 0.035f),
+-            horizontalArrangement = Arrangement.spacedBy(size * 0.18f),
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
+-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
+-        }
+-        Box(
+-            Modifier.offset(y = size * 0.17f).size(width = size * 0.16f, height = size * 0.075f)
+-                .background(Color(0xFF8B385D), RoundedCornerShape(50))
+-        )
+-        Box(
+-            Modifier.align(Alignment.BottomEnd).padding(end = size * 0.13f, bottom = size * 0.23f)
+-                .size(size * 0.12f).background(Color.White.copy(alpha = 0.28f), CircleShape)
+-        )
+-    }
+@@ -1915 +1899 @@ private fun HomeScreen(
+-    onMascotSpeak: () -> Unit
++    onMascotSpeak: (String) -> Boolean
+@@ -1916,0 +1901 @@ private fun HomeScreen(
++    val radius = preset.corner.coerceIn(0, 32)
+@@ -1924 +1909 @@ private fun HomeScreen(
+-            BlobbyMascot(size = 72.dp, onTap = onMascotSpeak)
++            BlobbyMascotLive(size = 72.dp, habitat = MascotHabitat.HOME, onSpeak = onMascotSpeak)
+@@ -1927 +1912 @@ private fun HomeScreen(
+-            shape = RoundedCornerShape(32.dp), color = colors.surfaceStrong) {
++            shape = RoundedCornerShape((radius * 2 + 8).dp), color = colors.surfaceStrong) {
+@@ -1935 +1920 @@ private fun HomeScreen(
+-            shape = RoundedCornerShape(40.dp), color = colors.primary) {
++            shape = RoundedCornerShape((radius + 16).dp), color = colors.primary) {
+@@ -1945 +1930 @@ private fun HomeScreen(
+-                RoundedCornerShape(48.dp, 20.dp, 48.dp, 20.dp), Modifier.weight(1f), onOpenSearch)
++                RoundedCornerShape((radius + 2).dp), Modifier.weight(1f), onOpenSearch)
+@@ -1947 +1932 @@ private fun HomeScreen(
+-                RoundedCornerShape(20.dp, 48.dp, 20.dp, 48.dp), Modifier.weight(1f), onOpenSpotify)
++                RoundedCornerShape((radius + 2).dp), Modifier.weight(1f), onOpenSpotify)
+@@ -2368 +2353 @@ private fun PlayerScreen(
+-    onMascotSpeak: () -> Unit
++    onMascotSpeak: (String) -> Boolean
+@@ -2416 +2401 @@ private fun PlayerScreen(
+-                BlobbyMascot(size = 96.dp, onTap = onMascotSpeak)
++                BlobbyMascotLive(size = 96.dp, habitat = MascotHabitat.PLAYER, audio = AudioFeatures(playing = isPlaying), onSpeak = onMascotSpeak)
+@@ -2421,3 +2406,9 @@ private fun PlayerScreen(
+-        Text(title, color = colors.text, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold,
+-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+-        Text(artist, color = colors.muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            Column(modifier = Modifier.weight(1f)) {
++                Text(title, color = colors.text, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold,
++                    maxLines = 2, overflow = TextOverflow.Ellipsis)
++                Text(artist, color = colors.muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
++            }
++            Spacer(Modifier.width(10.dp))
++            BlobbyMascotLive(size = 44.dp, habitat = MascotHabitat.PLAYER, audio = AudioFeatures(playing = isPlaying), onSpeak = onMascotSpeak)
++        }
+@@ -2578 +2569,2 @@ private fun MiniPlayerBar(
+-    onTogglePlay: () -> Unit
++    onTogglePlay: () -> Unit,
++    onMascotSpeak: (String) -> Boolean = { false }
+@@ -2580 +2572 @@ private fun MiniPlayerBar(
+-    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
++    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(preset.corner.coerceIn(4, 32).dp)
+@@ -2608 +2600 @@ private fun MiniPlayerBar(
+-                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
++                        BlobbyMascotLive(size = 38.dp, habitat = MascotHabitat.MINI_PLAYER, onSpeak = onMascotSpeak)
+@@ -2654 +2646,2 @@ private fun MiniPlayerRail(
+-    onTogglePlay: () -> Unit
++    onTogglePlay: () -> Unit,
++    onMascotSpeak: (String) -> Boolean = { false }
+@@ -2683 +2676 @@ private fun MiniPlayerRail(
+-                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
++                    BlobbyMascotLive(size = 38.dp, habitat = MascotHabitat.MINI_PLAYER, onSpeak = onMascotSpeak)
+@@ -3450,5 +3443,2 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
+-    val preview = if (isLiquid) {
+-        listOf(Color(0xFF604E83), Color(0xFF326B78), Color(0xFF1C2038))
+-    } else {
+-        listOf(Color(0xFF8C68C4), Color(0xFF587FA8), Color(0xFF61A58F))
+-    }
++    val previewPalette = paletteFor(preset)
++    val preview = listOf(previewPalette.coverStart, previewPalette.coverMiddle, previewPalette.coverEnd)
+@@ -3462 +3452 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
+-        shape = if (isLiquid) RoundedCornerShape(25.dp) else RoundedCornerShape(19.dp, 29.dp, 19.dp, 29.dp),
++        shape = if (isLiquid) RoundedCornerShape(25.dp) else RoundedCornerShape(preset.corner.coerceIn(0, 32).dp),
+@@ -3468 +3458 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
+-                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(if (isLiquid) RoundedCornerShape(21.dp) else RoundedCornerShape(17.dp, 25.dp, 17.dp, 25.dp)).background(Brush.linearGradient(preview)),
++                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(if (isLiquid) RoundedCornerShape(21.dp) else RoundedCornerShape(preset.corner.coerceIn(0, 32).dp)).background(Brush.linearGradient(preview)),
