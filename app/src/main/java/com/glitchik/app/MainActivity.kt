@@ -385,9 +385,10 @@ class MainActivity : ComponentActivity() {
         )
         val language = tts.setLanguage(Locale("ru", "RU"))
         if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) return false
-        tts.setPitch(1.58f)
-        tts.setSpeechRate(1.02f)
-        return tts.speak(phrase.ifBlank { "Привет! Я Блобби!" }, TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting") == TextToSpeech.SUCCESS
+        tts.setPitch(1.28f)
+        tts.setSpeechRate(0.95f)
+        val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0.85f) }
+        return tts.speak(phrase.ifBlank { "Привет! Я Блобби!" }, TextToSpeech.QUEUE_FLUSH, params, "blobby-greeting") == TextToSpeech.SUCCESS
     }
 
     private fun openYoutubeSearch(query: String) {

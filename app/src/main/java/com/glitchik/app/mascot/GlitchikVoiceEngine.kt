@@ -119,7 +119,8 @@ class GlitchikVoiceEngine(
     fun render(utterance: String, preset: VoicePreset, volume: Float, emotion: Float): ShortArray {
         val syllables = syllableCount(utterance)
         val syllableSamples = (sampleRate * SYLLABLE_SECONDS).toInt()
-        val total = syllableSamples * syllables + sampleRate / 20
+        val gapSamples = (sampleRate * SYLLABLE_GAP_SECONDS).toInt()
+        val total = (syllableSamples + gapSamples) * syllables + sampleRate / 20
         val output = ShortArray(total)
 
         val f0 = BASE_PITCH * preset.pitch * (1f + (emotion - 0.5f) * 0.18f)
@@ -135,7 +136,7 @@ class GlitchikVoiceEngine(
                 volume = volume,
                 emotion = emotion
             )
-            offset += syllableSamples
+            offset += syllableSamples + gapSamples
         }
         return output
     }
@@ -214,12 +215,13 @@ class GlitchikVoiceEngine(
 
     private fun syllableCount(utterance: String): Int {
         val vowels = utterance.count { it.lowercaseChar() in "аеёиоуыэюяaeiouy" }
-        return (vowels / 2 + 1).coerceIn(1, 8)
+        return (vowels / 2 + 1).coerceIn(1, 12)
     }
 
     companion object {
-        const val DEFAULT_VOLUME = 0.12f
+        const val DEFAULT_VOLUME = 0.5f
         const val SYLLABLE_SECONDS = 0.16f
+        const val SYLLABLE_GAP_SECONDS = 0.03f
         const val BASE_PITCH = 260f
         val VOWEL_SHIFTS = floatArrayOf(1.00f, 1.12f, 0.92f, 1.24f, 0.86f, 1.08f)
     }
