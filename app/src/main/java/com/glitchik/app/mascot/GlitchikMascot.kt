@@ -214,7 +214,9 @@ fun GlitchikMascotHost(
     voiceVolume: Float = GlitchikVoiceEngine.DEFAULT_VOLUME,
     audio: AudioFeatures = AudioFeatures(),
     habitat: MascotHabitat = MascotHabitat.HOME,
-    onActivity: (MascotActivity) -> Unit = {}
+    onActivity: (MascotActivity) -> Unit = {},
+    // Возвращает true, если фразу озвучил внешний TTS; false или null — включается процедурный голос.
+    onSpeak: ((String) -> Boolean)? = null
 ) {
     val engine = remember { GlitchikLifeEngine() }
     var lastActivity by remember { mutableStateOf(MascotActivity.IDLE) }
@@ -251,7 +253,9 @@ fun GlitchikMascotHost(
         onInteract = { kind ->
             engine.onInteraction(kind)
             if (kind == InteractionKind.TAP || kind == InteractionKind.DOUBLE_TAP) {
-                if (engine.shouldSpeak()) {
+                // Сначала пробуем Android TextToSpeech на русском; если он не озвучил — говорит процедурный голос.
+                val spokenByTts = onSpeak?.invoke(engine.suggestedUtterance()) == true
+                if (!spokenByTts && engine.shouldSpeak()) {
                     voice.speak(
                         utterance = engine.suggestedUtterance(),
                         preset = voicePreset,

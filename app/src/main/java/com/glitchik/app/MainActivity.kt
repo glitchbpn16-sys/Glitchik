@@ -38,6 +38,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.media.AudioAttributes
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.provider.OpenableColumns
@@ -186,6 +187,11 @@ import com.glitchik.app.ui.theme.SurfaceTreatment
 import com.glitchik.app.ui.theme.VisualPreset
 import com.glitchik.app.ui.theme.applyDesignTokens
 import com.glitchik.app.ui.theme.paletteFor
+import com.glitchik.app.ui.theme.materialYouPalette
+import com.glitchik.app.mascot.AudioFeatures
+import com.glitchik.app.mascot.GlitchikMascotHost
+import com.glitchik.app.mascot.MascotHabitat
+import androidx.compose.ui.graphics.luminance
 import com.glitchik.app.equalizer.EqualizerSettingsStore
 import com.glitchik.app.equalizer.EqualizerUiState
 import com.google.common.util.concurrent.ListenableFuture
@@ -280,11 +286,7 @@ class MainActivity : ComponentActivity() {
         equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
         equalizerUiState.value = equalizerSettingsStore.readUiState()
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
-        mascotTts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                mascotTts?.language = Locale("ru", "RU")
-            }
-        }
+        mascotTts = TextToSpeech(this) {}
         val savedPreset = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
             .getString("visual_preset", VisualPreset.LIQUID_GLASS.name)
         visualPresetState.value = VisualPreset.entries.firstOrNull { it.name == savedPreset }
@@ -371,15 +373,21 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun speakMascot() {
-        val tts = mascotTts
-        if (tts == null) {
-            Toast.makeText(this, "Голосовой движок Android ещё запускается", Toast.LENGTH_SHORT).show()
-            return
-        }
+    // Возвращает true, только если TTS реально начал фразу; иначе маскот говорит процедурным голосом.
+    private fun speakMascot(phrase: String): Boolean {
+        val tts = mascotTts ?: return false
+        // Голос-подсказка: звучит поверх музыки и не забирает у плеера аудиофокус.
+        tts.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
+        val language = tts.setLanguage(Locale("ru", "RU"))
+        if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) return false
         tts.setPitch(1.58f)
         tts.setSpeechRate(1.02f)
-        tts.speak("Привет! Я Блобби! Давай включим что-нибудь классное!", TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting")
+        return tts.speak(phrase.ifBlank { "Привет! Я Блобби!" }, TextToSpeech.QUEUE_FLUSH, null, "blobby-greeting") == TextToSpeech.SUCCESS
     }
 
     private fun openYoutubeSearch(query: String) {
@@ -1231,24 +1239,25 @@ private fun GlitchikApp(
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: (String) -> Boolean
 ) {
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
         val base = paletteFor(visualPreset)
-        if (visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (visualPreset == VisualPreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpaper = dynamicDarkColorScheme(context)
-            base.copy(
-                backgroundTop = wallpaper.surface,
-                backgroundBottom = wallpaper.surfaceVariant,
-                surface = wallpaper.surfaceVariant.copy(alpha = 0.34f),
-                surfaceStrong = wallpaper.surfaceVariant.copy(alpha = 0.78f),
+            materialYouPalette(
+                primary = wallpaper.primary,
                 onPrimary = wallpaper.onPrimary,
-                text = wallpaper.onSurface,
-                muted = wallpaper.onSurfaceVariant,
-                border = wallpaper.outlineVariant,
-                coverEnd = wallpaper.tertiaryContainer,
-                nav = wallpaper.surface.copy(alpha = 0.96f)
+                secondary = wallpaper.secondary,
+                onSecondary = wallpaper.onSecondary,
+                background = wallpaper.background,
+                surface = wallpaper.surface,
+                surfaceVariant = wallpaper.surfaceVariant,
+                onSurface = wallpaper.onSurface,
+                onSurfaceVariant = wallpaper.onSurfaceVariant,
+                outlineVariant = wallpaper.outlineVariant,
+                tertiaryContainer = wallpaper.tertiaryContainer
             )
         } else base
     }
@@ -1343,7 +1352,8 @@ private fun GlitchikApp(
         drawContent()
     }
     val cardBackdrop = rememberLayerBackdrop()
-    val glass = if (visualPreset == VisualPreset.LIQUID_GLASS) glassBackdrop else null
+    val glassTheme = visualPreset == VisualPreset.LIQUID_GLASS || visualPreset == VisualPreset.FROSTED_GLASS
+    val glass = if (glassTheme) glassBackdrop else null
     GlitchikTheme(colors = colors, expressive = visualPreset == VisualPreset.MATERIAL3_EXPRESSIVE, corner = visualPreset.corner) {
         Box(
             modifier = Modifier
@@ -1358,7 +1368,7 @@ private fun GlitchikApp(
                     drawCircle(colors.coverMiddle.copy(alpha = 0.35f), size.width * 0.5f, Offset(size.width * 0.8f, size.height * 0.9f))
                 })
             }
-            if (visualPreset == VisualPreset.LIQUID_GLASS) {
+            if (glassTheme) {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 118.dp, y = (-85).dp).size(300.dp)
                         .background(Brush.radialGradient(listOf(Color(0x667D5B9B), Color(0x2275C8C4), Color.Transparent)), CircleShape)
@@ -1389,6 +1399,7 @@ private fun GlitchikApp(
                             preset = visualPreset,
                             artworkUri = artworkUri,
                             onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onMascotSpeak = onMascotSpeak,
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                         NavigationBar(
@@ -1443,7 +1454,7 @@ private fun GlitchikApp(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
                             progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
-                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING }, onMascotSpeak = onMascotSpeak,
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                     }
@@ -1476,6 +1487,7 @@ private fun GlitchikApp(
                             colors = colors,
                             preset = visualPreset,
                             onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            onMascotSpeak = onMascotSpeak,
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                         Spacer(Modifier.height(8.dp))
@@ -1578,7 +1590,7 @@ private fun GlitchikApp(
                             title = trackTitle, artist = trackArtist, artworkUri = artworkUri,
                             isPlaying = isPlaying, hasTrack = hasTrack,
                             progressFraction = if (durationMs > 0f) (positionMs / durationMs).coerceIn(0f, 1f) else 0f,
-                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING },
+                            colors = colors, onOpen = { selectedTab = AppTab.NOW_PLAYING }, onMascotSpeak = onMascotSpeak,
                             onTogglePlay = { if (hasTrack) { if (isPlaying) player?.pause() else player?.play() } }
                         )
                     }
@@ -1598,21 +1610,35 @@ private fun GlitchikTheme(
     val scheme = darkColorScheme(
         primary = colors.primary,
         onPrimary = colors.onPrimary,
+        primaryContainer = colors.primary.copy(alpha = 0.24f),
+        onPrimaryContainer = colors.text,
         secondary = colors.secondary,
+        onSecondary = if (colors.secondary.luminance() > 0.45f) Color(0xFF101010) else Color.White,
+        secondaryContainer = colors.secondary.copy(alpha = 0.26f),
+        onSecondaryContainer = colors.text,
+        tertiary = colors.secondary,
+        onTertiary = colors.onPrimary,
         background = colors.backgroundBottom,
+        onBackground = colors.text,
         surface = colors.surfaceStrong,
         onSurface = colors.text,
-        onSurfaceVariant = colors.muted
+        surfaceVariant = colors.surfaceStrong,
+        onSurfaceVariant = colors.muted,
+        outline = colors.border,
+        outlineVariant = colors.border.copy(alpha = 0.55f),
+        error = Color(0xFFFF6B7A),
+        onError = Color(0xFF2A0A0E)
     )
+    val typography = Typography().let { t -> t.copy(
+        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
+        labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    ) }
     if (expressive) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
-            typography = Typography().let { t -> t.copy(
-                headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
-                labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-            ) },
+            typography = typography,
             shapes = Shapes(
                 extraSmall = RoundedCornerShape(8.dp),
                 small = RoundedCornerShape(14.dp),
@@ -1625,17 +1651,13 @@ private fun GlitchikTheme(
     } else {
         MaterialTheme(
             colorScheme = scheme,
-            typography = Typography().let { t -> t.copy(
-                headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
-                labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-            ) },
+            typography = typography,
             shapes = Shapes(
-                extraSmall = RoundedCornerShape((corner / 2).dp),
+                extraSmall = RoundedCornerShape((corner / 2).coerceAtLeast(0).dp),
                 small = RoundedCornerShape(corner.dp),
-                medium = RoundedCornerShape(corner.dp),
-                large = RoundedCornerShape(corner.dp),
-                extraLarge = RoundedCornerShape(corner.dp)
+                medium = RoundedCornerShape((corner + 2).dp),
+                large = RoundedCornerShape((corner + 8).dp),
+                extraLarge = RoundedCornerShape((corner + 16).dp)
             ),
             content = content
         )
@@ -1651,10 +1673,12 @@ private fun GlitchPanel(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     content: @Composable () -> Unit
 ) {
-    val isLiquid = preset == VisualPreset.LIQUID_GLASS
+    val isLiquid = preset == VisualPreset.LIQUID_GLASS || preset == VisualPreset.FROSTED_GLASS
+    val panelShape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE || isLiquid) shape
+        else RoundedCornerShape(preset.corner.dp)
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(panelShape)
             .background(
                 if (isLiquid) {
                     Brush.linearGradient(
@@ -1668,7 +1692,7 @@ private fun GlitchPanel(
                     Brush.verticalGradient(listOf(colors.surfaceStrong, colors.surface))
                 }
             )
-            .border(1.dp, colors.border, shape),
+            .border(1.dp, colors.border, panelShape),
     ) {
         if (isLiquid) {
             // A restrained specular sheen creates a glass impression without an
@@ -1774,59 +1798,19 @@ private fun Header(
 }
 
 @Composable
-private fun BlobbyMascot(
+private fun BlobbyMascotLive(
     size: androidx.compose.ui.unit.Dp,
-    onTap: () -> Unit = {}
+    habitat: MascotHabitat,
+    audio: AudioFeatures = AudioFeatures(),
+    onSpeak: ((String) -> Boolean)?
 ) {
-    val motion = rememberInfiniteTransition(label = "blobby-idle")
-    val bob by motion.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 2.0f,
-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
-        label = "blobby-bob"
+    GlitchikMascotHost(
+        modifier = Modifier,
+        size = size,
+        habitat = habitat,
+        audio = audio,
+        onSpeak = onSpeak
     )
-    val breathe by motion.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(animation = tween(2100), repeatMode = RepeatMode.Reverse),
-        label = "blobby-breathe"
-    )
-    Box(
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer { translationY = bob; scaleX = breathe; scaleY = breathe }
-            .clip(CircleShape)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFE6F3), Color(0xFFFFA7D0), Color(0xFFD96BA8), Color(0x887B477E)),
-                    center = Offset(0.31f, 0.22f),
-                    radius = size.value * 1.25f
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.58f), CircleShape)
-            .clickable(onClick = onTap),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            Modifier.align(Alignment.TopStart).padding(start = size * 0.19f, top = size * 0.14f)
-                .size(size * 0.24f).background(Color.White.copy(alpha = 0.62f), CircleShape)
-        )
-        Row(            modifier = Modifier.offset(y = size * 0.035f),
-            horizontalArrangement = Arrangement.spacedBy(size * 0.18f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
-            Box(Modifier.size(size * 0.075f).background(Color(0xFF4B284A), CircleShape))
-        }
-        Box(
-            Modifier.offset(y = size * 0.17f).size(width = size * 0.16f, height = size * 0.075f)
-                .background(Color(0xFF8B385D), RoundedCornerShape(50))
-        )
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = size * 0.13f, bottom = size * 0.23f)
-                .size(size * 0.12f).background(Color.White.copy(alpha = 0.28f), CircleShape)
-        )
-    }
 }
 
 @Composable
@@ -1912,8 +1896,9 @@ private fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSpotify: () -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: (String) -> Boolean
 ) {
+    val radius = preset.corner.coerceIn(0, 32)
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = LocalBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1921,10 +1906,10 @@ private fun HomeScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Что\nслушаем?", color = colors.text, fontSize = 44.sp, lineHeight = 46.sp,
                 fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            BlobbyMascot(size = 72.dp, onTap = onMascotSpeak)
+            BlobbyMascotLive(size = 72.dp, habitat = MascotHabitat.HOME, onSpeak = onMascotSpeak)
         }
         AppSurface(onClick = onOpenSearch, modifier = Modifier.fillMaxWidth().height(64.dp),
-            shape = RoundedCornerShape(32.dp), color = colors.surfaceStrong) {
+            shape = RoundedCornerShape((radius * 2 + 8).dp), color = colors.surfaceStrong) {
             Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Search, null, tint = colors.primary, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(14.dp))
@@ -1932,7 +1917,7 @@ private fun HomeScreen(
             }
         }
         AppSurface(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth().height(190.dp),
-            shape = RoundedCornerShape(40.dp), color = colors.primary) {
+            shape = RoundedCornerShape((radius + 16).dp), color = colors.primary) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Bottom) {
                 Icon(Icons.Filled.LibraryMusic, null, tint = colors.onPrimary, modifier = Modifier.size(56.dp))
                 Spacer(Modifier.weight(1f))
@@ -1942,9 +1927,9 @@ private fun HomeScreen(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             HomeTile("YouTube", Icons.Filled.PlayCircle, Color(0xFFFF4545), colors,
-                RoundedCornerShape(48.dp, 20.dp, 48.dp, 20.dp), Modifier.weight(1f), onOpenSearch)
+                RoundedCornerShape((radius + 2).dp), Modifier.weight(1f), onOpenSearch)
             HomeTile("Spotify", Icons.Filled.GraphicEq, Color(0xFF4DE28B), colors,
-                RoundedCornerShape(20.dp, 48.dp, 20.dp, 48.dp), Modifier.weight(1f), onOpenSpotify)
+                RoundedCornerShape((radius + 2).dp), Modifier.weight(1f), onOpenSpotify)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -2365,7 +2350,7 @@ private fun PlayerScreen(
     onToggleRepeat: () -> Unit,
     onPickAudio: () -> Unit,
     onOpenSourceLink: (String) -> Unit,
-    onMascotSpeak: () -> Unit
+    onMascotSpeak: (String) -> Boolean
 ) {
     val soundCloudPermalink = player?.currentMediaItem
         ?.takeIf { it.mediaId.startsWith("soundcloud:") }
@@ -2413,14 +2398,20 @@ private fun PlayerScreen(
             if (artworkUri != null) {
                 AsyncImage(artworkUri, "Обложка альбома", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
-                BlobbyMascot(size = 96.dp, onTap = onMascotSpeak)
+                BlobbyMascotLive(size = 96.dp, habitat = MascotHabitat.PLAYER, audio = AudioFeatures(playing = isPlaying), onSpeak = onMascotSpeak)
             }
             if (buffering) CircularProgressIndicator(color = colors.primary)
         }
         Spacer(Modifier.height(20.dp))
-        Text(title, color = colors.text, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(artist, color = colors.muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = colors.text, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(artist, color = colors.muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(10.dp))
+            BlobbyMascotLive(size = 44.dp, habitat = MascotHabitat.PLAYER, audio = AudioFeatures(playing = isPlaying), onSpeak = onMascotSpeak)
+        }
         Spacer(Modifier.height(16.dp))
         WavySeekBar(
             position = position, duration = durationMs, playing = isPlaying,
@@ -2575,9 +2566,10 @@ private fun MiniPlayerBar(
     colors: GlitchPalette,
     preset: VisualPreset,
     onOpen: () -> Unit,
-    onTogglePlay: () -> Unit
+    onTogglePlay: () -> Unit,
+    onMascotSpeak: (String) -> Boolean = { false }
 ) {
-    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(20.dp)
+    val shape = if (preset == VisualPreset.MATERIAL3_EXPRESSIVE) RoundedCornerShape(22.dp, 28.dp, 22.dp, 28.dp) else RoundedCornerShape(preset.corner.coerceIn(4, 32).dp)
     val glass = LocalGlass.current
     AppSurface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
@@ -2605,7 +2597,7 @@ private fun MiniPlayerBar(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                        BlobbyMascotLive(size = 38.dp, habitat = MascotHabitat.MINI_PLAYER, onSpeak = onMascotSpeak)
                     }
                 }
                 Spacer(Modifier.width(11.dp))
@@ -2651,7 +2643,8 @@ private fun MiniPlayerRail(
     progressFraction: Float,
     colors: GlitchPalette,
     onOpen: () -> Unit,
-    onTogglePlay: () -> Unit
+    onTogglePlay: () -> Unit,
+    onMascotSpeak: (String) -> Boolean = { false }
 ) {
     AppSurface(
         modifier = Modifier.width(72.dp).fillMaxHeight().padding(vertical = 8.dp, horizontal = 5.dp),
@@ -2680,7 +2673,7 @@ private fun MiniPlayerRail(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+                    BlobbyMascotLive(size = 38.dp, habitat = MascotHabitat.MINI_PLAYER, onSpeak = onMascotSpeak)
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(top = 10.dp)) {
@@ -3447,11 +3440,8 @@ private fun SettingsScreen(
 @Composable
 private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> Unit) {
     val isLiquid = preset == VisualPreset.LIQUID_GLASS
-    val preview = if (isLiquid) {
-        listOf(Color(0xFF604E83), Color(0xFF326B78), Color(0xFF1C2038))
-    } else {
-        listOf(Color(0xFF8C68C4), Color(0xFF587FA8), Color(0xFF61A58F))
-    }
+    val previewPalette = paletteFor(preset)
+    val preview = listOf(previewPalette.coverStart, previewPalette.coverMiddle, previewPalette.coverEnd)
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.985f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
@@ -3459,13 +3449,13 @@ private fun PresetCard(preset: VisualPreset, selected: Boolean, onClick: () -> U
     )
     AppSurface(
         modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(onClick = onClick).animateContentSize(),
-        shape = if (isLiquid) RoundedCornerShape(25.dp) else RoundedCornerShape(19.dp, 29.dp, 19.dp, 29.dp),
+        shape = if (isLiquid) RoundedCornerShape(25.dp) else RoundedCornerShape(preset.corner.coerceIn(0, 32).dp),
         color = if (selected) Color(0x263EBAA0) else Color(0x14FFFFFF),
         border = BorderStroke(1.dp, if (selected) Color(0xFF9CE9DC) else Color(0x30FFFFFF))
     ) {
         Row(modifier = Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(if (isLiquid) RoundedCornerShape(21.dp) else RoundedCornerShape(17.dp, 25.dp, 17.dp, 25.dp)).background(Brush.linearGradient(preview)),
+                modifier = Modifier.size(width = 68.dp, height = 68.dp).clip(if (isLiquid) RoundedCornerShape(21.dp) else RoundedCornerShape(preset.corner.coerceIn(0, 32).dp)).background(Brush.linearGradient(preview)),
                 contentAlignment = Alignment.Center
             ) {
                 AppSurface(
