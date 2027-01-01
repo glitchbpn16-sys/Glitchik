@@ -57,3 +57,37 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// Optional Rust JNI build. The Android app works without the native library
+// (GlitchikRustBridge reports unavailable); when cargo-ndk and an Android NDK
+// are installed, preBuild compiles libglitchik_ffi.so for the supported ABIs.
+// Correct cargo invocation: `-p` only selects the package after `build`.
+val buildRustJni by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Build the Glitchik Rust core JNI library for Android ABIs."
+    workingDir(rootProject.file("rust"))
+    val outputDir = rootProject.file("app/src/main/jniLibs")
+    commandLine(
+        "cargo", "ndk",
+        "-t", "arm64-v8a",
+        "-t", "armeabi-v7a",
+        "-t", "x86_64",
+        "-o", outputDir.absolutePath,
+        "build", "--release", "-p", "glitchik-ffi"
+    )
+    onlyIf {
+        try {
+            val process = ProcessBuilder("cargo", "ndk", "--version")
+                .redirectErrorStream(true)
+                .start()
+            process.inputStream.use { it.readBytes() }
+            process.waitFor() == 0
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(buildRustJni)
+}
+

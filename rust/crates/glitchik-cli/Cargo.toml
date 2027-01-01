@@ -1,0 +1,15 @@
+[package]
+name = "glitchik-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Command-line shell over the Glitchik Rust core (diagnostics, scripting, CI smoke tests)."
+
+[[bin]]
+name = "glitchik-cli"
+path = "src/main.rs"
+
+[dependencies]
+glitchik-core = { path = "../glitchik-core" }
+serde_json = { workspace = true }

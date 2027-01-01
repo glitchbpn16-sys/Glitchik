@@ -37,6 +37,19 @@ The gateway uses SoundCloud's Client Credentials flow for public search and stre
 
 The player shows SoundCloud attribution and a link to the original track. Expiring SoundCloud stream URLs are excluded from the persisted local queue and local listening history.
 
+## TuneIn
+
+Search uses the public RadioTime OPML/JSON API (`opml.radiotime.com/Search.ashx`).
+No API key is needed. Tapping a station resolves its stream through `Tune.ashx`;
+only HTTPS streams are passed to Media3. TuneIn results never bypass paid or
+regional restrictions.
+
+## SomaFM
+
+Glitchik reads the public `somafm.com/channels.json` catalogue and plays the
+channel's public 128 kbps MP3 stream over HTTPS (`ice1.somafm.com`). No API key
+is needed. Channels are free internet radio.
+
 ## Provider behavior summary
 
 | Provider | Native results | Native Media3 audio |
@@ -44,6 +57,8 @@ The player shows SoundCloud attribution and a link to the original track. Expiri
 | Spotify | Yes, official Web API | No protected audio stream; a matching local file can play |
 | YouTube (NewPipeExtractor) | No | Yes, audio stream |
 | SoundCloud | Yes, through the gateway | Yes, for public tracks the API marks playable, subject to stream resolution |
+| TuneIn | Yes, public RadioTime API | Yes, public HTTPS radio stream |
+| SomaFM | Yes, public channel catalogue | Yes, public HTTPS MP3 stream |
 
 Search errors are shown per provider so one unavailable source does not hide successful results from the others.
 

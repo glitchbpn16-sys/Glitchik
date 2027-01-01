@@ -13,6 +13,18 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.Psychology
+import com.glitchik.app.assistant.AssistantAction
+import com.glitchik.app.assistant.AssistantKeyStore
+import com.glitchik.app.assistant.GlitchikAiScreen
+import com.glitchik.app.assistant.RepeatMode as AssistantRepeatMode
+import com.glitchik.app.core.equalizer.EqualizerBandMode
+import com.glitchik.app.core.equalizer.EqualizerPreset
+import com.glitchik.app.core.equalizer.EqualizerPresetEngine
+import com.glitchik.app.core.search.SearchHit
+import com.glitchik.app.core.search.TrackSearchEngine
+import com.glitchik.app.rust.GlitchikRustBridge
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.animation.core.animateDpAsState
@@ -38,6 +50,8 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.media.AudioAttributes
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -216,7 +230,8 @@ private enum class AppTab(val title: String) {
     LIBRARY("Медиатека"),
     QUEUE("Очередь"),
     SETTINGS("Настройки"),
-    EQUALIZER("Эквалайзер")
+    EQUALIZER("Эквалайзер"),
+    ASSISTANT("Глитчик AI")
 }
 
 private enum class LibrarySection {
@@ -251,6 +266,12 @@ class MainActivity : ComponentActivity() {
     private var pendingTracks: List<TrackEntry> = emptyList()
     private var mascotTts: TextToSpeech? = null
     private var mascotTtsReady = false
+    private val assistantApiKeyState = mutableStateOf("")
+    private lateinit var assistantKeyStore: AssistantKeyStore
+    private val pendingSearchQueryState = mutableStateOf<String?>(null)
+    private val sleepHandler = Handler(Looper.getMainLooper())
+    private var sleepRunnable: Runnable? = null
+    private val sleepTimerMinutesState = mutableStateOf<Int?>(null)
     private var libraryScanThread: Thread? = null
 
     // Пусть UI-список очереди всегда повторяет реальную очередь контроллера:
@@ -290,6 +311,8 @@ class MainActivity : ComponentActivity() {
         equalizerSettingsStore = EqualizerSettingsStore(applicationContext)
         equalizerUiState.value = equalizerSettingsStore.readUiState()
         equalizerSettingsStore.preferences.registerOnSharedPreferenceChangeListener(equalizerPreferenceListener)
+        assistantKeyStore = AssistantKeyStore(applicationContext)
+        assistantApiKeyState.value = assistantKeyStore.read()
         mascotTts = TextToSpeech(this) { status ->
             val tts = mascotTts
             mascotTtsReady = status == TextToSpeech.SUCCESS && tts != null
@@ -372,7 +395,15 @@ class MainActivity : ComponentActivity() {
                 onAddAudio = { openAudio.launch(arrayOf("audio/*")) },
                 onClearQueue = ::clearQueue,
                 onOpenYoutubeSearch = ::openYoutubeSearch,
-                onMascotSpeak = ::speakMascot
+                onMascotSpeak = ::speakMascot,
+                assistantApiKey = assistantApiKeyState.value,
+                onSaveAssistantApiKey = ::saveAssistantApiKey,
+                onAssistantAction = ::executeAssistantAction,
+                onApplyEqualizerPreset = ::applyEqualizerPreset,
+                pendingSearchQuery = pendingSearchQueryState.value,
+                onConsumePendingSearch = { pendingSearchQueryState.value = null },
+                onSleepTimer = ::setSleepTimer,
+                sleepTimerMinutes = sleepTimerMinutesState.value
             )
         }
     }
@@ -388,6 +419,8 @@ class MainActivity : ComponentActivity() {
         libraryScanThread?.interrupt()
         libraryScanThread = null
         onlineScope.cancel()
+        sleepRunnable?.let(sleepHandler::removeCallbacks)
+        sleepRunnable = null
         mascotTts?.stop()
         mascotTts?.shutdown()
         mascotTts = null
@@ -441,6 +474,124 @@ class MainActivity : ComponentActivity() {
     private fun setEqualizerBandLevel(index: Int, levelMb: Int) {
         equalizerSettingsStore.setBandLevel(index, levelMb)
         refreshEqualizerUiState()
+    }
+
+    /** Применяет пресет эквалайзера к реальным полосам устройства. */
+    private fun applyEqualizerPreset(preset: EqualizerPreset) {
+        val current = equalizerUiState.value
+        if (!current.available || current.bands.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Сначала запусти музыку, чтобы подключить системный эквалайзер",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val levels = EqualizerPresetEngine.applyTo(
+            centerFrequenciesHz = current.bands.map { it.centerFrequencyHz },
+            preset = preset,
+            mode = EqualizerBandMode.TEN,
+            minMb = current.minLevelMb,
+            maxMb = current.maxLevelMb
+        )
+        levels.forEachIndexed { index, levelMb ->
+            if (index in current.bands.indices) {
+                equalizerSettingsStore.setBandLevel(index, levelMb)
+            }
+        }
+        refreshEqualizerUiState()
+        Toast.makeText(this, "Пресет «${preset.title}» применён", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun saveAssistantApiKey(key: String) {
+        assistantKeyStore.write(key)
+        assistantApiKeyState.value = assistantKeyStore.read()
+    }
+
+    private fun setSleepTimer(minutes: Int?) {
+        sleepRunnable?.let(sleepHandler::removeCallbacks)
+        sleepRunnable = null
+        sleepTimerMinutesState.value = minutes
+        if (minutes == null) {
+            Toast.makeText(this, "Таймер сна выключен", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val runnable = Runnable {
+            controllerState.value?.pause()
+            sleepRunnable = null
+            sleepTimerMinutesState.value = null
+            Toast.makeText(this, "Таймер сна: воспроизведение остановлено", Toast.LENGTH_LONG).show()
+        }
+        sleepRunnable = runnable
+        sleepHandler.postDelayed(runnable, minutes * 60_000L)
+        Toast.makeText(this, "Таймер сна установлен на $minutes мин", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun saveMascotVoice(presetId: String, volume: Float?) {
+        val preset = VoicePreset.byId(presetId)
+        MascotVoiceSettings.preset = preset
+        if (volume != null) {
+            MascotVoiceSettings.volume = volume.coerceIn(
+                MascotVoiceSettings.MIN_VOLUME,
+                MascotVoiceSettings.MAX_VOLUME
+            )
+        }
+        getSharedPreferences("glitchik_preferences", MODE_PRIVATE).edit()
+            .putString("mascot_voice_preset", preset.id)
+            .putFloat("mascot_voice_volume", MascotVoiceSettings.volume)
+            .apply()
+    }
+
+    private fun applyAssistantTheme(presetId: String) {
+        val normalized = presetId.replace('.', '_').uppercase(Locale.ROOT)
+        val preset = VisualPreset.entries.firstOrNull { it.name == normalized }
+        if (preset != null) saveVisualPreset(preset)
+    }
+
+    /**
+     * Выполняет типизированную команду Glitchik AI. Только реальные действия
+     * приложения; неподдерживаемые команды честно сообщают об этом.
+     */
+    private fun executeAssistantAction(action: AssistantAction) {
+        val controller = controllerState.value
+        when (action) {
+            is AssistantAction.Play -> controller?.play()
+            is AssistantAction.Pause -> controller?.pause()
+            is AssistantAction.TogglePlay -> controller?.let { if (it.isPlaying) it.pause() else it.play() }
+            is AssistantAction.NextTrack -> controller?.seekToNextMediaItem()
+            is AssistantAction.PreviousTrack -> controller?.seekToPreviousMediaItem()
+            is AssistantAction.Stop -> {
+                controller?.pause()
+                controller?.seekTo(0L)
+            }
+            is AssistantAction.Seek -> controller?.seekTo(action.positionMs)
+            is AssistantAction.SetVolume -> controller?.setVolume(action.volume.coerceIn(0f, 1f))
+            is AssistantAction.SetShuffle -> controller?.shuffleModeEnabled = action.enabled
+            is AssistantAction.SetRepeat -> controller?.repeatMode = when (action.mode) {
+                AssistantRepeatMode.OFF -> Player.REPEAT_MODE_OFF
+                AssistantRepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                AssistantRepeatMode.ALL -> Player.REPEAT_MODE_ALL
+            }
+            is AssistantAction.SetTheme -> applyAssistantTheme(action.presetId)
+            is AssistantAction.RestoreTheme -> applyAssistantTheme(action.presetId)
+            is AssistantAction.SetAccent -> AccentChoice.entries.firstOrNull {
+                it.name.equals(action.accentId, ignoreCase = true)
+            }?.let(::saveAccentChoice)
+            is AssistantAction.SetMascotVoice -> saveMascotVoice(action.presetId, action.volume)
+            is AssistantAction.SetSleepTimer -> setSleepTimer(action.minutes)
+            is AssistantAction.CreatePlaylist -> createPlaylistFromQueue(action.name)
+            is AssistantAction.SearchLibrary -> pendingSearchQueryState.value = action.query
+            is AssistantAction.SetMascotStyle,
+            is AssistantAction.SetMascotMood,
+            is AssistantAction.SetMascotHabitat,
+            is AssistantAction.UpdateComponent,
+            is AssistantAction.SetGlassParameters -> Toast.makeText(
+                this,
+                "Эта команда для текущего маскота и оформления пока не поддерживается",
+                Toast.LENGTH_SHORT
+            ).show()
+            is AssistantAction.Unknown -> Unit
+        }
     }
 
     private fun saveVisualPreset(preset: VisualPreset) {
@@ -525,7 +676,11 @@ class MainActivity : ComponentActivity() {
                 if (official != null) Result.success(official)
                 else attempt { YouTubeExtractorApi().searchSoundCloud(normalizedQuery) }
             }
-            val answers = listOf(spotify.await(), youtube.await(), soundCloud.await())
+            val tuneIn = async { attempt { TuneInRadioApi().searchStations(normalizedQuery) } }
+            val somaFm = async { attempt { SomaFmApi().searchChannels(normalizedQuery) } }
+            val answers = listOf(
+                spotify.await(), youtube.await(), soundCloud.await(), tuneIn.await(), somaFm.await()
+            )
             val results = answers.flatMap { it.getOrDefault(emptyList()) }
             onlineSearchState.value = OnlineSearchState(
                 query = normalizedQuery,
@@ -534,7 +689,9 @@ class MainActivity : ComponentActivity() {
                 message = if (results.isEmpty()) "По этому запросу пока нет результатов." else "Получено результатов: ${results.size}",
                 spotifyMessage = answers[0].exceptionOrNull()?.message,
                 youtubeMessage = answers[1].exceptionOrNull()?.message,
-                soundCloudMessage = answers[2].exceptionOrNull()?.message
+                soundCloudMessage = answers[2].exceptionOrNull()?.message,
+                tuneInMessage = answers[3].exceptionOrNull()?.message,
+                somaFmMessage = answers[4].exceptionOrNull()?.message
             )
         }
     }
@@ -549,26 +706,43 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun resolveTrack(item: OnlineCatalogItem): TrackEntry {
         val api = YouTubeExtractorApi()
-        val youtube = item.source == CatalogSource.YOUTUBE
-        val (url, mime) = if (youtube) {
-            attempt { api.resolveAudio(item.permalinkUrl) }.getOrElse { error ->
+        val (url, mime) = when (item.source) {
+            CatalogSource.YOUTUBE -> attempt { api.resolveAudio(item.permalinkUrl) }.getOrElse { error ->
                 val cobalt = getSharedPreferences("glitchik_preferences", MODE_PRIVATE)
                     .getString("cobalt_url", "").orEmpty()
                 if (cobalt.startsWith("https://")) api.resolveWithCobalt(cobalt, item.permalinkUrl) else throw error
             }
-        } else if (item.id.startsWith("http")) {
-            api.resolveSoundCloud(item.permalinkUrl)
-        } else {
-            SoundCloudGatewayApi(soundCloudGatewayUrlState.value).resolveStream(item.id)
-                .let { it.url to it.mimeType }
+            CatalogSource.SOUNDCLOUD -> if (item.id.startsWith("http")) {
+                api.resolveSoundCloud(item.permalinkUrl)
+            } else {
+                SoundCloudGatewayApi(soundCloudGatewayUrlState.value).resolveStream(item.id)
+                    .let { it.url to it.mimeType }
+            }
+            CatalogSource.TUNEIN -> TuneInRadioApi().resolveStream(item.id)
+            CatalogSource.SOMAFM -> SomaFmApi().resolveStream(item.id)
+            CatalogSource.SPOTIFY -> error("Spotify не выдаёт аудиопоток для встроенного плеера.")
+        }
+        val sourceLabel = when (item.source) {
+            CatalogSource.YOUTUBE -> "YouTube"
+            CatalogSource.SOUNDCLOUD -> "SoundCloud"
+            CatalogSource.TUNEIN -> "TuneIn"
+            CatalogSource.SOMAFM -> "SomaFM"
+            CatalogSource.SPOTIFY -> "Spotify"
+        }
+        val sourceId = when (item.source) {
+            CatalogSource.YOUTUBE -> "youtube:${item.permalinkUrl}"
+            CatalogSource.SOUNDCLOUD -> "soundcloud:${item.id}"
+            CatalogSource.TUNEIN -> "tunein:${item.id}"
+            CatalogSource.SOMAFM -> "somafm:${item.id}"
+            CatalogSource.SPOTIFY -> "spotify:${item.id}"
         }
         return TrackEntry(
             uri = Uri.parse(url),
             title = item.title,
-            artist = "${item.creator} · ${if (youtube) "YouTube" else "SoundCloud"}",
+            artist = "${item.creator} · $sourceLabel",
             album = item.permalinkUrl,
             artworkUri = item.artworkUrl?.let(Uri::parse),
-            sourceId = if (youtube) "youtube:${item.permalinkUrl}" else "soundcloud:${item.id}",
+            sourceId = sourceId,
             playbackMimeType = mime
         )
     }
@@ -668,7 +842,8 @@ class MainActivity : ComponentActivity() {
                     ).show()
                 }
             }
-            CatalogSource.YOUTUBE, CatalogSource.SOUNDCLOUD -> playOnline(item)
+            CatalogSource.YOUTUBE, CatalogSource.SOUNDCLOUD,
+            CatalogSource.TUNEIN, CatalogSource.SOMAFM -> playOnline(item)
         }
     }
 
@@ -677,7 +852,8 @@ class MainActivity : ComponentActivity() {
         val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
         val allowedHost = host == "youtube.com" || host.endsWith(".youtube.com") ||
             host == "youtu.be" || host == "soundcloud.com" || host.endsWith(".soundcloud.com") ||
-            host == "open.spotify.com"
+            host == "open.spotify.com" || host == "tunein.com" || host.endsWith(".tunein.com") ||
+            host == "somafm.com" || host.endsWith(".somafm.com")
         if (uri?.scheme != "https" || !allowedHost) {
             Toast.makeText(this, "Ссылка на музыкальный источник отклонена.", Toast.LENGTH_SHORT).show()
             return
@@ -1255,7 +1431,15 @@ private fun GlitchikApp(
     onAddAudio: () -> Unit,
     onClearQueue: () -> Unit,
     onOpenYoutubeSearch: (String) -> Unit,
-    onMascotSpeak: (String) -> Boolean
+    onMascotSpeak: (String) -> Boolean,
+    assistantApiKey: String,
+    onSaveAssistantApiKey: (String) -> Unit,
+    onAssistantAction: (AssistantAction) -> Unit,
+    onApplyEqualizerPreset: (EqualizerPreset) -> Unit,
+    pendingSearchQuery: String?,
+    onConsumePendingSearch: () -> Unit,
+    onSleepTimer: (Int?) -> Unit,
+    sleepTimerMinutes: Int?
 ) {
     val context = LocalContext.current
     val baseColors = remember(visualPreset, context) {
@@ -1283,6 +1467,12 @@ private fun GlitchikApp(
     }
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(pendingSearchQuery) {
+        val pending = pendingSearchQuery ?: return@LaunchedEffect
+        searchQuery = pending
+        selectedTab = AppTab.SEARCH
+        onConsumePendingSearch()
+    }
     // Системная «Назад» возвращает на главную вместо закрытия приложения.
     BackHandler(enabled = selectedTab != AppTab.HOME) { selectedTab = AppTab.HOME }
     val launchSpotifyLibrary: () -> Unit = {
@@ -1427,7 +1617,7 @@ private fun GlitchikApp(
                             contentColor = colors.text,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY).forEach { tab ->
+                            listOf(AppTab.HOME, AppTab.SEARCH, AppTab.LIBRARY, AppTab.ASSISTANT).forEach { tab ->
                                 NavigationBarItem(
                                     selected = selectedTab == tab ||
                                         (selectedTab == AppTab.NOW_PLAYING && tab == AppTab.HOME) ||
@@ -1444,6 +1634,7 @@ private fun GlitchikApp(
                                                 AppTab.QUEUE -> Icons.Filled.QueueMusic
                                                 AppTab.SETTINGS -> Icons.Filled.Settings
                                                 AppTab.EQUALIZER -> Icons.Filled.GraphicEq
+                                                AppTab.ASSISTANT -> Icons.Filled.Psychology
                                             },
                                             contentDescription = tab.title
                                         )
@@ -1570,11 +1761,19 @@ private fun GlitchikApp(
                             onRenamePlaylist = onRenamePlaylist, onRemovePlaylistTrack = onRemovePlaylistTrack,
                             onPlayHistoryItem = onPlayHistoryItem, onClearHistory = onClearHistory
                         )
+                        AppTab.ASSISTANT -> GlitchikAiScreen(
+                            modifier = Modifier.weight(1f),
+                            apiKey = assistantApiKey,
+                            onSaveApiKey = onSaveAssistantApiKey,
+                            onAction = onAssistantAction,
+                            onPickAudio = onPickAudio
+                        )
                         AppTab.EQUALIZER -> EqualizerScreen(
                             modifier = Modifier.weight(1f),
                             colors = colors,
                             state = equalizerUiState,
                             preset = visualPreset,
+                            onApplyPreset = onApplyEqualizerPreset,
                             onEnabledChange = onEqualizerEnabledChange,
                             onBandLevelChange = onEqualizerBandLevelChange
                         )
@@ -1597,7 +1796,9 @@ private fun GlitchikApp(
                             onSaveOnlineSettings = onSaveOnlineSettings,
                             onOpenSpotify = launchSpotifyLibrary,
                             onDownloadUrl = onDownloadUrl,
-                            onMascotSpeak = onMascotSpeak
+                            onMascotSpeak = onMascotSpeak,
+                            onSleepTimer = onSleepTimer,
+                            sleepTimerMinutes = sleepTimerMinutes
                         )
                     }
                     }
@@ -2213,15 +2414,12 @@ private fun LibraryScreen(
                 if (libraryQuery.isBlank()) {
                     tracks.mapIndexed { index, track -> index to track }
                 } else {
-                    val tokens = FuzzySearch.words(libraryQuery)
-                    tracks.mapIndexedNotNull { index, track ->
-                        FuzzySearch.score(
-                            tokens,
-                            FuzzySearch.words("${track.title} ${track.artist} ${track.album.orEmpty()}")
-                        )?.let { score -> Triple(index, track, score) }
+                    TrackSearchEngine.search(libraryQuery, tracks) { track ->
+                        listOf(track.title, track.artist, track.album.orEmpty())
+                    }.mapNotNull { hit ->
+                        val index = tracks.indexOfFirst { it.uri == hit.item.uri }
+                        if (index >= 0) index to hit.item else null
                     }
-                    .sortedBy { it.third }
-                    .map { it.first to it.second }
                 }
             }
             if (visibleTracks.isEmpty()) {
@@ -2760,21 +2958,31 @@ private fun SearchScreen(
                 unfocusedLeadingIconColor = colors.muted
             )
         )
-        val indexed = remember(library) {
-            library.map { FuzzySearch.words("${it.title} ${it.artist} ${it.album.orEmpty()}") }
-        }
-        val localMatches = remember(query, indexed) {
-            val tokens = FuzzySearch.words(query)
-            indexed.mapIndexedNotNull { index, words -> FuzzySearch.score(tokens, words)?.let { index to it } }
-                .sortedBy { it.second }
-                .take(20)
-        }
-        if (localMatches.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text("В медиатеке", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            localMatches.forEach { (index, _) ->
-                TrackRow(library[index], index, false, colors, { onPlayLocal(index) })
+        val localHits = remember(query, library) {
+            TrackSearchEngine.search(query, library) { track ->
+                listOf(track.title, track.artist, track.album.orEmpty())
             }
+        }
+        if (localHits.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text("Локальная медиатека", color = colors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "${localHits.size} ${trackWord(localHits.size)} · поиск без учёта регистра, кириллица и латиница",
+                color = colors.muted,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            localHits.take(12).forEach { hit: SearchHit<TrackEntry> ->
+                val index = library.indexOfFirst { it.uri == hit.item.uri }
+                if (index >= 0) TrackRow(hit.item, index, false, colors, { onPlayLocal(index) })
+            }
+        } else if (query.isNotBlank()) {
+            Text(
+                TrackSearchEngine.emptyHint(query),
+                color = colors.muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
         }
         Spacer(Modifier.height(9.dp))
         Button(
@@ -2815,6 +3023,12 @@ private fun SearchScreen(
         }
         state.soundCloudMessage?.let {
             ProviderStatusLine("SoundCloud", it, colors)
+        }
+        state.tuneInMessage?.let {
+            ProviderStatusLine("TuneIn", it, colors)
+        }
+        state.somaFmMessage?.let {
+            ProviderStatusLine("SomaFM", it, colors)
         }
 
         if (state.items.isNotEmpty()) {
@@ -2952,7 +3166,7 @@ private fun CatalogResultCard(
                 }
                 Button(
                     onClick = onPlay,
-                    enabled = item.source != CatalogSource.SOUNDCLOUD || item.playable,
+                    enabled = (item.source != CatalogSource.SOUNDCLOUD && item.source != CatalogSource.TUNEIN && item.source != CatalogSource.SOMAFM) || item.playable,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -2960,6 +3174,7 @@ private fun CatalogResultCard(
                             CatalogSource.SPOTIFY -> "Локальный файл"
                             CatalogSource.YOUTUBE -> "Смотреть"
                             CatalogSource.SOUNDCLOUD -> if (item.playable) "Играть" else "Недоступно"
+                            CatalogSource.TUNEIN, CatalogSource.SOMAFM -> if (item.playable) "Слушать" else "Недоступно"
                         },
                         fontSize = 11.sp
                     )
@@ -2975,6 +3190,7 @@ private fun EqualizerScreen(
     colors: GlitchPalette,
     state: EqualizerUiState,
     preset: VisualPreset,
+    onApplyPreset: (EqualizerPreset) -> Unit,
     onEnabledChange: (Boolean) -> Unit,
     onBandLevelChange: (Int, Int) -> Unit
 ) {
@@ -3011,6 +3227,22 @@ private fun EqualizerScreen(
             }
         }
         Spacer(Modifier.height(14.dp))
+
+        if (state.available && state.bands.isNotEmpty()) {
+            Text("Пресеты", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                EqualizerPreset.entries.filterNot { it == EqualizerPreset.CUSTOM }.forEach { presetItem ->
+                    OutlinedButton(onClick = { onApplyPreset(presetItem) }) {
+                        Text(presetItem.title, fontSize = 12.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
 
         if (!state.available || state.bands.isEmpty()) {
             GlitchPanel(
@@ -3203,7 +3435,9 @@ private fun SettingsScreen(
     onSaveOnlineSettings: (String, String) -> Unit,
     onOpenSpotify: () -> Unit,
     onDownloadUrl: (String, Boolean) -> Unit,
-    onMascotSpeak: (String) -> Boolean = { false }
+    onMascotSpeak: (String) -> Boolean = { false },
+    onSleepTimer: (Int?) -> Unit = {},
+    sleepTimerMinutes: Int? = null
 ) {
     var youtubeKeyInput by remember(youtubeApiKey) { mutableStateOf(youtubeApiKey) }
     var soundCloudGatewayInput by remember(soundCloudGatewayUrl) { mutableStateOf(soundCloudGatewayUrl) }
@@ -3394,6 +3628,27 @@ private fun SettingsScreen(
         }
 
         Spacer(Modifier.height(18.dp))
+        Text("Таймер сна", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(
+            if (sleepTimerMinutes != null) "Воспроизведение остановится через $sleepTimerMinutes мин."
+            else "Остановит воспроизведение через выбранное время.",
+            color = colors.muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            listOf(15, 30, 60).forEach { minutes ->
+                OutlinedButton(onClick = { onSleepTimer(minutes) }) { Text("$minutes мин") }
+            }
+            OutlinedButton(onClick = { onSleepTimer(null) }, enabled = sleepTimerMinutes != null) {
+                Text("Выключить")
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
         Text("Голос Блобби", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
         Text(
@@ -3509,6 +3764,14 @@ private fun SettingsScreen(
         Text("Что дальше", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         InfoTile("Локальное воспроизведение", "Media3 · фоновая сессия · Play/Pause · очередь", Icons.Filled.GraphicEq, colors)
+        InfoTile("Радио", "TuneIn и SomaFM · публичные интернет-потоки без API-ключей", Icons.Filled.GraphicEq, colors)
+        InfoTile(
+            "Rust-ядро",
+            if (GlitchikRustBridge.isAvailable) "JNI-библиотека загружена · версия ${GlitchikRustBridge.version()}"
+            else "JNI-библиотека не собрана в этой сборке · приложение работает на Kotlin",
+            Icons.Filled.GraphicEq,
+            colors
+        )
         InfoTile("Сервисы", "Подключения будут добавляться отдельными адаптерами с проверкой разрешённых функций", Icons.Filled.FolderOpen, colors)
         InfoTile("YouTube", "Поиск и просмотр открываются в официальном приложении или браузере; фон и скачивание не обходятся", Icons.Filled.PlayCircle, colors)
         Spacer(Modifier.height(12.dp))

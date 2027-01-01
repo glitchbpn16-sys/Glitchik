@@ -10,7 +10,9 @@ import java.net.URL
 enum class CatalogSource(val label: String) {
     SPOTIFY("Spotify"),
     YOUTUBE("YouTube"),
-    SOUNDCLOUD("SoundCloud")
+    SOUNDCLOUD("SoundCloud"),
+    TUNEIN("TuneIn"),
+    SOMAFM("SomaFM")
 }
 
 enum class CatalogItemKind {
@@ -44,7 +46,9 @@ data class OnlineSearchState(
     val message: String = "",
     val spotifyMessage: String? = null,
     val youtubeMessage: String? = null,
-    val soundCloudMessage: String? = null
+    val soundCloudMessage: String? = null,
+    val tuneInMessage: String? = null,
+    val somaFmMessage: String? = null
 )
 
 /**
